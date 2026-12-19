@@ -6,7 +6,7 @@
 
   const DEALS = {
     undercover: {
-      name: '谁是卧底', min: 3, max: 8, minutes: 0,
+      name: '谁是卧底', min: 3, max: 8, minutes: 0, blurb: '卧底拿到的词和别人不一样，但谁都不知道自己是不是卧底。网页发词，之后大家口头描述、投票。',
       talk: '按顺序每人用一句话描述自己的词，几轮后大家口头投票，被投出的人亮明身份。卧底被投出前没被发现就算卧底赢。',
       deal(n, opt) {
         const p = NMC.drawPair(opt && opt.usedWords);
@@ -22,7 +22,7 @@
       },
     },
     samediff: {
-      name: '同词还是异词', min: 2, max: 2, minutes: 0,
+      name: '同词还是异词', min: 2, max: 2, minutes: 0, blurb: '两人的词可能一样也可能不一样，轮流描述，看谁先判断对。',
       talk: '轮流描述自己的词，随时可以口头喊出判断“同词”或“异词”，最后一起揭晓。',
       deal(n, opt) {
         const p = NMC.drawPair(opt && opt.usedWords);
@@ -31,13 +31,13 @@
         return {
           secret: s => ({ cards: [{ k: 'word', name: w[s], sub: '你的词' }], lines: ['对方的词可能和你一样，也可能不一样。'] }),
           reveal: [same ? '{g:同词}：两人都是“' + p.a + '”' : '{y:异词}：1号“' + w[0] + '”，2号“' + w[1] + '”'],
-          outcomes: [{ id: 'p0', label: '1号判断得更准', win: s => s === 0 }, { id: 'p1', label: '2号判断得更准', win: s => s === 1 }, { id: 'tie', label: '平手', win: () => true }],
+          outcomes: [{ id: 'p0', label: '1号胜', win: s => s === 0 }, { id: 'p1', label: '2号胜', win: s => s === 1 }, { id: 'tie', label: '平局', win: () => true }],
           usedWord: p.a + '|' + p.b, ref: [], order: R.shuffle([0, 1]),
         };
       },
     },
     spy: {
-      name: '地点间谍', min: 3, max: 8, minutes: 8,
+      name: '地点间谍', min: 3, max: 8, minutes: 8, blurb: '大家都知道地点，只有间谍不知道。互相提问，揪出间谍，或者让间谍猜中地点。',
       talk: '从起始玩家开始，问任意一人一个关于地点的问题，被问的人回答后接着问别人。任何时候都可以喊停投票指控；间谍也可以随时亮身份猜地点。',
       deal(n) {
         const L = NMC.SPY_LOCS, loc = R.pick(L);
@@ -53,7 +53,7 @@
       },
     },
     spy2: {
-      name: '地点间谍·可能没有间谍', min: 2, max: 2, minutes: 6,
+      name: '地点间谍·两人版', min: 2, max: 2, minutes: 6, blurb: '可能你是间谍，可能对方是，也可能根本没有间谍。问答后同时说出判断。',
       talk: '两人轮流当面提问。最后同时说出判断：平民说“对方是间谍”或“没有间谍”，间谍说出猜的地点。',
       deal() {
         const L = NMC.SPY_LOCS, loc = R.pick(L);
@@ -63,7 +63,7 @@
           secret: s => (s === spy ? { cards: [{ k: 'spy', name: '间谍', sub: '不知道地点' }], lines: ['从对方的回答里猜出地点。'] }
             : { cards: [{ k: 'loc', name: loc, sub: '地点' }], lines: ['对方可能是间谍，也可能不是。'] }),
           reveal: ['地点：{y:' + loc + '}', spy === null ? '{g:本局没有间谍}' : '间谍：{r:' + (spy + 1) + '号}'],
-          outcomes: [{ id: 'p0', label: '1号赢', win: s => s === 0 }, { id: 'p1', label: '2号赢', win: s => s === 1 }, { id: 'tie', label: '平手', win: () => true }],
+          outcomes: [{ id: 'p0', label: '1号胜', win: s => s === 0 }, { id: 'p1', label: '2号胜', win: s => s === 1 }, { id: 'tie', label: '平局', win: () => true }],
           ref: ['可能的地点：' + locs.join('、')], order: R.shuffle([0, 1]),
         };
       },

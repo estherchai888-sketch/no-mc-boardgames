@@ -86,19 +86,23 @@
 
 
   // ---------- 新手规则（图文） ----------
-  const gameTitle = g => (/人）$/.test(g.name) ? g.name : g.name + '（' + (g.min === g.max ? g.min : g.min + '-' + g.max) + '人）');
   function tile(c, small) {
     return h('div', { class: 'tile' + (c.dead ? ' gone' : '') + (small ? ' small' : '') }, NMC.art(c.k, small ? 40 : 56, c.big),
       h('div', { class: 'tname' }, rt(c.name)), c.sub ? h('div', { class: 'tsub', text: c.sub }) : null);
   }
+  // 能口头聊的游戏只用“发身份”模式（q_ 开头），其余用完整流程
+  function guideMeta(id0) {
+    const id = (NMC.games[id0] && NMC.games[id0].base) || id0;
+    const q = NMC.games['q_' + id], g = q || NMC.games[id], G = NMC.GUIDE[id] || { tags: [], icon: '' };
+    const range = g.min + (g.max > g.min ? '-' + g.max : '') + '人';
+    return { id, G, icon: G.icon, title: (q ? NMC.QUICK[id].name : g.name.replace(/（.*/, '')) + '（' + range + '）',
+      tags: G.tags.map(t => (/人$/.test(t) ? range : t)), desc: q ? NMC.QUICK[id].blurb : g.desc };
+  }
   function guideNodes(id0) {
-    const g0 = NMC.games[id0], id = (g0 && g0.base) || id0;
-    const G = NMC.GUIDE[id], g = NMC.games[id];
-    const quickNote = g0 && g0.quick ? h('div', { class: 'example quick' }, h('b', { text: '只发身份模式（' + g0.min + (g0.max > g0.min ? '-' + g0.max : '') + '人）' }), h('div', null, rt('网页只负责发身份，看完就放下手机，下面的流程大家口头进行：' + g0.desc + ' 玩完后点“揭晓”，网页公布答案并记录胜负。'))) : null;
-    if (!G) return [h('div', { class: 'card', text: g.desc })];
+    const M = guideMeta(id0), G = M.G;
+    if (!NMC.GUIDE[M.id]) return [h('div', { class: 'card', text: M.desc })];
     return [
-      h('div', { class: 'hero' }, NMC.art(G.icon, 64), h('div', null, h('div', { class: 'htitle', text: gameTitle(g) }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
-      quickNote,
+      h('div', { class: 'hero' }, NMC.art(G.icon, 64), h('div', null, h('div', { class: 'htitle', text: M.title }), h('div', { class: 'row tags' }, M.tags.map(t => h('span', { class: 'tag', text: t }))))),
       h('div', { class: 'goal' }, h('b', { text: '目标　' }), rt(G.goal)),
       G.roles ? h('div', { class: 'card' }, h('h3', { text: '牌和身份' }), G.roles.map(r => h('div', { class: 'role' }, NMC.art(r.k, 44, r.big), h('div', null, h('b', { text: r.name }), h('div', { class: 'dim' }, rt(r.d)))))) : null,
       h('div', { class: 'card' }, h('h3', { text: '怎么玩' }), G.steps.map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', null, rt(t))))),
@@ -141,20 +145,15 @@
         h('div', { class: 'row' }, h('button', { class: 'pri', text: '恢复房间', onclick: () => hostResume(saved) }), h('button', { text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } }))) : null,
       h('h2', { text: '开一局' }),
       GAME_ORDER.map(id => {
-        const g = NMC.games[id];
-        const G = NMC.GUIDE[id] || { tags: [], icon: '' };
+        const q = NMC.games['q_' + id], G = guideMeta(id);
         return h('div', { class: 'card gcard' },
-          h('div', { class: 'gtop' }, NMC.art(G.icon, 52), h('div', null, h('h3', { text: gameTitle(g) }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
-          h('div', { class: 'dim', style: 'margin-top:6px', text: g.desc }),
+          h('div', { class: 'gtop' }, NMC.art(G.icon, 52), h('div', null, h('h3', { text: G.title }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
+          h('div', { class: 'dim', style: 'margin-top:6px', text: G.desc }),
           h('div', { class: 'row', style: 'margin-top:8px' },
-            h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
-            h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) }),
-            h('button', { text: '新手规则', onclick: () => rulesPage(id) })),
-          NMC.games['q_' + id] ? h('div', { class: 'quick' },
-            h('div', { class: 'dim', text: '口头玩法：网页只发身份，看完就放下手机自己聊（' + NMC.games['q_' + id].min + (NMC.games['q_' + id].max > NMC.games['q_' + id].min ? '-' + NMC.games['q_' + id].max : '') + '人）' }),
-            h('div', { class: 'row', style: 'margin-top:6px' },
-              h('button', { text: '只发身份·每人一台', onclick: () => { if (needName()) hostCreate('q_' + id); } }),
-              h('button', { text: '只发身份·传着看', onclick: () => localSetup('q_' + id) }))) : null);
+            q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) hostCreate(q.id); } })
+              : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
+                h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) })],
+            h('button', { text: '新手规则', onclick: () => rulesPage(id) })));
       }),
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
     );
