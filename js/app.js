@@ -4,7 +4,7 @@
   const $app = document.getElementById('app');
   const PEER_PREFIX = 'nmc-zt-';
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
-  const GAME_ORDER = ['dual', 'onenight', 'undercover', 'samediff'];
+  const GAME_ORDER = ['dual', 'onenight', 'undercover', 'samediff', 'spy', 'spy2', 'dice', 'letter', 'coup'];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -26,6 +26,48 @@
     return el;
   }
   function show(...nodes) { $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
+  // ---------- 文字效果 ----------
+  // 引擎文本里可以写 {r:红字} {g:绿} {y:金} {b:蓝} {d:暗淡删除} {big:大字} {shake:抖动} {glow:发光} {wave:波浪}，可嵌套。
+  // 只生成文本节点和 span，不用 innerHTML，玩家昵称里写什么都不会变成代码。
+  const FX = { r: 1, g: 1, y: 1, b: 1, d: 1, big: 1, shake: 1, glow: 1, wave: 1 };
+  const KW = /(【[^】]{1,20}】|狼人|狼|间谍|卧底|好人|平民|预言家|女巫|守卫|出局|胜)/g;
+  const KWC = { 狼人: 'r', 狼: 'r', 间谍: 'r', 卧底: 'r', 出局: 'r', 好人: 'g', 平民: 'g', 预言家: 'b', 女巫: 'b', 守卫: 'b', 胜: 'y' };
+  function rtText(parent, text, chars) {
+    let last = 0, m;
+    KW.lastIndex = 0;
+    const put = (t, cls) => {
+      if (!t) return;
+      if (chars) { for (const ch of t) { const sp = h('span', { class: 'ch' + (cls ? ' fx-' + cls : '') , text: ch }); sp.style.setProperty('--i', chars.i++); parent.appendChild(sp); } return; }
+      parent.appendChild(cls ? h('span', { class: 'fx-' + cls, text: t }) : document.createTextNode(t));
+    };
+    while ((m = KW.exec(text))) {
+      put(text.slice(last, m.index));
+      put(m[0], m[0][0] === '【' ? 'key' : KWC[m[0]]);
+      last = m.index + m[0].length;
+    }
+    put(text.slice(last));
+  }
+  function rt(str, anim) {
+    const root = h('span', { class: 'rt' + (anim ? ' typing' : '') });
+    const stack = [root];
+    const chars = anim ? { i: 0 } : null;
+    const s = String(str == null ? '' : str);
+    let buf = '';
+    const flush = () => { if (buf) { const top = stack[stack.length - 1]; rtText(top, buf, top.classList.contains('fx-wave') ? (top._c || (top._c = { i: 0 })) : chars); buf = ''; } };
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (c === '{') {
+        const m = /^\{([a-z]+):/.exec(s.slice(i, i + 8));
+        if (m && FX[m[1]]) { flush(); const sp = h('span', { class: 'fx-' + m[1] }); stack[stack.length - 1].appendChild(sp); stack.push(sp); i += m[0].length - 1; continue; }
+      }
+      if (c === '}' && stack.length > 1) { flush(); stack.pop(); continue; }
+      buf += c;
+    }
+    flush();
+    return root;
+  }
+  const plain = str => String(str == null ? '' : str).replace(/\{[a-z]+:/g, '').replace(/\}/g, '');
+
   let toastTimer;
   function toast(msg) {
     document.querySelectorAll('.toast').forEach(e => e.remove());
@@ -61,6 +103,28 @@
     samediff: ['50%两人拿同一个词，50%拿一对相近词。',
       '三轮描述，每轮后可锁定判断“同词/异词”：第1轮对+3，第2轮+2，第3轮+1。',
       '判断异词的人还要从6个词里猜对方的词，猜中再+2。分高者胜。'],
+    spy: ['2名平民知道同一个地点，1名间谍不知道（只看到20个候选地点）。',
+      '共9问。轮到的人选一人当面问一个关于地点的问题，被问的人回答后由他接着提问。',
+      '每3问后所有人秘密表态：继续，或指控一人。两人指控同一人就翻开他的身份。',
+      '翻出间谍：间谍还有一次猜地点的机会，猜中仍算间谍胜。翻错人：间谍胜。',
+      '间谍随时可以在表态时猜地点，猜中胜，猜错负。第9问后必须指控。'],
+    spy2: ['三种情况各1/3：你是间谍、对方是间谍、根本没有间谍。间谍不知道地点。',
+      '两人轮流当面提问，共8问。',
+      '最后同时作答：平民判断“对方是间谍/没有间谍”，对了+2；间谍猜地点，猜中+3，没被识破再+1。'],
+    dice: ['每人5颗骰子，只有自己能看。1点是万能点，可以当任何点数。',
+      '轮流叫“全场至少有几个几”。下一个人要么加注（数量更多，或数量相同点数更大），要么开。',
+      '开了就亮出所有骰子数一数。够数则开的人输，不够则叫的人输。输的人少一颗骰子。',
+      '叫“几个一”时一点不再万能。骰子输光出局，最后剩下的人胜。'],
+    letter: ['16张牌：卫兵(1)×5、神父(2)×2、男爵(3)×2、侍女(4)×2、王子(5)×2、国王(6)、伯爵夫人(7)、公主(8)。',
+      '每人手里1张。轮到你时摸1张，再打出2张中的1张并执行效果。',
+      '卫兵猜对手手牌（不能猜卫兵）；神父偷看；男爵比大小，小的出局；侍女保护自己一回合；王子让人弃牌重摸；国王换手牌。',
+      '伯爵夫人和王子或国王同在手里时必须打出伯爵夫人。打出或弃掉公主即出局。',
+      '只剩一人或牌堆摸完时手牌最大者赢这一局，得1枚信物。2人局先得4枚，3-4人局先得3枚胜。'],
+    coup: ['15张身份：公爵、刺客、将军、使节、女伯爵各3张。每人2张暗置、2金（2人局先手1金）。',
+      '行动：收入+1；援助+2（任何人可声称公爵阻挡）；政变花7金让一人翻牌；10金以上必须政变。',
+      '声称身份的行动：公爵税收+3；刺客花3金刺杀（目标可声称女伯爵阻挡）；将军偷2金（目标可声称将军或使节阻挡）；使节摸2张换牌。',
+      '声称的身份可以是假的。别人可以质疑：真的有，质疑者翻一张，亮出的牌洗回重摸；没有，声称者翻一张且行动作废。阻挡也可以被质疑。',
+      '两张都翻开就出局，最后留下的人胜。'],
   };
 
   // ---------- 全局状态 ----------
@@ -106,7 +170,7 @@
 
   function rulesPage(id) {
     const g = NMC.games[id];
-    show(h('h1', { text: g.name }), h('div', { class: 'card' }, RULES[id].map(r => h('p', { text: r }))),
+    show(h('h1', { text: g.name }), h('div', { class: 'card' }, RULES[id].map(r => h('p', null, rt(r)))),
       h('div', { class: 'card dim', text: '通用：每个阶段都有倒计时，超时按默认处理（放弃行动/弃票）。确认后不能更改。断线后重新打开链接会回到原座位。' }),
       h('button', { text: '返回', onclick: home }));
   }
@@ -145,13 +209,19 @@
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
     const ui = S.ui;
-    if (ui.phaseId !== p.phase.phaseId) { ui.phaseId = p.phase.phaseId; ui.sel = []; ui.privOpen = false; }
     const v = p.view || { options: [], info: [] };
+    const optKey = p.phase.phaseId + '|' + (v.options || []).map(o => o.id).join(',');
+    if (ui.phaseId !== p.phase.phaseId) { ui.phaseId = p.phase.phaseId; ui.privOpen = false; }
+    if (ui.optKey !== optKey) { ui.optKey = optKey; ui.sel = []; }
+    const hintNew = v.hint && ui.lastHint !== v.hint; ui.lastHint = v.hint;
+    const logTotal = p.logTotal || p.log.length;
+    const fresh = logTotal > (ui.logSeen || 0) ? Math.min(p.log.length, logTotal - (ui.logSeen || 0)) : 0;
+    ui.logSeen = logTotal;
     const timerEl = h('span', { class: 'timer', id: 'timer' });
     S.deadline = p.deadline;
     const pub = p.phase.kind === 'public';
 
-    const privBody = h('div', null, (v.info || []).map(x => h('div', { text: x })), !pub && v.hint ? h('div', { class: 'dim', style: 'margin-top:6px', text: v.hint }) : null);
+    const privBody = h('div', null, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
     privBody.style.display = ui.privOpen ? '' : 'none';
     const privBtn = h('button', { text: ui.privOpen ? '隐藏我的身份与提示' : '查看我的身份与提示（10秒后自动隐藏）' });
     privBtn.onclick = () => {
@@ -164,7 +234,7 @@
     const need = v.pick || 1;
     const optBtns = (v.options || []).map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
-      const b = h('button', { class: 'wide' + (chosen ? ' sel' : ''), text: o.label, disabled: o.disabled || v.locked || !v.canAct });
+      const b = h('button', { class: 'wide' + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
       b.onclick = () => {
         if (need === 1) ui.sel = [o.id];
         else ui.sel = ui.sel.includes(o.id) ? ui.sel.filter(x => x !== o.id) : ui.sel.concat([o.id]).slice(-need);
@@ -178,19 +248,20 @@
 
     show(
       h('div', { class: 'bar' }, h('b', { text: p.phase.label }), timerEl),
+      p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null,
       p.extraTop || null,
       h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' },
         h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') }),
         h('span', { class: 'dim', text: b.tags.join(' ') })))),
       p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
-      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, h('div', { class: 'priv' }, (v.info || []).map(x => h('div', { text: x }))), v.hint ? h('div', { style: 'margin-top:6px', text: v.hint }) : null) : null,
+      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : h('div', { class: 'priv' }, (v.info || []).map(x => h('div', null, rt(x)))), v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
       (optBtns.length || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
         optBtns, confirm) : null,
       p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
         h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意提前结束' : '提前结束讨论') + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
       p.extra || null,
-      h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map(x => h('div', { text: x })))),
+      h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map((x, i) => h('div', { class: i < fresh ? 'new' : null, style: i < fresh ? '--d:' + (fresh - 1 - i) : null }, rt(x))))),
     );
     tickTimer();
   }
@@ -204,25 +275,29 @@
   setInterval(tickTimer, 250);
 
   function resultScreen(gameId, names, result, buttons) {
-    show(h('h1', { text: result.winnerLabel }), h('div', { class: 'dim', text: result.reason }),
+    show(h('h1', { class: 'fx-glow fx-pop' }, rt(result.winnerLabel)), h('div', { class: 'dim' }, rt(result.reason)),
       h('div', { class: 'card' }, names.map((n, i) => h('div', { class: 'seat' },
         h('span', { class: result.winners.includes(i) ? 'win' : 'lose', text: (i + 1) + '号 ' + n }),
         h('span', { text: '+' + (result.score[i] || 0) + '分' })))),
-      h('div', { class: 'card' }, result.lines.map(x => h('div', { text: x }))),
+      h('div', { class: 'card' }, result.lines.map(x => h('div', null, rt(x)))),
       h('div', { class: 'row' }, buttons));
   }
 
   // ---------- 一台手机传着玩 ----------
-  function localSetup(gameId) {
+  function localSetup(gameId, count) {
     const g = NMC.games[gameId];
     const saved = LS.get('nmc_localnames', []);
-    const ins = Array.from({ length: g.max }, (_, i) => h('input', { placeholder: (i + 1) + '号的昵称', value: saved[i] || '', maxlength: 10 }));
+    const n = Math.min(g.max, Math.max(g.min, count || LS.get('nmc_localn_' + gameId, g.min)));
+    const ins = Array.from({ length: n }, (_, i) => h('input', { placeholder: (i + 1) + '号的昵称', value: saved[i] || '', maxlength: 10 }));
+    const keep = () => { const cur = LS.get('nmc_localnames', []); ins.forEach((x, i) => { cur[i] = x.value.trim().slice(0, 10); }); LS.set('nmc_localnames', cur); };
     show(h('h1', { text: g.name + ' · 传手机模式' }),
-      h('div', { class: 'card dim', text: '所有人轮流拿这台手机。夜里每人都会拿到手机、做同样的操作、拿同样长的时间，别人就无法从动静判断你的身份。轮到别人时请闭眼，不要看屏幕。' }),
+      h('div', { class: 'card dim', text: '所有人轮流拿这台手机。需要保密的阶段每人都会拿到手机、做同样的操作、拿同样长的时间，别人就无法从动静判断你的身份。轮到别人时请闭眼，不要看屏幕。' }),
+      g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '人数' }), h('div', { class: 'row' },
+        Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i).map(k => h('button', { class: k === n ? 'sel' : null, text: k + '人', onclick: () => { keep(); LS.set('nmc_localn_' + gameId, k); localSetup(gameId, k); } })))) : null,
       h('div', { class: 'card' }, ins),
       h('div', { class: 'row' }, h('button', { class: 'pri', text: '开始', onclick: () => {
         const names = ins.map((x, i) => x.value.trim().slice(0, 10) || ('玩家' + (i + 1)));
-        LS.set('nmc_localnames', names); localBegin(gameId, names);
+        keep(); localBegin(gameId, names);
       } }), h('button', { text: '返回', onclick: home })));
   }
   let L = null, localLoop = null;
@@ -237,6 +312,8 @@
     const st = L.st;
     if (L.phaseId !== st.phaseId) {
       L.phaseId = st.phaseId; L.seatIdx = 0; L.stage = 'handoff';
+      L.lap = st.phase.lapSeats ? st.phase.lapSeats.slice() : [...Array(st.n).keys()];
+      L.hold = L.lap.length > 1 ? PASS_MIN_SEC : 0; // 只有多人轮流保密时才强制等时
       L.deadline = st.phase.kind === 'public' && st.phase.seconds ? Date.now() + st.phase.seconds * 1000 : Infinity;
     }
   }
@@ -245,7 +322,7 @@
     if (L.st.phase.kind === 'public' && Date.now() >= L.deadline) { L.g.endPhase(L.st); localRender(); return; }
     if (L.stage === 'turn') {
       const b = document.getElementById('passbtn');
-      if (b) { const left = PASS_MIN_SEC - Math.floor((Date.now() - L.turnStart) / 1000); b.disabled = left > 0; b.textContent = left > 0 ? left + '秒后可交给下一位' : (L.seatIdx + 1 < L.st.n ? '完成，交给下一位' : '完成'); }
+      if (b) { const left = L.hold - Math.floor((Date.now() - L.turnStart) / 1000); b.disabled = left > 0; b.textContent = left > 0 ? left + '秒后可交给下一位' : (L.seatIdx + 1 < L.lap.length ? '完成，交给下一位' : '完成'); }
     }
   }
   function localRender() {
@@ -257,19 +334,27 @@
         h('button', { class: 'pri', text: '再来一局', onclick: () => localBegin(g.id, L.names) }),
         h('button', { text: '返回首页', onclick: () => { S.mode = null; home(); } })]);
     }
+    if (L.stage === 'after') {
+      // 刚才的操作直接推进了流程（如出牌、叫价）：先让本人看完结果，再交出手机
+      const s0 = L.afterSeat, v0 = g.view(st, s0);
+      return show(h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
+        st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null,
+        h('div', { class: 'card' }, h('div', { class: 'priv' }, (v0.info || []).map(x => h('div', null, rt(x))))),
+        h('button', { class: 'pri', style: 'width:100%', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } }));
+    }
     localEnterPhaseIfNew();
     const ph = st.phase;
     const common = { board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
     if (ph.kind === 'public') {
       const sp = ph.speaker;
       return gameScreen(Object.assign(common, {
-        view: sp !== undefined ? g.view(st, sp) : { options: [], info: [], hint: '' }, mySeat: sp !== undefined ? sp : null, deadline: L.deadline,
+        view: sp !== undefined ? g.view(st, sp) : { options: [], info: [], hint: '' }, mySeat: sp !== undefined ? sp : null, deadline: L.deadline, hideInfo: true,
         onAct: ids => { const e = NMC.doAct(g, st, sp, ids); if (e) toast(e); localRender(); }, rerender: localRender,
         extra: ph.endEarly === 'consensus' ? h('div', { class: 'card' }, h('div', { class: 'dim', text: '讨论时间到会自动进入下一阶段。' }), h('button', { class: 'wide', text: '大家都同意，结束讨论', onclick: () => { g.endPhase(st); localRender(); } })) : null,
         extraTop: sp === undefined ? h('div', { class: 'card', text: ph.label + '：大家面对面讨论。' }) : null,
       }));
     }
-    const s = L.seatIdx;
+    const s = L.lap[L.seatIdx];
     if (L.stage === 'handoff') {
       return show(h('div', { style: 'text-align:center;padding-top:60px' },
         h('div', { class: 'dim', text: ph.label }),
@@ -278,14 +363,21 @@
         h('div', { class: 'dim', style: 'margin:12px 0 30px', text: '其他人请闭眼或转开视线。' }),
         h('button', { class: 'pri', text: '我是 ' + (s + 1) + '号 ' + L.names[s] + '，开始', onclick: () => { L.stage = 'turn'; L.turnStart = Date.now(); localRender(); } })));
     }
+    const vs = g.view(st, s);
+    const soloTurn = L.lap.length === 1 && vs.canAct && !vs.locked; // 单人回合：做完操作就自动往下走，不显示“完成”以免误触跳过
     gameScreen(Object.assign(common, {
-      view: g.view(st, s), mySeat: s, deadline: Infinity,
-      onAct: ids => { const e = NMC.doAct(g, st, s, ids); if (e) toast(e); localRender(); }, rerender: localRender,
-      extra: h('button', { id: 'passbtn', class: 'pri', style: 'width:100%', disabled: true, text: '…', onclick: () => {
-        if (Date.now() - L.turnStart < PASS_MIN_SEC * 1000) return;
+      view: vs, mySeat: s, deadline: Infinity,
+      onAct: ids => {
+        const pid = st.phaseId;
+        const e = NMC.doAct(g, st, s, ids); if (e) toast(e);
+        if (!e && st.phaseId !== pid && !st.over) { L.stage = 'after'; L.afterSeat = s; }
+        localRender();
+      }, rerender: localRender,
+      extra: soloTurn ? null : h('button', { id: 'passbtn', class: 'pri', style: 'width:100%', disabled: true, text: '…', onclick: () => {
+        if (Date.now() - L.turnStart < L.hold * 1000) return;
         S.ui.privOpen = false;
         L.seatIdx++; L.stage = 'handoff';
-        if (L.seatIdx >= st.n) g.endPhase(st);
+        if (L.seatIdx >= L.lap.length && st.phaseId === L.phaseId) g.endPhase(st);
         localRender();
       } }),
     }));
@@ -375,7 +467,7 @@
     const st = H.st, ph = st.phase, act = H.g.activeSeats(st);
     return {
       t: 'view', you: s, gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
-      view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60),
+      view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
       phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
     };
@@ -469,7 +561,7 @@
     }
     const rer = () => renderPack(isHost ? packFor(0) : C.last, isHost);
     gameScreen({
-      view: d.view, board: d.board, log: d.log, phase: d.phase, mySeat: d.you,
+      view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you,
       deadline: d.remain === null ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,

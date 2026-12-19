@@ -51,3 +51,34 @@ assert.deepStrictEqual(o.cur, ['robber', 'wolf', 'trouble']);
 assert(o.priv[0].some(x => x.includes('狼人')), '强盗应看到换来的狼人');
 
 console.log('规则定向测试全部通过');
+
+// 宫廷暗斗：定向规则
+require('../js/games/coup.js');
+{
+  const G = NMC.games.coup;
+  const mk = () => { const st = G.setup(['A', 'B', 'C']); st.cur = 0; st.coins = [3, 2, 2]; st.q = []; st.cards = [[{ c: 'assassin', dead: false }, { c: 'duke', dead: false }], [{ c: 'captain', dead: false }, { c: 'amb', dead: false }], [{ c: 'duke', dead: false }, { c: 'contessa', dead: false }]]; NMC.newPhase(st, 'act', { lapSeats: [0], endEarly: 'all' }); return st; };
+  // 1. 真有刺客被质疑：质疑者翻牌；目标假装女伯爵阻挡被拆穿，再被刺杀 → 目标两张全翻
+  let st = mk();
+  assert.strictEqual(NMC.doAct(G, st, 0, ['assassinate']), null);
+  assert.strictEqual(NMC.doAct(G, st, 0, ['tg1']), null);
+  assert.strictEqual(st.coins[0], 0, '刺杀先付3金');
+  NMC.doAct(G, st, 1, ['b_contessa']); NMC.doAct(G, st, 2, ['ch']);
+  assert(NMC.shouldEnd(G, st)); G.endPhase(st);
+  assert.strictEqual(st.phase.key, 'lose'); assert.strictEqual(st.loseSeat, 2, '质疑失败者翻牌');
+  NMC.doAct(G, st, 2, ['c0']);
+  assert.strictEqual(st.phase.key, 'blockresp', '再处理阻挡');
+  NMC.doAct(G, st, 0, ['ch']); NMC.doAct(G, st, 2, ['pass']); G.endPhase(st);
+  // 1号没有女伯爵：先翻一张（选择），然后被刺杀翻最后一张
+  assert.strictEqual(st.phase.key, 'lose'); NMC.doAct(G, st, 1, ['c0']);
+  assert(st.cards[1].every(x => x.dead), '假阻挡 + 刺杀 = 失去两张');
+  // 2. 假公爵被质疑：行动作废，不加钱
+  st = mk(); st.cards[0] = [{ c: 'assassin', dead: false }, { c: 'captain', dead: false }];
+  NMC.doAct(G, st, 0, ['tax']); NMC.doAct(G, st, 1, ['ch']); NMC.doAct(G, st, 2, ['pass']); G.endPhase(st);
+  assert.strictEqual(st.phase.key, 'lose'); assert.strictEqual(st.loseSeat, 0);
+  NMC.doAct(G, st, 0, ['c1']); assert.strictEqual(st.coins[0], 3, '税收作废');
+  assert.strictEqual(st.cur, 1, '轮到下一人');
+  // 3. 10金必须政变
+  st = mk(); st.coins[0] = 10;
+  assert(NMC.doAct(G, st, 0, ['income']), '10金不能收入');
+  console.log('coup 规则测试通过');
+}
