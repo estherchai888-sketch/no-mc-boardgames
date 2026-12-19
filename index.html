@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#14161c">
+<title>无主持桌游</title>
+<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-3人就能玩双身份狼人杀、一夜狼人、谁是卧底等。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
+<style>
+  :root { --bg:#14161c; --card:#1f232c; --line:#2e3442; --text:#e8eaf0; --dim:#9aa3b5; --acc:#6aa8ff; --ok:#4cc38a; --bad:#e5636b; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font: 16px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #app { max-width: 520px; margin: 0 auto; padding: 14px 14px 80px; }
+  h1 { font-size: 22px; margin: 6px 0 14px; } h2 { font-size: 18px; margin: 18px 0 8px; } h3 { font-size:16px; margin: 10px 0 6px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin:10px 0; }
+  .dim { color:var(--dim); font-size:14px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font: inherit; color: var(--text); background:#2a303c; border:1px solid var(--line); border-radius:10px; padding:11px 14px; cursor:pointer; }
+  button.pri { background: var(--acc); color:#0b1220; border-color: var(--acc); font-weight:600; }
+  button:disabled { opacity:.35; cursor:default; }
+  button.sel { outline: 2px solid var(--acc); background:#25344d; }
+  button.wide { width:100%; margin:5px 0; text-align:left; }
+  input { font:inherit; color:var(--text); background:#11131a; border:1px solid var(--line); border-radius:10px; padding:10px 12px; width:100%; }
+  .big { font-size: 34px; letter-spacing: 6px; font-weight: 700; }
+  .timer { font-variant-numeric: tabular-nums; font-weight:700; color: var(--acc); }
+  .seat { display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--line); }
+  .seat:last-child { border-bottom:none; } .dead { color: var(--dim); text-decoration: line-through; }
+  .priv { background:#10131a; border:1px dashed var(--line); border-radius:10px; padding:10px; min-height:44px; }
+  .log { max-height: 220px; overflow:auto; font-size:14px; color: var(--dim); }
+  .log div { padding: 2px 0; }
+  .win { color: var(--ok); } .lose { color: var(--bad); }
+  .bar { position:sticky; top:0; background:var(--bg); padding:6px 0; z-index:2; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); }
+  .toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); background:#333a48; padding:10px 16px; border-radius:10px; z-index:9; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/words.js"></script>
+<script src="js/games/dual.js"></script>
+<script src="js/games/onenight.js"></script>
+<script src="js/games/undercover.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
