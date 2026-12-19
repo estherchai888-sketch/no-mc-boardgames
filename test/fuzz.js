@@ -2,7 +2,7 @@
 const NMC = require('../js/core.js');
 require('../js/engine.js'); require('../js/words.js');
 require('../js/games/dual.js'); require('../js/games/onenight.js'); require('../js/games/undercover.js');
-for (const f of ['spy', 'dice', 'letter', 'coup']) require('../js/games/' + f + '.js');
+for (const f of ['spy', 'bid', 'letter', 'coup']) require('../js/games/' + f + '.js');
 const assert = require('assert');
 const R = NMC.rng;
 
@@ -40,7 +40,7 @@ function play(game, n) {
     if (startDeck) assert.strictEqual(sortedCards(st.cur.concat(st.curCenter)), startDeck, '牌数不守恒');
     if (game.id === 'coup' && !st.over) { const tot = st.deck.length + st.cards.reduce((a, c) => a + c.length, 0) + (st.phase.key === 'exchange' ? 2 : 0); assert.strictEqual(tot, 15, 'coup 牌数不守恒'); assert(st.coins.every(c => c >= 0), '金币为负'); }
     if (game.id === 'letter' && !st.over) { const tot = st.deck.length + (st.burn !== null ? 1 : 0) + st.faceup.length + st.hands.reduce((a, h) => a + h.length, 0) + st.disc.reduce((a, d) => a + d.length, 0); assert.strictEqual(tot, 16, 'letter 牌数不守恒 ' + tot); }
-    if (game.id === 'dice') assert(st.cnt.every(c => c >= 0 && c <= 5));
+    if (game.id === 'bid') assert(st.hands.every(h => h.length === 15 - st.round + (st.phase.key === 'play' ? 1 : 0)) || st.over, 'bid 手牌数不对');
     if (game.id === 'dual') {
       st.seats.forEach(p => { assert(p.idx >= 0 && p.idx <= 2); assert.strictEqual(p.alive, p.idx < 2); assert.strictEqual(p.revealed.length, p.idx); });
     }
@@ -56,7 +56,7 @@ function play(game, n) {
 }
 
 const N = +process.argv[2] || 3000;
-for (const [id, n] of (process.argv[3] ? JSON.parse(process.argv[3]) : [['dual', 3], ['onenight', 3], ['undercover', 3], ['samediff', 2], ['spy', 3], ['spy2', 2], ['dice', 2], ['dice', 3], ['dice', 6], ['letter', 2], ['letter', 3], ['letter', 4], ['coup', 2], ['coup', 3], ['coup', 6]])) {
+for (const [id, n] of (process.argv[3] ? JSON.parse(process.argv[3]) : [['dual', 3], ['onenight', 3], ['undercover', 3], ['samediff', 2], ['spy', 3], ['spy2', 2], ['bid', 2], ['bid', 3], ['bid', 5], ['letter', 2], ['letter', 3], ['letter', 4], ['coup', 2], ['coup', 3], ['coup', 6]])) {
   const g = NMC.games[id]; const tally = {};
   for (let i = 0; i < N; i++) { const r = play(g, n); tally[r.label] = (tally[r.label] || 0) + 1; }
   console.log(id, n + '人', '通过', N, '局', JSON.stringify(tally));

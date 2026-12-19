@@ -27,6 +27,7 @@
   G.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: ['你的初始牌：' + CN[st.orig[s]]], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = [{ k: st.orig[s], name: CN[st.orig[s]], sub: '初始牌' }];
     (st.priv[s] || []).forEach(x => v.info.push(x));
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的初始牌。夜里牌可能被换走，你不一定知道。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }

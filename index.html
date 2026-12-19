@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#14161c">
 <title>无主持桌游</title>
-<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、吹牛骰、密信、宫廷暗斗等。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
+<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
 <style>
   :root { --bg:#14161c; --card:#1f232c; --line:#2e3442; --text:#e8eaf0; --dim:#9aa3b5; --acc:#6aa8ff; --ok:#4cc38a; --bad:#e5636b; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -51,6 +51,29 @@
   @keyframes chin { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:none; } }
   @keyframes fadein { from { opacity:0; transform:translateY(-6px); background:rgba(106,168,255,.18); } to { opacity:1; transform:none; } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; } .typing .ch { opacity:1; } }
+  /* 图形化 */
+  .tags { gap:5px; margin-top:4px; } .tag { font-size:12px; padding:2px 8px; border-radius:20px; background:#2a3242; color:#c9d3e6; }
+  .gtop, .hero { display:flex; gap:12px; align-items:center; } .gtop h3 { margin:0; }
+  .gtop svg, .hero svg, .role svg, .tile svg { flex:none; }
+  .hero { margin:6px 0 12px; } .htitle { font-size:22px; font-weight:700; }
+  .goal { background:linear-gradient(90deg,#2b3a5c,#1f232c); border-left:4px solid #ffd166; border-radius:10px; padding:12px; margin:10px 0; }
+  .role { display:flex; gap:10px; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); } .role:last-child { border-bottom:none; }
+  .step { display:flex; gap:10px; align-items:flex-start; padding:6px 0; }
+  .num { flex:none; width:26px; height:26px; border-radius:50%; background:var(--acc); color:#0b1220; font-weight:800; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .step:nth-child(3n+3) .num { background:#ffd166; } .step:nth-child(3n+4) .num { background:#5fd38d; }
+  .example { background:#22301f; border:1px solid #3a5a35; border-radius:12px; padding:12px; margin:10px 0; }
+  .example b { color:#8fe08a; display:block; margin-bottom:4px; }
+  .tip { padding:4px 0 4px 18px; position:relative; } .tip::before { content:''; position:absolute; left:2px; top:12px; width:8px; height:8px; background:#ffd166; transform:rotate(45deg); }
+  .tiles { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .tile { width:84px; background:#171b24; border:1px solid var(--line); border-radius:12px; padding:8px 4px; text-align:center; animation: pop .4s ease both; }
+  .tile.gone { filter:grayscale(1); opacity:.45; } .tname { font-weight:700; margin-top:4px; font-size:15px; word-break:break-all; } .tsub { font-size:12px; color:var(--dim); }
+  .ava { width:24px; height:24px; border-radius:7px; color:#111; font-weight:800; font-size:13px; display:inline-flex; align-items:center; justify-content:center; }
+  .seat.me { background:#222a38; border-radius:8px; padding-left:4px; }
+  .bar.night { background:linear-gradient(90deg,#191c3a,var(--bg)); } .bar.day { background:linear-gradient(90deg,#3a3019,var(--bg)); }
+  .qbtn { padding:4px 10px; font-size:13px; border-radius:20px; }
+  .overlay { position:fixed; inset:0; background:rgba(8,10,14,.92); z-index:20; overflow:auto; }
+  .ovin { max-width:520px; margin:0 auto; padding:14px 14px 40px; }
+  .gcard { border-top:3px solid #2f3a50; }
 </style>
 </head>
 <body>
@@ -63,9 +86,10 @@
 <script src="js/games/onenight.js"></script>
 <script src="js/games/undercover.js"></script>
 <script src="js/games/spy.js"></script>
-<script src="js/games/dice.js"></script>
+<script src="js/games/bid.js"></script>
 <script src="js/games/letter.js"></script>
 <script src="js/games/coup.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

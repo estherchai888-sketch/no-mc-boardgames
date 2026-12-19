@@ -50,6 +50,7 @@
   G.view = function (st, s) {
     const ph = st.phase, me = st.seats[s];
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = me.cards.map((c, i) => ({ k: c, name: CN[c], sub: i < me.idx ? '已翻' : i === me.idx ? '当前' : '备用', dead: i < me.idx }));
     v.info.push('你的牌：' + me.cards.map((c, i) => (i < me.idx ? '[已翻]' : i === me.idx ? '[当前]' : '[备用]') + CN[c]).join('  '));
     if (st.over) return v;
     if (ph.key === 'deal') {

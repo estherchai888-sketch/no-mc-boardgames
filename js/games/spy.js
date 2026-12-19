@@ -10,6 +10,7 @@
     const ph = st.phase;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
     v.info.push(st.spy === s ? '你是{r:间谍}！你不知道地点。' : '地点：{y:' + st.loc + '}' + (st.n === 2 ? '（对方可能是间谍，也可能不是）' : '，你是平民'));
+    v.cards = [st.spy === s ? { k: 'spy', name: '间谍', sub: '不知道地点' } : { k: 'loc', name: st.loc, sub: '地点' }];
     v.info.push('可能的地点：' + st.locs.join('、'));
     return v;
   }

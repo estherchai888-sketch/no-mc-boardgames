@@ -56,6 +56,7 @@
   G.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = (st.hands[s] || []).map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) }));
     v.info.push('你的手牌：' + (st.hands[s] || []).map(c => '{y:' + cn(c) + '}').join('  '));
     (st.priv[s] || []).slice(-3).forEach(x => v.info.push(x));
     v.info.push('牌堆剩 ' + (st.deck ? st.deck.length : 0) + ' 张。目标：先得' + st.goal + '枚信物。');

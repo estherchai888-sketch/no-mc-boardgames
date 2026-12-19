@@ -4,7 +4,7 @@
   const $app = document.getElementById('app');
   const PEER_PREFIX = 'nmc-zt-';
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
-  const GAME_ORDER = ['dual', 'onenight', 'undercover', 'samediff', 'spy', 'spy2', 'dice', 'letter', 'coup'];
+  const GAME_ORDER = ['bid', 'letter', 'undercover', 'samediff', 'spy', 'spy2', 'coup', 'onenight', 'dual'];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -84,48 +84,34 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.mode) keepAwake(); });
 
-  const RULES = {
-    dual: ['8张牌：狼人×2、预言家、守卫、女巫、村民×3。每人2张（当前+备用），埋2张。',
-      '失去一命：当前牌公开翻开，备用牌接替。两张都翻开即出局。',
-      '夜晚分两段，所有人都要操作。没有技能的人选“最怀疑的人”，猜中狼计直觉分。',
-      '守卫不能连续两夜守同一人；同守同救仍会失命。女巫不能对自己用药，一夜只能用一瓶。',
-      '白天讨论后密投，得票唯一最多者失去一命。',
-      '玩家手中的狼牌全部翻开=好人胜；存活者当前身份全是狼=狼胜；第5天结束仍未分胜负=狼胜。',
-      '个人胜负看最终身份：存活者看当前牌，出局者看最后翻开的牌。'],
-    onenight: ['6张牌：狼人×2、预言家、强盗、捣蛋鬼、村民。每人1张，中央3张。',
-      '夜里所有人都要操作。独狼可看1张中央牌；预言家看1人或2张中央牌；强盗可与人换牌并看新牌；捣蛋鬼可交换另外两人的牌。',
-      '天亮讨论后必须投一名其他玩家。得2票者死亡，1-1-1无人死亡。',
-      '按最终牌判定：有狼死=好人胜；有狼但没死=狼胜；没有狼时无人死亡=全胜，有人死亡=全负。'],
-    undercover: ['1名卧底拿到相近但不同的词，没人知道自己是不是卧底。',
-      '轮流用一句话描述自己的词，不能直接说出词。第2轮描述后开始投票。',
-      '投出卧底后，卧底可从6个词中猜平民词，猜中反败为胜。投出平民则卧底胜。',
-      '平票再描述一轮；第4轮后仍平票则卧底胜。'],
-    samediff: ['50%两人拿同一个词，50%拿一对相近词。',
-      '三轮描述，每轮后可锁定判断“同词/异词”：第1轮对+3，第2轮+2，第3轮+1。',
-      '判断异词的人还要从6个词里猜对方的词，猜中再+2。分高者胜。'],
-    spy: ['2名平民知道同一个地点，1名间谍不知道（只看到20个候选地点）。',
-      '共9问。轮到的人选一人当面问一个关于地点的问题，被问的人回答后由他接着提问。',
-      '每3问后所有人秘密表态：继续，或指控一人。两人指控同一人就翻开他的身份。',
-      '翻出间谍：间谍还有一次猜地点的机会，猜中仍算间谍胜。翻错人：间谍胜。',
-      '间谍随时可以在表态时猜地点，猜中胜，猜错负。第9问后必须指控。'],
-    spy2: ['三种情况各1/3：你是间谍、对方是间谍、根本没有间谍。间谍不知道地点。',
-      '两人轮流当面提问，共8问。',
-      '最后同时作答：平民判断“对方是间谍/没有间谍”，对了+2；间谍猜地点，猜中+3，没被识破再+1。'],
-    dice: ['每人5颗骰子，只有自己能看。1点是万能点，可以当任何点数。',
-      '轮流叫“全场至少有几个几”。下一个人要么加注（数量更多，或数量相同点数更大），要么开。',
-      '开了就亮出所有骰子数一数。够数则开的人输，不够则叫的人输。输的人少一颗骰子。',
-      '叫“几个一”时一点不再万能。骰子输光出局，最后剩下的人胜。'],
-    letter: ['16张牌：卫兵(1)×5、神父(2)×2、男爵(3)×2、侍女(4)×2、王子(5)×2、国王(6)、伯爵夫人(7)、公主(8)。',
-      '每人手里1张。轮到你时摸1张，再打出2张中的1张并执行效果。',
-      '卫兵猜对手手牌（不能猜卫兵）；神父偷看；男爵比大小，小的出局；侍女保护自己一回合；王子让人弃牌重摸；国王换手牌。',
-      '伯爵夫人和王子或国王同在手里时必须打出伯爵夫人。打出或弃掉公主即出局。',
-      '只剩一人或牌堆摸完时手牌最大者赢这一局，得1枚信物。2人局先得4枚，3-4人局先得3枚胜。'],
-    coup: ['15张身份：公爵、刺客、将军、使节、女伯爵各3张。每人2张暗置、2金（2人局先手1金）。',
-      '行动：收入+1；援助+2（任何人可声称公爵阻挡）；政变花7金让一人翻牌；10金以上必须政变。',
-      '声称身份的行动：公爵税收+3；刺客花3金刺杀（目标可声称女伯爵阻挡）；将军偷2金（目标可声称将军或使节阻挡）；使节摸2张换牌。',
-      '声称的身份可以是假的。别人可以质疑：真的有，质疑者翻一张，亮出的牌洗回重摸；没有，声称者翻一张且行动作废。阻挡也可以被质疑。',
-      '两张都翻开就出局，最后留下的人胜。'],
-  };
+
+  // ---------- 新手规则（图文） ----------
+  const gameTitle = g => (/人）$/.test(g.name) ? g.name : g.name + '（' + (g.min === g.max ? g.min : g.min + '-' + g.max) + '人）');
+  function tile(c, small) {
+    return h('div', { class: 'tile' + (c.dead ? ' gone' : '') + (small ? ' small' : '') }, NMC.art(c.k, small ? 40 : 56, c.big),
+      h('div', { class: 'tname' }, rt(c.name)), c.sub ? h('div', { class: 'tsub', text: c.sub }) : null);
+  }
+  function guideNodes(id) {
+    const G = NMC.GUIDE[id], g = NMC.games[id];
+    if (!G) return [h('div', { class: 'card', text: g.desc })];
+    return [
+      h('div', { class: 'hero' }, NMC.art(G.icon, 64), h('div', null, h('div', { class: 'htitle', text: gameTitle(g) }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
+      h('div', { class: 'goal' }, h('b', { text: '目标　' }), rt(G.goal)),
+      G.roles ? h('div', { class: 'card' }, h('h3', { text: '牌和身份' }), G.roles.map(r => h('div', { class: 'role' }, NMC.art(r.k, 44, r.big), h('div', null, h('b', { text: r.name }), h('div', { class: 'dim' }, rt(r.d)))))) : null,
+      h('div', { class: 'card' }, h('h3', { text: '怎么玩' }), G.steps.map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', null, rt(t))))),
+      h('div', { class: 'example' }, h('b', { text: '举个例子' }), h('div', null, rt(G.example))),
+      h('div', { class: 'card' }, h('h3', { text: '新手提示' }), G.tips.map(t => h('div', { class: 'tip' }, rt(t)))),
+      h('div', { class: 'card dim', text: '网页会自动发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
+    ];
+  }
+  function rulesOverlay(id) {
+    document.querySelectorAll('.overlay').forEach(e => e.remove());
+    const close = () => ov.remove();
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
+    document.body.appendChild(ov);
+  }
+  const SEATC = ['#e5636b', '#f0a64b', '#d8c34a', '#4cc38a', '#4aa8e0', '#9b7bf0'];
+  const avatar = s => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(s + 1) });
 
   // ---------- 全局状态 ----------
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
@@ -153,13 +139,14 @@
       h('h2', { text: '开一局' }),
       GAME_ORDER.map(id => {
         const g = NMC.games[id];
-        return h('div', { class: 'card' },
-          h('h3', { text: /人）$/.test(g.name) ? g.name : g.name + '（' + (g.min === g.max ? g.min : g.min + '-' + g.max) + '人）' }),
-          h('div', { class: 'dim', text: g.desc }),
+        const G = NMC.GUIDE[id] || { tags: [], icon: '' };
+        return h('div', { class: 'card gcard' },
+          h('div', { class: 'gtop' }, NMC.art(G.icon, 52), h('div', null, h('h3', { text: gameTitle(g) }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
+          h('div', { class: 'dim', style: 'margin-top:6px', text: g.desc }),
           h('div', { class: 'row', style: 'margin-top:8px' },
             h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
             h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) }),
-            h('button', { text: '规则', onclick: () => rulesPage(id) })));
+            h('button', { text: '新手规则', onclick: () => rulesPage(id) })));
       }),
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
     );
@@ -170,9 +157,7 @@
 
   function rulesPage(id) {
     const g = NMC.games[id];
-    show(h('h1', { text: g.name }), h('div', { class: 'card' }, RULES[id].map(r => h('p', null, rt(r)))),
-      h('div', { class: 'card dim', text: '通用：每个阶段都有倒计时，超时按默认处理（放弃行动/弃票）。确认后不能更改。断线后重新打开链接会回到原座位。' }),
-      h('button', { text: '返回', onclick: home }));
+    show(guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: home }));
   }
 
   // ---------- 战绩 ----------
@@ -221,7 +206,8 @@
     S.deadline = p.deadline;
     const pub = p.phase.kind === 'public';
 
-    const privBody = h('div', null, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
+    const cardRow = v.cards && v.cards.length ? h('div', { class: 'tiles' }, v.cards.map(c => tile(c))) : null;
+    const privBody = h('div', null, cardRow, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
     privBody.style.display = ui.privOpen ? '' : 'none';
     const privBtn = h('button', { text: ui.privOpen ? '隐藏我的身份与提示' : '查看我的身份与提示（10秒后自动隐藏）' });
     privBtn.onclick = () => {
@@ -247,14 +233,14 @@
       : null;
 
     show(
-      h('div', { class: 'bar' }, h('b', { text: p.phase.label }), timerEl),
+      h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row' }, timerEl, p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
       p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null,
       p.extraTop || null,
-      h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' },
-        h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') }),
+      h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
+        h('span', { class: 'row' }, avatar(b.seat), h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') })),
         h('span', { class: 'dim', text: b.tags.join(' ') })))),
       p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
-      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : h('div', { class: 'priv' }, (v.info || []).map(x => h('div', null, rt(x)))), v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
+      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : h('div', { class: 'priv' }, v.cards && v.cards.length ? h('div', { class: 'tiles' }, v.cards.map(c => tile(c))) : null, (v.info || []).map(x => h('div', null, rt(x)))), v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
       (optBtns.length || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
         optBtns, confirm) : null,
@@ -339,12 +325,12 @@
       const s0 = L.afterSeat, v0 = g.view(st, s0);
       return show(h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
         st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null,
-        h('div', { class: 'card' }, h('div', { class: 'priv' }, (v0.info || []).map(x => h('div', null, rt(x))))),
+        h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'tiles' }, v0.cards.map(c => tile(c))) : null, (v0.info || []).map(x => h('div', null, rt(x))))),
         h('button', { class: 'pri', style: 'width:100%', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } }));
     }
     localEnterPhaseIfNew();
     const ph = st.phase;
-    const common = { board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
+    const common = { gameId: g.id, board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
     if (ph.kind === 'public') {
       const sp = ph.speaker;
       return gameScreen(Object.assign(common, {
@@ -542,7 +528,7 @@
       const g = NMC.games[d.gameId];
       show(h('h1', { text: g.name }), h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
         h('div', { class: 'card' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))),
-        h('div', { class: 'card' }, RULES[g.id].map(r => h('p', { class: 'dim', text: r }))),
+        guideNodes(g.id),
         h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }));
       return;
     }
@@ -561,7 +547,7 @@
     }
     const rer = () => renderPack(isHost ? packFor(0) : C.last, isHost);
     gameScreen({
-      view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you,
+      gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you,
       deadline: d.remain === null ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,

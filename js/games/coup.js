@@ -79,6 +79,7 @@
   G.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = st.cards[s].map(x => ({ k: x.c, name: K[x.c].n, sub: x.dead ? '已翻开' : '暗置', dead: x.dead }));
     v.info.push('你的身份：' + st.cards[s].map(x => (x.dead ? '{d:' + K[x.c].n + '(已翻)}' : kn(x.c))).join('  ') + '，你有 {b:' + st.coins[s] + '} 金');
     (st.priv[s] || []).slice(-2).forEach(x => v.info.push(x));
     if (st.act) v.info.push('当前行动：' + actText(st) + (st.blk ? '，' + NMC.seatShort(st.blk.s) + ' 声称' + K[st.blk.as].n + '阻挡' : ''));

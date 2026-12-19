@@ -47,6 +47,7 @@
   U.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: ['你的词：' + st.words[s]], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = [{ k: 'word', name: st.words[s], sub: '你的词' }];
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的词。你不知道自己是不是卧底。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }
     if (!st.alive[s] && ph.key !== 'counter') { v.hint = '你已出局，请安静旁观。'; return v; }
@@ -146,6 +147,7 @@
   D.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: ['你的词：' + st.words[s]], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.cards = [{ k: 'word', name: st.words[s], sub: '你的词' }];
     if (st.lock[s]) v.info.push('你已在第' + st.lock[s].round + '轮锁定：' + (st.lock[s].same ? '同词' : '异词'));
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的词。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }
