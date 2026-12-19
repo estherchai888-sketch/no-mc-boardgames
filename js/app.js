@@ -91,11 +91,14 @@
     return h('div', { class: 'tile' + (c.dead ? ' gone' : '') + (small ? ' small' : '') }, NMC.art(c.k, small ? 40 : 56, c.big),
       h('div', { class: 'tname' }, rt(c.name)), c.sub ? h('div', { class: 'tsub', text: c.sub }) : null);
   }
-  function guideNodes(id) {
+  function guideNodes(id0) {
+    const g0 = NMC.games[id0], id = (g0 && g0.base) || id0;
     const G = NMC.GUIDE[id], g = NMC.games[id];
+    const quickNote = g0 && g0.quick ? h('div', { class: 'example quick' }, h('b', { text: '只发身份模式（' + g0.min + (g0.max > g0.min ? '-' + g0.max : '') + '人）' }), h('div', null, rt('网页只负责发身份，看完就放下手机，下面的流程大家口头进行：' + g0.desc + ' 玩完后点“揭晓”，网页公布答案并记录胜负。'))) : null;
     if (!G) return [h('div', { class: 'card', text: g.desc })];
     return [
       h('div', { class: 'hero' }, NMC.art(G.icon, 64), h('div', null, h('div', { class: 'htitle', text: gameTitle(g) }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
+      quickNote,
       h('div', { class: 'goal' }, h('b', { text: '目标　' }), rt(G.goal)),
       G.roles ? h('div', { class: 'card' }, h('h3', { text: '牌和身份' }), G.roles.map(r => h('div', { class: 'role' }, NMC.art(r.k, 44, r.big), h('div', null, h('b', { text: r.name }), h('div', { class: 'dim' }, rt(r.d)))))) : null,
       h('div', { class: 'card' }, h('h3', { text: '怎么玩' }), G.steps.map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', null, rt(t))))),
@@ -146,7 +149,12 @@
           h('div', { class: 'row', style: 'margin-top:8px' },
             h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
             h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) }),
-            h('button', { text: '新手规则', onclick: () => rulesPage(id) })));
+            h('button', { text: '新手规则', onclick: () => rulesPage(id) })),
+          NMC.games['q_' + id] ? h('div', { class: 'quick' },
+            h('div', { class: 'dim', text: '口头玩法：网页只发身份，看完就放下手机自己聊（' + NMC.games['q_' + id].min + (NMC.games['q_' + id].max > NMC.games['q_' + id].min ? '-' + NMC.games['q_' + id].max : '') + '人）' }),
+            h('div', { class: 'row', style: 'margin-top:6px' },
+              h('button', { text: '只发身份·每人一台', onclick: () => { if (needName()) hostCreate('q_' + id); } }),
+              h('button', { text: '只发身份·传着看', onclick: () => localSetup('q_' + id) }))) : null);
       }),
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
     );
@@ -240,12 +248,12 @@
         h('span', { class: 'row' }, avatar(b.seat), h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') })),
         h('span', { class: 'dim', text: b.tags.join(' ') })))),
       p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
-      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : h('div', { class: 'priv' }, v.cards && v.cards.length ? h('div', { class: 'tiles' }, v.cards.map(c => tile(c))) : null, (v.info || []).map(x => h('div', null, rt(x)))), v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
+      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
       (optBtns.length || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
         optBtns, confirm) : null,
       p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
-        h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意提前结束' : '提前结束讨论') + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
+        h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
       p.extra || null,
       h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map((x, i) => h('div', { class: i < fresh ? 'new' : null, style: i < fresh ? '--d:' + (fresh - 1 - i) : null }, rt(x))))),
     );
@@ -336,8 +344,8 @@
       return gameScreen(Object.assign(common, {
         view: sp !== undefined ? g.view(st, sp) : { options: [], info: [], hint: '' }, mySeat: sp !== undefined ? sp : null, deadline: L.deadline, hideInfo: true,
         onAct: ids => { const e = NMC.doAct(g, st, sp, ids); if (e) toast(e); localRender(); }, rerender: localRender,
-        extra: ph.endEarly === 'consensus' ? h('div', { class: 'card' }, h('div', { class: 'dim', text: '讨论时间到会自动进入下一阶段。' }), h('button', { class: 'wide', text: '大家都同意，结束讨论', onclick: () => { g.endPhase(st); localRender(); } })) : null,
-        extraTop: sp === undefined ? h('div', { class: 'card', text: ph.label + '：大家面对面讨论。' }) : null,
+        extra: ph.endEarly === 'consensus' ? h('div', { class: 'card' }, h('div', { class: 'dim', text: L.deadline === Infinity ? '玩完后点下面的按钮。' : '时间到会自动进入下一阶段。' }), h('button', { class: 'wide', text: g.view(st, 0).earlyLabel || '大家都同意，结束讨论', onclick: () => { g.endPhase(st); localRender(); } })) : null,
+        extraTop: sp === undefined ? h('div', { class: 'card' }, g.publicInfo ? g.publicInfo(st).map(x => h('div', { class: 'hint', style: 'margin:4px 0' }, rt(x))) : h('div', { text: ph.label + '：大家面对面讨论。' })) : null,
       }));
     }
     const s = L.lap[L.seatIdx];
