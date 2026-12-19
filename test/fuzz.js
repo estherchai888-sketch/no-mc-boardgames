@@ -2,7 +2,7 @@
 const NMC = require('../js/core.js');
 require('../js/engine.js'); require('../js/words.js');
 require('../js/games/dual.js'); require('../js/games/onenight.js'); require('../js/games/undercover.js');
-for (const f of ['spy', 'bid', 'letter', 'coup', 'quick']) require('../js/games/' + f + '.js');
+for (const f of ['spy', 'bid', 'letter', 'coup', 'quick', 'party']) require('../js/games/' + f + '.js');
 const assert = require('assert');
 const R = NMC.rng;
 
@@ -56,7 +56,7 @@ function play(game, n) {
 }
 
 const N = +process.argv[2] || 3000;
-for (const [id, n] of (process.argv[3] ? JSON.parse(process.argv[3]) : [['dual', 3], ['onenight', 3], ['undercover', 3], ['samediff', 2], ['spy', 3], ['spy2', 2], ['bid', 2], ['bid', 3], ['bid', 5], ['letter', 2], ['letter', 3], ['letter', 4], ['coup', 2], ['coup', 3], ['coup', 6], ['q_undercover', 3], ['q_undercover', 8], ['q_samediff', 2], ['q_spy', 3], ['q_spy', 8], ['q_spy2', 2]])) {
+for (const [id, n] of (process.argv[3] ? JSON.parse(process.argv[3]) : [['dual', 3], ['onenight', 3], ['undercover', 3], ['samediff', 2], ['spy', 3], ['spy2', 2], ['bid', 2], ['bid', 3], ['bid', 5], ['letter', 2], ['letter', 3], ['letter', 4], ['coup', 2], ['coup', 3], ['coup', 6], ['q_undercover', 3], ['q_undercover', 8], ['q_samediff', 2], ['q_spy', 3], ['q_spy', 8], ['q_spy2', 2], ['moqi', 3], ['moqi', 10], ['unique', 6], ['unique', 10], ['bid', 10]])) {
   const g = NMC.games[id]; const tally = {};
   for (let i = 0; i < N; i++) { const r = play(g, n); tally[r.label] = (tally[r.label] || 0) + 1; }
   console.log(id, n + '人', '通过', N, '局', JSON.stringify(tally));

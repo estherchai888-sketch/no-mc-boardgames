@@ -4,6 +4,7 @@
   const $app = document.getElementById('app');
   const PEER_PREFIX = 'nmc-zt-';
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
+  const PARTY_ORDER = ['moqi', 'unique', 'bid'];
   const GAME_ORDER = ['bid', 'letter', 'undercover', 'samediff', 'spy', 'spy2', 'coup', 'onenight', 'dual'];
 
   // ---------- 小工具 ----------
@@ -57,6 +58,8 @@
     for (let i = 0; i < s.length; i++) {
       const c = s[i];
       if (c === '{') {
+        const bm = /^\{bar:(\d+)\/(\d+)\}/.exec(s.slice(i, i + 16));
+        if (bm) { flush(); const w = Math.round(100 * +bm[1] / Math.max(1, +bm[2])); const inner = h('span', { class: 'barfill' }); inner.style.width = w + '%'; stack[stack.length - 1].appendChild(h('span', { class: 'barbox' }, inner)); i += bm[0].length - 1; continue; }
         const m = /^\{([a-z]+):/.exec(s.slice(i, i + 8));
         if (m && FX[m[1]]) { flush(); const sp = h('span', { class: 'fx-' + m[1] }); stack[stack.length - 1].appendChild(sp); stack.push(sp); i += m[0].length - 1; continue; }
       }
@@ -144,19 +147,24 @@
         h('div', { text: '你刚才开的房间 ' + saved.code + '（' + NMC.games[saved.gameId].name + '）还可以恢复。' }),
         h('div', { class: 'row' }, h('button', { class: 'pri', text: '恢复房间', onclick: () => hostResume(saved) }), h('button', { text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } }))) : null,
       h('h2', { text: '开一局' }),
-      GAME_ORDER.map(id => {
+      GAME_ORDER.map(id => gameCard(id, false)),
+      h('h2', { text: '多人安静区（6-10人）' }),
+      h('div', { class: 'dim', text: '人多也能玩：每人用自己的手机加入房间，所有操作都在手机上完成，不用说话，不吵到别人。3人起就能开。' }),
+      PARTY_ORDER.map(id => gameCard(id, true)),
+      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
+    );
+    function gameCard(id, party) {
         const q = NMC.games['q_' + id], G = guideMeta(id);
         return h('div', { class: 'card gcard' },
           h('div', { class: 'gtop' }, NMC.art(G.icon, 52), h('div', null, h('h3', { text: G.title }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
           h('div', { class: 'dim', style: 'margin-top:6px', text: G.desc }),
           h('div', { class: 'row', style: 'margin-top:8px' },
-            q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) hostCreate(q.id); } })
+            party ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: () => { if (needName()) hostCreate(id); } })
+            : q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) hostCreate(q.id); } })
               : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
                 h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) })],
             h('button', { text: '新手规则', onclick: () => rulesPage(id) })));
-      }),
-      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
-    );
+    }
     if (roomFromLink && myName()) { /* 带链接进来且已有昵称，直接加入 */ history.replaceState(null, '', location.pathname); clientJoin(roomFromLink.toUpperCase()); return; }
     const last = LS.get('nmc_lastroom', null);
     if (last && Date.now() - last.t < 3 * 3600e3 && myName()) clientJoin(last.code); // 刷新或误关网页后自动回到原房间
@@ -227,7 +235,7 @@
     const need = v.pick || 1;
     const optBtns = (v.options || []).map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
-      const b = h('button', { class: 'wide' + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
+      const b = h('button', { class: (v.grid ? 'gbtn' : 'wide') + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
       b.onclick = () => {
         if (need === 1) ui.sel = [o.id];
         else ui.sel = ui.sel.includes(o.id) ? ui.sel.filter(x => x !== o.id) : ui.sel.concat([o.id]).slice(-need);
@@ -246,11 +254,12 @@
       h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
         h('span', { class: 'row' }, avatar(b.seat), h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') })),
         h('span', { class: 'dim', text: b.tags.join(' ') })))),
-      p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
-      pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
+      v.open ? h('div', { class: 'card' }, (v.info || []).map(x => h('div', null, rt(x))), v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
+      !v.open && p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
+      !v.open && pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
       (optBtns.length || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
-        optBtns, confirm) : null,
+        v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns, confirm) : null,
       p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
         h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
       p.extra || null,

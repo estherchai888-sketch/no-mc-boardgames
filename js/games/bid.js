@@ -3,7 +3,7 @@
   const NMC = root.NMC;
   const R = NMC.rng;
   const PRIZES = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-  const G = { id: 'bid', name: '抢分牌', min: 2, max: 5, desc: '每人手里有1到15的数字牌。每轮翻开一张分数牌，大家同时暗出一张：出得最大的人拿走正分，负分则由出得最小的人吃掉。和别人撞牌就作废。约10分钟。' };
+  const G = { id: 'bid', name: '抢分牌', min: 2, max: 10, party: true, desc: '每人手里有1到15的数字牌。每轮翻开一张分数牌，大家同时暗出一张：出得最大的人拿走正分，负分则由出得最小的人吃掉。和别人撞牌就作废。约10分钟。' };
 
   G.setup = function (names) {
     const n = names.length;

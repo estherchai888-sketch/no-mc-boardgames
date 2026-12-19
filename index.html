@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#14161c">
 <title>无主持桌游</title>
-<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
+<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等，还有6-10人不用说话的多人安静区。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
 <style>
   :root { --bg:#14161c; --card:#1f232c; --line:#2e3442; --text:#e8eaf0; --dim:#9aa3b5; --acc:#6aa8ff; --ok:#4cc38a; --bad:#e5636b; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -76,6 +76,11 @@
   .hint { white-space:pre-line; }
   .quick { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
   .example.quick { background:#1f2a3d; border-color:#33507a; } .example.quick b { color:#8fc1ff; }
+  .grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:8px; }
+  .gbtn { padding:14px 0; font-size:20px; font-weight:800; }
+  .barbox { display:inline-block; vertical-align:middle; width:110px; height:12px; background:#2a303c; border-radius:6px; overflow:hidden; margin:0 8px 0 0; }
+  .barfill { display:block; height:100%; background:linear-gradient(90deg,#6aa8ff,#ffd166); border-radius:6px; animation: grow .8s ease both; }
+  @keyframes grow { from { width:0; } }
   .gcard { border-top:3px solid #2f3a50; }
 </style>
 </head>
@@ -93,6 +98,7 @@
 <script src="js/games/letter.js"></script>
 <script src="js/games/coup.js"></script>
 <script src="js/games/quick.js"></script>
+<script src="js/games/party.js"></script>
 <script src="js/guide.js"></script>
 <script src="js/app.js"></script>
 </body>
