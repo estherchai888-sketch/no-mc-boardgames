@@ -26,7 +26,7 @@
     kids.flat(9).forEach(c => { if (c === null || c === undefined || c === false) return; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return el;
   }
-  function show(...nodes) { $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
+  function show(...nodes) { document.body.classList.remove('fullgame'); document.querySelectorAll('.lfx').forEach(e => e.remove()); $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
   // ---------- 文字效果 ----------
   // 引擎文本里可以写 {r:红字} {g:绿} {y:金} {b:蓝} {d:暗淡删除} {big:大字} {shake:抖动} {glow:发光} {wave:波浪}，可嵌套。
   // 只生成文本节点和 span，不用 innerHTML，玩家昵称里写什么都不会变成代码。
@@ -80,6 +80,8 @@
   function rid(len) { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < len; i++) s += a[NMC.rng.int(a.length)]; return s; }
   const myToken = LS.get('nmc_token', null) || (() => { const t = rid(16); LS.set('nmc_token', t); return t; })();
   const myName = () => LS.get('nmc_name', '');
+  const AVAS = ['🦊', '🐼', '🐯', '🐰', '🐸', '🦉', '🐙', '🦄', '🐳', '🐝', '🌸', '🍀'];
+  const myAva = () => { const a = LS.get('nmc_ava', null); return AVAS.includes(a) ? a : AVAS[myToken.charCodeAt(0) % AVAS.length]; };
 
   let wake = null;
   async function keepAwake() {
@@ -161,7 +163,7 @@
     show(
       h('h1', { text: '无主持桌游' }),
       h('div', { class: 'dim', text: '没有主持人也能玩。所有发牌、流程、结算由网页自动完成。' }),
-      h('div', { class: 'card' }, h('h3', { text: '昵称' }), nameIn),
+      h('div', { class: 'card' }, h('h3', { text: '昵称和头像' }), nameIn, h('div', { class: 'avapick' }, AVAS.map(a => h('button', { class: a === myAva() ? 'sel' : null, text: a, onclick: e => { LS.set('nmc_ava', a); e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); } })))),
       h('div', { class: 'card' },
         h('h3', { text: '加入朋友的房间' }),
         h('div', { class: 'row' }, codeIn, h('button', { class: 'pri', text: '加入', onclick: () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); } }))),
@@ -230,6 +232,7 @@
   // ---------- 通用对局画面 ----------
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
+    if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
     const optKey = p.phase.phaseId + '|' + (v.options || []).map(o => o.id).join(',');
@@ -406,6 +409,10 @@
     localEnterPhaseIfNew();
     const ph = st.phase;
     const common = { gameId: g.id, board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
+    if (ph.kind === 'public' && g.id === 'letter') {
+      const v0 = g.view(st, 0); v0.lx.hand = []; v0.lx.priv = []; v0.lx.me = -1; v0.options = []; v0.canAct = false;
+      return gameScreen(Object.assign(common, { view: v0, mySeat: null, deadline: L.deadline, names: L.names, localNext: () => { g.endPhase(st); localRender(); }, rerender: localRender, onAct: () => {} }));
+    }
     if (ph.kind === 'public') {
       const sp = ph.speaker;
       return gameScreen(Object.assign(common, {
@@ -427,7 +434,7 @@
     const vs = g.view(st, s);
     const soloTurn = L.lap.length === 1 && vs.canAct && !vs.locked; // 单人回合：做完操作就自动往下走，不显示“完成”以免误触跳过
     gameScreen(Object.assign(common, {
-      view: vs, mySeat: s, deadline: Infinity,
+      view: vs, mySeat: s, deadline: Infinity, names: L.names,
       onAct: ids => {
         const pid = st.phaseId;
         const e = NMC.doAct(g, st, s, ids); if (e) toast(e);
@@ -449,13 +456,13 @@
   let H = null;
   function hostCreate(gameId) {
     const g = NMC.games[gameId];
-    H = { g, code: rid(4), seats: [{ name: myName(), token: myToken, conn: null }], st: null, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 0, sentVer: -1, matchId: null };
+    H = { g, opts: {}, code: rid(4), seats: [{ name: myName(), ava: myAva(), token: myToken, conn: null }], st: null, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 0, sentVer: -1, matchId: null };
     S.mode = 'host';
     hostOpenPeer();
   }
   function hostResume(saved) {
     const g = NMC.games[saved.gameId];
-    H = { g, code: saved.code, seats: saved.seats.map(x => ({ name: x.name, token: x.token, conn: null })), st: saved.st, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
+    H = { g, code: saved.code, opts: saved.opts || {}, seats: saved.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, conn: null })), st: saved.st, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
     S.mode = 'host';
     hostOpenPeer();
   }
@@ -479,24 +486,28 @@
   }
   function hostSave() {
     if (!H) return;
-    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, token: x.token })), st: H.st && !H.st.over ? H.st : null, matchId: H.matchId, savedAt: Date.now() });
+    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token })), opts: H.opts, st: H.st && !H.st.over ? H.st : null, matchId: H.matchId, savedAt: Date.now() });
   }
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
       const name = String(d.name || '').slice(0, 10) || '玩家';
       const token = String(d.token || '').slice(0, 40);
+      const ava = AVAS.includes(d.ava) ? d.ava : AVAS[0];
       let s = H.seats.findIndex(x => x.token === token);
       if (s < 0) {
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }
-        H.seats.push({ name, token, conn }); s = H.seats.length - 1;
-      } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) H.seats[s].name = name; }
+        H.seats.push({ name, ava, token, conn }); s = H.seats.length - 1;
+      } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
       H.ver++; hostSave(); hostRefresh(true);
       return;
     }
     if (d.t === 'act') {
       const s = H.seats.findIndex(x => x.conn === conn);
       if (s < 0 || !H.st) return;
+      const key = JSON.stringify(d.ids), la = (H.lastAct = H.lastAct || {})[s];
+      if (la && la.key === key && Date.now() - la.t < 800) return; // 连点防抖：同一人0.8秒内的相同操作只算一次
+      H.lastAct[s] = { key, t: Date.now() };
       hostDoAct(s, d.ids);
       return;
     }
@@ -527,7 +538,7 @@
   function packFor(s) {
     const st = H.st, ph = st.phase, act = H.g.activeSeats(st);
     return {
-      t: 'view', you: s, gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
+      t: 'view', you: s, avatars: H.seats.map(x => x.ava), online: H.seats.map((x, i) => i === 0 || !!(x.conn && x.conn.open)), isHost: s === 0, gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
       view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
       phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
@@ -542,7 +553,7 @@
   }
   function hostLobby() {
     const g = H.g;
-    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name) }); });
+    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) : null }); });
     const link = location.origin + location.pathname + '?room=' + H.code;
     const ready = H.seats.length >= g.min && H.seats.length <= g.max;
     show(h('h1', { text: g.name }),
@@ -552,7 +563,10 @@
           h('button', { text: '复制链接', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); } } }),
           navigator.share ? h('button', { text: '分享', onclick: () => navigator.share({ title: '来玩' + g.name, url: link }).catch(() => {}) }) : null)),
       h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满。' }),
-        H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? '在线' : '离线' })))),
+        H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? '在线' : '离线' })))),
+      g.GOAL ? h('div', { class: 'card' }, h('h3', { text: '好感印记目标（先到先赢整场）' }), h('div', { class: 'row' },
+        [0, 3, 4, 5, 6, 7].map(k => h('button', { class: (H.opts.goal || 0) === k ? 'sel' : null, text: k ? k + '枚' : '默认（2人6/3人5/4人4）', onclick: () => { H.opts.goal = k || null; hostSave(); hostLobby(); } }))),
+        h('div', { class: 'dim', text: '现在' + H.seats.length + '人，目标 ' + (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) + ' 枚。' })) : null,
       h('div', { class: 'card dim', text: '开房的这台手机负责发牌和结算，对局中请不要锁屏或切到别的应用。大家最好连同一个Wi-Fi。' }),
       h('div', { class: 'row' },
         h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
@@ -561,7 +575,7 @@
   }
   function hostStartGame() {
     const names = H.seats.map(x => x.name);
-    H.st = H.g.setup(names, { usedWords: LS.get('nmc_used', []) });
+    H.st = H.g.setup(names, { usedWords: LS.get('nmc_used', []), goal: H.opts && H.opts.goal });
     H.matchId = rid(10); H.phaseId = -1; H.ver++;
     keepAwake(); hostRefresh();
   }
@@ -587,7 +601,7 @@
     if (!C || !C.alive) return;
     const conn = C.peer.connect(PEER_PREFIX + C.code.toLowerCase(), { reliable: true });
     C.conn = conn;
-    conn.on('open', () => { conn.send({ t: 'hello', token: myToken, name: myName() }); keepAwake(); });
+    conn.on('open', () => { conn.send({ t: 'hello', token: myToken, name: myName(), ava: myAva() }); keepAwake(); });
     conn.on('data', d => clientOnData(d));
     conn.on('close', () => {
       if (!C || !C.alive || C.conn !== conn) return;
@@ -602,7 +616,7 @@
     if (d.t === 'lobby') {
       const g = NMC.games[d.gameId];
       show(h('h1', { text: g.name }), h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
-        h('div', { class: 'card' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))),
+        h('div', { class: 'card' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') }))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
         guideNodes(g.id),
         h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }));
       return;
@@ -617,18 +631,19 @@
     if (d.over) {
       if (!isHost) recordMatch(d.gameId, d.names, d.result, d.matchId);
       return resultScreen(d.gameId, d.names, d.result, isHost
-        ? [h('button', { class: 'pri', text: '再来一局', onclick: hostStartGame }), h('button', { text: '解散房间', onclick: hostClose })]
+        ? [h('button', { class: 'pri', text: d.gameId === 'letter' ? '再赛一场（印记清零）' : '再来一局', onclick: hostStartGame }), h('button', { text: '解散房间', onclick: hostClose })]
         : [h('div', { class: 'dim', text: '等待房主开始下一局…' }), h('button', { text: '离开', onclick: clientLeave })]);
     }
     const rer = () => renderPack(isHost ? packFor(0) : C.last, isHost);
     gameScreen({
-      gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you,
+      gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you, names: d.names, avatars: d.avatars, online: d.online, isHost,
       deadline: d.remain === null ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,
     });
   }
 
+  NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
 })();

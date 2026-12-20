@@ -105,3 +105,37 @@ require('../js/games/coup.js');
   assert(NMC.doAct(G, st, 0, ['income']), '10金不能收入');
   console.log('coup 规则测试通过');
 }
+
+// ---- 密信 ----
+{
+  require('../js/games/letter.js'); const L = NMC.games.letter;
+  const mk = n => { const st = L.setup(Array.from({ length: n }, (_, i) => 'P' + i), {}); return st; };
+  // 默认目标
+  assert.strictEqual(mk(2).goal, 6); assert.strictEqual(mk(3).goal, 5); assert.strictEqual(mk(4).goal, 4);
+  assert.strictEqual(mk(2).faceup.length, 3); assert.strictEqual(mk(3).faceup.length, 0);
+  // 防呆锁：7 + 5 时打 5 被拒，并给出指定提示
+  let st = mk(3); st.cur = 0; st.hands[0] = [7, 5]; NMC.newPhase(st, 'turn', { endEarly: 'all', lapSeats: [0] });
+  assert.strictEqual(NMC.doAct(L, st, 0, ['p5-t1']), L.LOCK_MSG);
+  assert.strictEqual(NMC.doAct(L, st, 0, ['p7']), null);
+  // 空放：对手都受保护时，卫兵只能空放
+  st = mk(3); st.cur = 0; st.hands[0] = [1, 3]; st.prot = [false, true, true]; NMC.newPhase(st, 'turn', { endEarly: 'all', lapSeats: [0] });
+  const ids = L.view(st, 0).options.map(o => o.id);
+  assert(ids.includes('p1-x') && ids.includes('p3-x') && !ids.some(x => /-t/.test(x)), '空放选项不对 ' + ids);
+  assert.strictEqual(NMC.doAct(L, st, 0, ['p1-x']), null); assert.strictEqual(st.fx.kind, 'block');
+  // 王子遇空牌堆：目标拿起底牌
+  st = mk(3); st.cur = 0; st.deck = []; st.burn = 2; st.hands = [[5, 1], [3], [4]]; NMC.newPhase(st, 'turn', { endEarly: 'all', lapSeats: [0] });
+  assert.strictEqual(NMC.doAct(L, st, 0, ['p5-t1']), null); assert.strictEqual(st.burn, null);
+  // 牌堆空后结算：1号手里是底牌2，比大小
+  assert(st.last && st.last.reveal[1] === 2, '王子没拿底牌');
+  // 平局：同点、弃牌和相同 => 并列胜出
+  st = mk(3); st.cur = 0; st.deck = [4]; st.hands = [[6, 4], [6], [2]]; st.disc = [[3], [7], [1]]; st.tokens = [0, 0, 0]; NMC.newPhase(st, 'turn', { endEarly: 'all', lapSeats: [0] });
+  st.deck = []; // 打完这张牌就进入结算
+  assert.strictEqual(NMC.doAct(L, st, 0, ['p4']), null);
+  // 0号弃 3+4=7，1号弃 7；都拿 6 => 并列
+  assert.deepStrictEqual(st.last.winners, [0, 1]); assert.deepStrictEqual(st.tokens, [1, 1, 0]);
+  // 回合结束后房主可重置整场
+  assert.strictEqual(NMC.doAct(L, st, 0, ['reset']), null); assert.deepStrictEqual(st.tokens, [0, 0, 0]); assert.strictEqual(st.round, 1);
+  // 别人不能重置
+  st.phase.key = 'roundend'; assert(NMC.doAct(L, st, 1, ['reset']));
+  console.log('密信规则测试通过');
+}

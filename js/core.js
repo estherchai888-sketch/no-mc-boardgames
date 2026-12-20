@@ -39,7 +39,7 @@
     for (const id of ids) {
       const o = (view.options || []).find(o => o.id === id);
       if (!o) return '无效选项';
-      if (o.disabled) return '该选项不可选';
+      if (o.disabled) return o.why || '该选项不可选';
     }
     return null;
   };

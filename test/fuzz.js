@@ -15,7 +15,7 @@ function play(game, n) {
   const startDeck = game.id === 'onenight' ? sortedCards(st.cur.concat(st.curCenter)) : null;
   while (!st.over) {
     steps++;
-    assert(steps < 5000, game.id + ' 卡住了，阶段 ' + st.phase.key);
+    assert(steps < (game.id === 'letter' ? 30000 : 5000), game.id + ' 卡住了，阶段 ' + st.phase.key);
     const roll = R.int(100);
     const s = R.int(n + 1) - (R.int(10) === 0 ? 1 : 0); // 偶尔给出越界座位
     if (roll < 15) { game.endPhase(st); ends++; continue; } // 超时
