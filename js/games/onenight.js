@@ -29,6 +29,7 @@
     const v = { title: ph.label, info: ['你的初始牌：' + CN[st.orig[s]]], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
     v.cards = [{ k: st.orig[s], name: CN[st.orig[s]], sub: '初始牌' }];
     (st.priv[s] || []).forEach(x => v.info.push(x));
+    v.table = [{ label: '中央3张', cards: [0, 1, 2].map(() => ({ back: true })) }].concat([0, 1, 2].map(t => ({ label: NMC.seatShort(t), cards: [{ back: true }] })));
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的初始牌。夜里牌可能被换走，你不一定知道。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }
     if (ph.key === 'night') {
@@ -41,7 +42,7 @@
           v.options = [{ id: 'ok', label: '我知道了' }];
         } else {
           v.hint = '【狼人】你是独狼，可以查看一张中央牌。';
-          v.options = [0, 1, 2].map(i => ({ id: 'c' + i, label: '中央第' + (i + 1) + '张' })).concat([{ id: 'none', label: '不看' }]);
+          v.options = [0, 1, 2].map(i => ({ id: 'c' + i, label: '看中央第' + (i + 1) + '张', card: { back: true } })).concat([{ id: 'none', label: '不看' }]);
         }
       } else if (c === 'seer') {
         v.hint = '【预言家】查看一名其他玩家的牌，或两张中央牌。';

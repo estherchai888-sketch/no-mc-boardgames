@@ -115,8 +115,7 @@
     if (ph.key === 'pick') {
       v.canAct = true;
       v.hint = '选一个数字。只有你选了它，你才得分。';
-      v.options = [...Array(10).keys()].map(i => ({ id: 'n' + (i + 1), label: String(i + 1) }));
-      v.grid = true;
+      v.options = [...Array(10).keys()].map(i => ({ id: 'n' + (i + 1), label: '选 ' + (i + 1), card: { k: 'num', name: '', big: String(i + 1) } }));
     } else v.hint = (st.last || []).join('\n');
     v.earlyLabel = '下一轮';
     return v;

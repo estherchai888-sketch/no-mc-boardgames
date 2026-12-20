@@ -89,10 +89,32 @@
 
 
   // ---------- 新手规则（图文） ----------
-  function tile(c, small) {
-    return h('div', { class: 'tile' + (c.dead ? ' gone' : '') + (small ? ' small' : '') }, NMC.art(c.k, small ? 40 : 56, c.big),
-      h('div', { class: 'tname' }, rt(c.name)), c.sub ? h('div', { class: 'tsub', text: c.sub }) : null);
+  // ---------- 实体牌 ----------
+  // c: {k, name, big, sub, dead, back(只显示背面), open(永远正面)}
+  function cardEl(c, o) {
+    o = o || {};
+    const mini = !!o.mini;
+    const el = h('div', { class: 'pcard' + (mini ? ' mini' : '') + (o.down || c.back ? ' down' : '') + (o.sel ? ' sel' : '') + (o.dis ? ' dis' : '') + (c.dead ? ' gone' : '') + (o.anim ? ' a-' + o.anim : '') + (o.onTap ? ' tap' : '') },
+      h('div', { class: 'pin' },
+        h('div', { class: 'pface front' }, c.back ? null : [NMC.art(c.k, mini ? 26 : 54, c.big), h('div', { class: 'pname' }, rt(c.name || '')), !mini && c.sub ? h('div', { class: 'psub', text: c.sub }) : null]),
+        h('div', { class: 'pface back' }, h('div', { class: 'bk' }))));
+    if (o.onTap) el.addEventListener('click', o.onTap);
+    return el;
   }
+  function pileEl(n) {
+    return h('div', { class: 'pile' }, [0, 1, 2].slice(0, Math.min(3, n)).map(i => { const c = cardEl({ back: true }, { mini: true }); c.style.left = i * 3 + 'px'; c.style.top = -i * 3 + 'px'; return c; }),
+      h('span', { class: 'pcount', text: n + '张' }));
+  }
+  // 比较前后两次的牌，决定播放“摸牌/翻开/换牌”动画
+  function cardAnims(key, cards) {
+    const ui = S.ui; ui.prevSig = ui.prevSig || {};
+    const sig = cards.map(c => (c.back ? 'B' : c.k + '|' + c.name) + '|' + (c.dead ? 1 : 0));
+    const prev = ui.prevSig[key];
+    ui.prevSig[key] = sig;
+    if (!prev) return [];
+    return sig.map((x, i) => (i >= prev.length ? 'drawn' : prev[i] === x ? null : (x.endsWith('|1') && !prev[i].endsWith('|1')) ? 'reveal' : 'swap'));
+  }
+
   // 能口头聊的游戏只用“发身份”模式（q_ 开头），其余用完整流程
   function guideMeta(id0) {
     const id = (NMC.games[id0] && NMC.games[id0].base) || id0;
@@ -221,26 +243,53 @@
     S.deadline = p.deadline;
     const pub = p.phase.kind === 'public';
 
-    const cardRow = v.cards && v.cards.length ? h('div', { class: 'tiles' }, v.cards.map(c => tile(c))) : null;
-    const privBody = h('div', null, cardRow, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
+    const mineKey = (p.gameId || '') + '-' + p.mySeat;
+    if (ui.flipPhase !== mineKey + '|' + p.phase.phaseId) { ui.flip = {}; ui.flipPhase = mineKey + '|' + p.phase.phaseId; }
+    const mineCards = v.cards && v.cards.length && p.mySeat !== null && p.mySeat !== undefined && !p.hideInfo ? v.cards : null;
+    const mineAnim = mineCards ? cardAnims('mine' + mineKey, mineCards) : [];
+    const mine = mineCards ? h('div', { class: 'card' },
+      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0', text: '你的牌' }), mineCards.some(c => !c.open) ? h('span', { class: 'dim', text: '点牌翻开，5秒后自动盖回' }) : null),
+      h('div', { class: 'hand' }, mineCards.map((c, i) => {
+        const el = cardEl(c, { down: !c.open && !c.dead && !ui.flip[i], anim: mineAnim[i], onTap: c.open || c.dead ? null : () => {
+          ui.flip[i] = !ui.flip[i]; el.classList.toggle('down', !ui.flip[i]);
+          clearTimeout(ui['ft' + i]);
+          if (ui.flip[i]) ui['ft' + i] = setTimeout(() => { ui.flip[i] = false; el.classList.add('down'); }, 5000);
+        } });
+        return el;
+      }))) : null;
+    const table = v.table && v.table.length ? h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 6px', text: '牌桌' }),
+      v.table.map((t, ti) => {
+        const an = t.cards ? cardAnims('t' + ti + t.label, t.cards) : [];
+        return h('div', { class: 'trow' }, h('span', { class: 'tlabel' }, rt(t.label)),
+          h('div', { class: 'mini' }, t.pile !== undefined ? pileEl(t.pile) : (t.cards.length ? t.cards.map((c, i) => cardEl(c, { mini: !t.big, anim: an[i] })) : h('span', { class: 'dim', text: '无' }))));
+      })) : null;
+    const privBody = h('div', null, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
     privBody.style.display = ui.privOpen ? '' : 'none';
-    const privBtn = h('button', { text: ui.privOpen ? '隐藏我的身份与提示' : '查看我的身份与提示（10秒后自动隐藏）' });
+    const privBtn = h('button', { text: ui.privOpen ? '隐藏提示' : '查看提示和私密信息（10秒后自动隐藏）' });
     privBtn.onclick = () => {
       ui.privOpen = !ui.privOpen; privBody.style.display = ui.privOpen ? '' : 'none';
-      privBtn.textContent = ui.privOpen ? '隐藏我的身份与提示' : '查看我的身份与提示（10秒后自动隐藏）';
+      privBtn.textContent = ui.privOpen ? '隐藏提示' : '查看提示和私密信息（10秒后自动隐藏）';
       clearTimeout(ui.privTimer);
-      if (ui.privOpen) ui.privTimer = setTimeout(() => { ui.privOpen = false; privBody.style.display = 'none'; privBtn.textContent = '查看我的身份与提示（10秒后自动隐藏）'; }, 10000);
+      if (ui.privOpen) ui.privTimer = setTimeout(() => { ui.privOpen = false; privBody.style.display = 'none'; privBtn.textContent = '查看提示和私密信息（10秒后自动隐藏）'; }, 10000);
     };
 
     const need = v.pick || 1;
-    const optBtns = (v.options || []).map(o => {
+    const pickOpt = o => {
+      if (need === 1) ui.sel = [o.id];
+      else ui.sel = ui.sel.includes(o.id) ? ui.sel.filter(x => x !== o.id) : ui.sel.concat([o.id]).slice(-need);
+      p.rerender();
+    };
+    const cardOpts = (v.options || []).filter(o => o.card);
+    const handOpts = cardOpts.length ? h('div', { class: 'hand pick' }, cardOpts.map(o => {
+      const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
+      const off = o.disabled || v.locked || !v.canAct;
+      return cardEl(o.card, { sel: chosen, dis: o.disabled, onTap: off ? null : () => pickOpt(o) });
+    })) : null;
+    const selDesc = cardOpts.filter(o => ui.sel.includes(o.id)).map(o => h('div', { class: 'hint', style: 'margin-top:6px' }, rt(o.label)));
+    const optBtns = (v.options || []).filter(o => !o.card).map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
       const b = h('button', { class: (v.grid ? 'gbtn' : 'wide') + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
-      b.onclick = () => {
-        if (need === 1) ui.sel = [o.id];
-        else ui.sel = ui.sel.includes(o.id) ? ui.sel.filter(x => x !== o.id) : ui.sel.concat([o.id]).slice(-need);
-        p.rerender();
-      };
+      b.onclick = () => pickOpt(o);
       return b;
     });
     const confirm = v.canAct && !v.locked && (v.options || []).length
@@ -257,9 +306,10 @@
       v.open ? h('div', { class: 'card' }, (v.info || []).map(x => h('div', null, rt(x))), v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
       !v.open && p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
       !v.open && pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
-      (optBtns.length || confirm) ? h('div', { class: 'card' },
+      table, mine,
+      (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
-        v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns, confirm) : null,
+        handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns, confirm) : null,
       p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
         h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
       p.extra || null,
@@ -341,7 +391,7 @@
       const s0 = L.afterSeat, v0 = g.view(st, s0);
       return show(h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
         st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null,
-        h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'tiles' }, v0.cards.map(c => tile(c))) : null, (v0.info || []).map(x => h('div', null, rt(x))))),
+        h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'hand' }, v0.cards.map(c => cardEl(c, {}))) : null, (v0.info || []).map(x => h('div', null, rt(x))))),
         h('button', { class: 'pri', style: 'width:100%', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } }));
     }
     localEnterPhaseIfNew();

@@ -29,13 +29,13 @@
   G.view = function (st, s) {
     const ph = st.phase, tot = potSum(st);
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
-    v.cards = [{ k: tot >= 0 ? 'plus' : 'minus', name: '本轮奖励', big: sg(tot) }];
-    v.info.push('你手里还有：' + st.hands[s].join(' '));
+    v.table = [{ label: '本轮奖励', big: true, cards: st.pot.map(x => ({ k: x >= 0 ? 'plus' : 'minus', name: x >= 0 ? '正分' : '负分', big: sg(x) })) }, { label: '分数牌堆', pile: st.deck.length }];
+    if (ph.key !== 'play') v.cards = st.hands[s].map(c => ({ k: 'num', name: '', big: String(c), open: true }));
     if (st.over) return v;
     if (ph.key === 'play') {
       v.canAct = true;
       v.hint = tot >= 0 ? '出得{y:最大}且没和别人撞牌的人拿走这些分。' : '这是{r:负分}！出得{y:最小}且没撞牌的人要吃下它。';
-      v.options = st.hands[s].map(c => ({ id: 'c' + c, label: '出 ' + c }));
+      v.options = st.hands[s].map(c => ({ id: 'c' + c, label: '出 ' + c, card: { k: 'num', name: '', big: String(c) } }));
     } else if (ph.key === 'show') { v.hint = '看看大家出了什么。全员点“提前结束”进入下一轮。'; }
     return v;
   };

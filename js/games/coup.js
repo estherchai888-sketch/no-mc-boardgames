@@ -82,6 +82,7 @@
     v.cards = st.cards[s].map(x => ({ k: x.c, name: K[x.c].n, sub: x.dead ? '已翻开' : '暗置', dead: x.dead }));
     v.info.push('你的身份：' + st.cards[s].map(x => (x.dead ? '{d:' + K[x.c].n + '(已翻)}' : kn(x.c))).join('  ') + '，你有 {b:' + st.coins[s] + '} 金');
     (st.priv[s] || []).slice(-2).forEach(x => v.info.push(x));
+    v.table = [{ label: '牌堆', pile: st.deck.length }].concat([...Array(st.n).keys()].filter(t => t !== s).map(t => ({ label: NMC.seatShort(t) + ' · ' + st.coins[t] + '金', cards: st.cards[t].map(x => (x.dead ? { k: x.c, name: K[x.c].n, dead: true } : { back: true })) })));
     if (st.act) v.info.push('当前行动：' + actText(st) + (st.blk ? '，' + NMC.seatShort(st.blk.s) + ' 声称' + K[st.blk.as].n + '阻挡' : ''));
     if (st.over) return v;
     if (lives(st, s) === 0) { v.hint = '你已出局，请旁观。'; return v; }
@@ -110,13 +111,15 @@
     } else if (ph.key === 'lose') {
       v.locked = false;
       v.hint = '{r:你要翻开一张身份}（' + st.loseWhy + '）。选哪张？';
-      v.options = st.cards[s].map((x, i) => ({ id: 'c' + i, label: '翻开 ' + K[x.c].n, disabled: x.dead }));
+      v.options = st.cards[s].map((x, i) => ({ id: 'c' + i, label: '翻开 ' + K[x.c].n, disabled: x.dead, card: { k: x.c, name: K[x.c].n, dead: x.dead } }));
+      v.cards = null;
       if (st.cards[s][0].c === st.cards[s][1].c && !st.cards[s][0].dead && !st.cards[s][1].dead) v.options[1].disabled = true;
     } else if (ph.key === 'exchange') {
       v.locked = false;
       v.pick = st.exKeep;
       v.hint = '从这几张里留下 ' + st.exKeep + ' 张，其余洗回牌堆。';
-      v.options = st.exPool.map((c, i) => ({ id: 'x' + i, label: K[c].n }));
+      v.options = st.exPool.map((c, i) => ({ id: 'x' + i, label: '留下 ' + K[c].n + '：' + K[c].d, card: { k: c, name: K[c].n } }));
+      v.cards = null;
     }
     return v;
   };

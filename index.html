@@ -82,24 +82,63 @@
   .barfill { display:block; height:100%; background:linear-gradient(90deg,#6aa8ff,#ffd166); border-radius:6px; animation: grow .8s ease both; }
   @keyframes grow { from { width:0; } }
   .gcard { border-top:3px solid #2f3a50; }
+  /* 实体牌 */
+  .hand { display:flex; gap:10px; flex-wrap:wrap; padding:10px 2px 4px; }
+  .pcard { width:78px; height:112px; perspective:700px; flex:none; position:relative; }
+  .pcard.mini { width:36px; height:52px; perspective:400px; }
+  .pin { position:relative; width:100%; height:100%; transform-style:preserve-3d; transition:transform .55s cubic-bezier(.3,1.3,.5,1); }
+  .pcard.down .pin { transform:rotateY(180deg); }
+  .pface { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden; border-radius:10px; box-shadow:0 3px 8px rgba(0,0,0,.45); }
+  .pcard.mini .pface { border-radius:5px; box-shadow:0 1px 3px rgba(0,0,0,.5); }
+  .front { background:linear-gradient(160deg,#fdfbf4,#e9e3d3); color:#1b1f27; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; padding:4px; border:2px solid #fff; }
+  .pcard.mini .front { border-width:1px; gap:0; padding:1px; }
+  .pname { font-weight:800; font-size:14px; text-align:center; line-height:1.15; word-break:break-all; }
+  .pcard.mini .pname { font-size:9px; }
+  .psub { font-size:11px; color:#6b7280; }
+  .back { transform:rotateY(180deg); background:#24305a; border:2px solid #e9e3d3;
+    background-image: repeating-linear-gradient(45deg, rgba(255,209,102,.22) 0 2px, transparent 2px 9px), repeating-linear-gradient(-45deg, rgba(106,168,255,.25) 0 2px, transparent 2px 9px); }
+  .pcard.mini .back { border-width:1px; }
+  .bk { position:absolute; left:50%; top:50%; width:30%; height:22%; transform:translate(-50%,-50%) rotate(45deg); background:#ffd166; border:2px solid #24305a; box-shadow:0 0 0 2px #ffd166; }
+  .pcard.mini .bk { border-width:1px; box-shadow:0 0 0 1px #ffd166; }
+  .pcard.tap { cursor:pointer; }
+  .pcard.tap:active .pin { transform:scale(.96); } .pcard.tap.down:active .pin { transform:rotateY(180deg) scale(.96); }
+  .pcard.sel { transform:translateY(-12px); } .pcard.sel .pface { box-shadow:0 0 0 3px #6aa8ff, 0 8px 18px rgba(106,168,255,.45); }
+  .pcard { transition:transform .2s; }
+  .pcard.dis { opacity:.35; filter:grayscale(.8); }
+  .pcard.gone .front { filter:grayscale(1); opacity:.6; }
+  .pcard.gone .front::after { content:''; position:absolute; inset:0; border-radius:inherit; background:repeating-linear-gradient(135deg, transparent 0 8px, rgba(0,0,0,.08) 8px 10px); }
+  .a-drawn { animation: drawIn .55s cubic-bezier(.2,1.2,.4,1) both; }
+  .a-swap { animation: swapIn .6s ease both; }
+  .a-reveal .pin { animation: revealFlip .7s ease both; }
+  @keyframes drawIn { from { transform:translate(60px,-80px) rotate(25deg); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes swapIn { 0% { transform:translateX(0); } 40% { transform:translateX(-40px) rotate(-12deg) scale(.9); opacity:.3; } 60% { transform:translateX(40px) rotate(12deg) scale(.9); opacity:.3; } 100% { transform:none; opacity:1; } }
+  @keyframes revealFlip { from { transform:rotateY(180deg); } to { transform:rotateY(0); } }
+  .trow { display:flex; align-items:center; gap:10px; padding:5px 0; border-bottom:1px solid var(--line); min-height:58px; }
+  .trow:last-child { border-bottom:none; }
+  .tlabel { width:78px; flex:none; font-size:13px; color:var(--dim); }
+  .trow .mini { display:flex; gap:5px; flex-wrap:wrap; align-items:center; }
+  .pile { position:relative; width:60px; height:56px; } .pile .pcard { position:absolute; }
+  .pcount { position:absolute; left:46px; top:18px; font-size:13px; font-weight:700; color:#ffd166; white-space:nowrap; }
+  .hand.pick { justify-content:center; }
+  .grid .pcard { margin:auto; }
 </style>
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220a"></script>
-<script src="js/core.js?v=20261220a"></script>
-<script src="js/engine.js?v=20261220a"></script>
-<script src="js/words.js?v=20261220a"></script>
-<script src="js/games/dual.js?v=20261220a"></script>
-<script src="js/games/onenight.js?v=20261220a"></script>
-<script src="js/games/undercover.js?v=20261220a"></script>
-<script src="js/games/spy.js?v=20261220a"></script>
-<script src="js/games/bid.js?v=20261220a"></script>
-<script src="js/games/letter.js?v=20261220a"></script>
-<script src="js/games/coup.js?v=20261220a"></script>
-<script src="js/games/quick.js?v=20261220a"></script>
-<script src="js/games/party.js?v=20261220a"></script>
-<script src="js/guide.js?v=20261220a"></script>
-<script src="js/app.js?v=20261220a"></script>
+<script src="vendor/peerjs.min.js?v=20261220b"></script>
+<script src="js/core.js?v=20261220b"></script>
+<script src="js/engine.js?v=20261220b"></script>
+<script src="js/words.js?v=20261220b"></script>
+<script src="js/games/dual.js?v=20261220b"></script>
+<script src="js/games/onenight.js?v=20261220b"></script>
+<script src="js/games/undercover.js?v=20261220b"></script>
+<script src="js/games/spy.js?v=20261220b"></script>
+<script src="js/games/bid.js?v=20261220b"></script>
+<script src="js/games/letter.js?v=20261220b"></script>
+<script src="js/games/coup.js?v=20261220b"></script>
+<script src="js/games/quick.js?v=20261220b"></script>
+<script src="js/games/party.js?v=20261220b"></script>
+<script src="js/guide.js?v=20261220b"></script>
+<script src="js/app.js?v=20261220b"></script>
 </body>
 </html>

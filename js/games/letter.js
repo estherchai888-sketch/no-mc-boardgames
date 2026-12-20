@@ -59,7 +59,9 @@
     v.cards = (st.hands[s] || []).map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) }));
     v.info.push('你的手牌：' + (st.hands[s] || []).map(c => '{y:' + cn(c) + '}').join('  '));
     (st.priv[s] || []).slice(-3).forEach(x => v.info.push(x));
-    v.info.push('牌堆剩 ' + (st.deck ? st.deck.length : 0) + ' 张。目标：先得' + st.goal + '枚信物。');
+    v.info.push('目标：先得' + st.goal + '枚信物。');
+    v.table = [{ label: '牌堆', pile: st.deck ? st.deck.length : 0 }].concat(st.faceup.length ? [{ label: '公开移除', cards: st.faceup.map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) })) }] : [])
+      .concat([...Array(st.n).keys()].map(t => ({ label: NMC.seatShort(t) + (st.out[t] ? ' 出局' : st.prot[t] ? ' 受保护' : '') + ' 弃牌', cards: st.disc[t].map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) })) })));
     if (st.over) return v;
     if (ph.key === 'roundend') { v.hint = '本局结束。全员点“提前结束”开始下一局。'; return v; }
     if (st.out[s]) { v.hint = '你本局已出局。'; return v; }
@@ -69,7 +71,8 @@
     const hand = st.hands[s], step = st.step;
     if (!step) {
       v.hint = '选一张打出：';
-      v.options = hand.map((c, i) => ({ id: 'p' + i, label: '打出 ' + cn(c) + '：' + C[c].d, disabled: mustCountess(hand) && c !== 7 }));
+      v.options = hand.map((c, i) => ({ id: 'p' + i, label: '打出 ' + cn(c) + '：' + C[c].d, card: { k: 'L' + c, name: C[c].n, big: String(c) }, disabled: mustCountess(hand) && c !== 7 }));
+      v.cards = null; // 轮到你时，手牌直接摆在出牌区
       if (hand[0] === hand[1]) v.options[1].disabled = true;
     } else if (step.k === 't') {
       const ts = targets(st, s, step.c);
@@ -79,7 +82,7 @@
       v.options.push({ id: 'back', label: '返回' });
     } else {
       v.hint = '猜 ' + NMC.seatName(st, step.t) + ' 的手牌：';
-      v.options = [2, 3, 4, 5, 6, 7, 8].map(c => ({ id: 'g' + c, label: cn(c) })).concat([{ id: 'back', label: '返回' }]);
+      v.options = [2, 3, 4, 5, 6, 7, 8].map(c => ({ id: 'g' + c, label: '猜他是 ' + cn(c), card: { k: 'L' + c, name: C[c].n, big: String(c) } })).concat([{ id: 'back', label: '返回' }]);
     }
     return v;
   };
