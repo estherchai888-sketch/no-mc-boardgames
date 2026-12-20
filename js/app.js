@@ -4,8 +4,8 @@
   const $app = document.getElementById('app');
   const PEER_PREFIX = 'nmc-zt-';
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
-  const PARTY_ORDER = ['moqi', 'unique', 'bid'];
-  const GAME_ORDER = ['bid', 'letter', 'undercover', 'samediff', 'spy', 'spy2', 'coup', 'onenight', 'dual'];
+  const PARTY_ORDER = ['moqi', 'unique'];
+  const GAME_ORDER = ['bid', 'letter', 'undercover', 'spy', 'coup', 'onenight', 'dual'];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -198,7 +198,7 @@
       h('h2', { text: '开一局' }),
       GAME_ORDER.map(id => gameCard(id, false)),
       h('h2', { text: '多人安静区（6-10人）' }),
-      h('div', { class: 'dim', text: '人多也能玩：每人用自己的手机加入房间，所有操作都在手机上完成，不用说话，不吵到别人。3人起就能开。' }),
+      h('div', { class: 'dim', text: '人多也能玩：每人用自己的手机加入房间，所有操作都在手机上完成，不用说话，不吵到别人。3人起就能开。上面的抢分牌也支持到10人。' }),
       PARTY_ORDER.map(id => gameCard(id, true)),
       h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
     );
@@ -625,7 +625,7 @@
         h('div', { class: 'row', style: 'justify-content:center' },
           h('button', { text: '复制链接', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); } } }),
           navigator.share ? h('button', { text: '分享', onclick: () => navigator.share({ title: '来玩' + g.name, url: link }).catch(() => {}) }) : null)),
-      h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满。' }),
+      h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满，规则按实际人数自动调整。' }), g.variant && g.variant(H.seats.length) ? h('div', { class: 'hint', text: g.variant(H.seats.length) }) : null,
         h('div', { class: H.seats.length > 4 ? 'seats' : '' }, H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? ' 在线' : ' 离线' }))))),
       g.GOAL ? h('div', { class: 'card' }, h('h3', { text: '好感印记目标（先到先赢整场）' }), h('div', { class: 'row' },
         [0, 3, 4, 5, 6, 7].map(k => h('button', { class: (H.opts.goal || 0) === k ? 'sel' : null, text: k ? k + '枚' : '默认（2人6/3人5/4人4）', onclick: () => { H.opts.goal = k || null; hostSave(); hostLobby(); } }))),

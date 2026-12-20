@@ -69,20 +69,30 @@
       },
     },
   };
+  // 同一款游戏只留一个入口：人数少时自动换成小人数版规则
+  function merge(main, small) {
+    const M = DEALS[main], Sm = DEALS[small], md = M.deal, big = M.min;
+    const talk = M.talk, mins = M.minutes;
+    M.min = Sm.min;
+    M.variant = n => (n < big ? n + '人：自动使用「' + Sm.name + '」规则' : '');
+    M.deal = (n, opt) => { const d = n < big ? Sm.deal(n, opt) : md(n, opt); d.talk = n < big ? Sm.talk : talk; d.minutes = n < big ? Sm.minutes : mins; d.rule = n < big ? Sm.name : M.name; return d; };
+  }
+  merge('undercover', 'samediff');
+  merge('spy', 'spy2');
   NMC.QUICK = DEALS;
 
   Object.keys(DEALS).forEach(base => {
     const D = DEALS[base];
-    const G = { id: 'q_' + base, base, name: D.name + ' · 只发身份', min: D.min, max: D.max, quick: true, desc: D.talk };
+    const G = { id: 'q_' + base, base, name: D.name + ' · 只发身份', min: D.min, max: D.max, quick: true, desc: D.talk, variant: D.variant };
     G.setup = function (names, opt) {
       const n = names.length;
       const d = D.deal(n, opt);
       const st = { game: G.id, n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, d, sec: [...Array(n).keys()].map(s => d.secret(s)) };
-      NMC.pub(st, '身份已发好。' + (d.note || ''));
+      NMC.pub(st, '身份已发好。' + (d.rule && d.rule !== D.name ? n + '人局，使用「' + d.rule + '」规则。' : '') + (d.note || ''));
       NMC.newPhase(st, 'deal', { label: '查看身份', seconds: 60, endEarly: 'all' });
       return st;
     };
-    G.publicInfo = st => (st.phase.key === 'play' ? ['{big:放下手机，开始聊！}', D.talk, '由 {y:' + NMC.seatName(st, st.d.order[0]) + '} 先开始。'].concat(st.d.ref) : [ph0(st)]);
+    G.publicInfo = st => (st.phase.key === 'play' ? ['{big:放下手机，开始聊！}', (st.d.talk || D.talk), '由 {y:' + NMC.seatName(st, st.d.order[0]) + '} 先开始。'].concat(st.d.ref) : [ph0(st)]);
     const ph0 = st => st.phase.label;
     G.activeSeats = st => [...Array(st.n).keys()];
     G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: st.phase.key === 'play' && st.d.order[0] === s ? ['先开始'] : [] }));
@@ -93,7 +103,7 @@
       v.info = st.sec[s].lines.concat(st.d.ref);
       if (st.over) return v;
       if (ph.key === 'deal') { v.canAct = true; v.hint = '记住你的身份。所有人看完后，手机就可以放下了。'; v.options = [{ id: 'ok', label: '我记住了' }]; }
-      else if (ph.key === 'play') { v.earlyLabel = '玩完了，揭晓答案'; v.hint = '{big:放下手机，开始聊！}\n' + D.talk + ' 由 ' + NMC.seatShort(st.d.order[0]) + ' 先开始。玩完后点“玩完了，揭晓答案”。'; }
+      else if (ph.key === 'play') { v.earlyLabel = '玩完了，揭晓答案'; v.hint = '{big:放下手机，开始聊！}\n' + (st.d.talk || D.talk) + ' 由 ' + NMC.seatShort(st.d.order[0]) + ' 先开始。玩完后点“玩完了，揭晓答案”。'; }
       else if (ph.key === 'end') {
         v.hint = '谁赢了？由 ' + NMC.seatName(st, 0) + ' 选择，用于记录战绩。';
         v.canAct = s === 0; v.locked = false;
@@ -112,7 +122,8 @@
       if (st.over) return;
       if (ph.key === 'deal') {
         NMC.pub(st, '{y:手机可以放下了}。' + NMC.seatShort(st.d.order[0]) + ' 先开始。');
-        NMC.newPhase(st, 'play', { kind: 'public', label: D.minutes ? '口头进行 · 限时' + D.minutes + '分钟' : '口头进行中', seconds: D.minutes * 60, endEarly: 'consensus' });
+        const mins = st.d.minutes !== undefined ? st.d.minutes : D.minutes;
+        NMC.newPhase(st, 'play', { kind: 'public', label: mins ? '口头进行 · 限时' + mins + '分钟' : '口头进行中', seconds: mins * 60, endEarly: 'consensus' });
         return;
       }
       if (ph.key === 'play') {
