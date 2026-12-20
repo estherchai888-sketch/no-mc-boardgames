@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['onenight', 'dual', 'forest', 'lockdown']], ['双人', ['gomoku', 'reversi', 'planes']], ['多人安静', ['moqi', 'unique']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['letter', 'onenight', 'dual', 'forest', 'lockdown']], ['双人', ['gomoku', 'reversi', 'planes']]];
 
   // ---------- 小工具 ----------
   const LS = {
