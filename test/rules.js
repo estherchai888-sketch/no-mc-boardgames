@@ -5,43 +5,66 @@ require('../js/games/dual.js'); require('../js/games/onenight.js'); require('../
 const assert = require('assert');
 const D = NMC.games.dual, O = NMC.games.onenight;
 
-function dualWith(cards) { // cards: 6张，按座位两两分配
+function dualWith(cards, buried) { // cards: 6张，按座位两两分配
   const st = D.setup(['A', 'B', 'C']);
-  st.seats.forEach((p, i) => { p.cards = [cards[2 * i], cards[2 * i + 1]]; p.idx = 0; p.alive = true; p.revealed = []; });
-  st.buried = ['vil', 'vil'];
+  st.seats.forEach((p, i) => { p.cards = [cards[2 * i], cards[2 * i + 1]]; p.know = p.cards.slice(); p.idx = 0; p.alive = true; p.revealed = []; });
+  st.buried = buried || ['vil', 'vil'];
   D.endPhase(st); // deal -> n1
   return st;
 }
 const act = (g, st, s, id) => { const e = NMC.doAct(g, st, s, [id]); assert.strictEqual(e, null, e); };
 
-// 1. 同守同救：仍失去一命
-let st = dualWith(['guard', 'vil', 'wolf', 'vil', 'witch', 'seer']);
+// 1. 被守卫守住：无事；守卫下一夜不能守同一人
+let st = dualWith(['guard', 'vil', 'wolf', 'vil', 'seer', 'drunk'], ['trouble', 'vil']);
 act(D, st, 0, 's0'); act(D, st, 1, 's0'); D.endPhase(st);
 assert.strictEqual(st.attack, 0);
-act(D, st, 2, 's0'); D.endPhase(st);
-assert.strictEqual(st.seats[0].idx, 1, '同守同救应失去一命');
-
-// 2. 只守不救：无事；守卫下一夜不能守同一人
-st = dualWith(['guard', 'vil', 'wolf', 'vil', 'witch', 'seer']);
-act(D, st, 0, 's0'); act(D, st, 1, 's0'); D.endPhase(st); act(D, st, 2, 'none'); D.endPhase(st);
+D.endPhase(st);
 assert.strictEqual(st.seats[0].idx, 0, '被守应无事');
-D.endPhase(st); D.endPhase(st); // 讨论、投票（全员弃票）
+D.endPhase(st); D.endPhase(st);
 assert.strictEqual(st.phase.key, 'n1');
 assert(NMC.doAct(D, st, 0, ['s0']), '不能连续两夜守同一人');
 
-// 3. 女巫不能救自己、不能同夜用两瓶（单选天然保证）
-st = dualWith(['wolf', 'vil', 'witch', 'vil', 'seer', 'guard']);
-act(D, st, 0, 's1'); D.endPhase(st); // 狼刀女巫
-assert(NMC.doAct(D, st, 1, ['s1']), '女巫不能对自己用药');
+// 2. 狼不能刀自己；没被守的人失去一命
+st = dualWith(['guard', 'vil', 'wolf', 'vil', 'seer', 'vil'], ['trouble', 'drunk']);
+assert(NMC.doAct(D, st, 1, ['s1']), '狼不能选自己');
+act(D, st, 1, 's2'); D.endPhase(st); D.endPhase(st);
+assert.strictEqual(st.seats[2].idx, 1, '没被守的人失去一命');
 
-// 4. 翻牌后由狼变好人：好人胜判定看手中狼牌是否全翻
-st = dualWith(['wolf', 'vil', 'seer', 'vil', 'guard', 'witch']);
+// 3. 狼牌在备用位：第一夜无人被袭击；翻掉当前牌后狼接替
+st = dualWith(['vil', 'wolf', 'guard', 'vil', 'seer', 'vil'], ['trouble', 'drunk']);
+D.endPhase(st); assert.strictEqual(st.attack, null); D.endPhase(st); D.endPhase(st);
+act(D, st, 1, 's0'); act(D, st, 2, 's0'); D.endPhase(st);
+assert(!st.over && st.seats[0].cards[st.seats[0].idx] === 'wolf', '翻开村民后狼接替');
+
+// 4. 翻开狼牌：好人胜，持狼牌者算负
+st = dualWith(['wolf', 'vil', 'seer', 'vil', 'guard', 'vil'], ['trouble', 'drunk']);
 D.endPhase(st); D.endPhase(st); D.endPhase(st);
 act(D, st, 1, 's0'); act(D, st, 2, 's0'); D.endPhase(st);
-assert(st.over && st.result.winnerLabel === '好人阵营胜', '唯一狼牌翻开应好人胜');
-assert(st.result.winners.includes(0), '0号翻成村民后最终身份是好人，应算胜');
+assert(st.over && st.result.winnerLabel === '好人阵营胜');
+assert(!st.result.winners.includes(0) && st.result.winners.includes(1));
 
-// 5. 一夜狼人：强盗抢狼后变狼，捣蛋鬼在强盗之后结算
+// 5. 自己决定顺序
+st = D.setup(['A', 'B', 'C']);
+st.seats.forEach(p => { p.cards = ['vil', 'vil']; p.know = ['vil', 'vil']; }); st.seats[0].cards = ['vil', 'wolf']; st.seats[0].know = ['vil', 'wolf'];
+act(D, st, 0, 'k1'); D.endPhase(st);
+assert.deepStrictEqual(st.seats[0].cards, ['wolf', 'vil']);
+
+// 6. 捣蛋鬼交换另外两人的当前牌，他们自己看到的不变；狼牌跟着换走，阵营也跟着变
+st = dualWith(['trouble', 'vil', 'wolf', 'vil', 'seer', 'guard'], ['drunk', 'vil']);
+act(D, st, 0, 'swap'); D.endPhase(st);
+assert.strictEqual(st.seats[1].cards[0], 'seer'); assert.strictEqual(st.seats[2].cards[0], 'wolf');
+assert.strictEqual(st.seats[1].know[0], 'wolf', '1号仍以为自己是狼');
+D.endPhase(st); D.endPhase(st);
+act(D, st, 0, 's2'); act(D, st, 1, 's2'); D.endPhase(st);
+assert(st.over && st.result.winnerLabel === '好人阵营胜' && st.result.winners.includes(1), '被换走狼牌的1号算好人');
+
+// 7. 酒鬼必须和底牌换，换来的牌自己看不到
+st = dualWith(['drunk', 'vil', 'wolf', 'vil', 'seer', 'guard'], ['trouble', 'vil']);
+assert(NMC.doAct(D, st, 0, ['none']), '酒鬼不能不换');
+act(D, st, 0, 'd00'); D.endPhase(st);
+assert.strictEqual(st.seats[0].cards[0], 'trouble'); assert.strictEqual(st.seats[0].know[0], '?'); assert.strictEqual(st.buried[0], 'drunk');
+
+// 8. 一夜狼人：强盗抢狼后变狼，捣蛋鬼在强盗之后结算
 let o = O.setup(['A', 'B', 'C']);
 o.orig = ['robber', 'wolf', 'trouble']; o.cur = o.orig.slice(); o.center = ['wolf', 'seer', 'vil']; o.curCenter = o.center.slice();
 O.endPhase(o); // deal -> night

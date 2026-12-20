@@ -43,14 +43,14 @@ function play(game, n) {
     if (game.id === 'bid') assert(st.hands.every(h => h.length === 15 - st.round + (st.phase.key === 'play' ? 1 : 0)) || st.over, 'bid 手牌数不对');
     if (game.id === 'dual') {
       st.seats.forEach(p => { assert(p.idx >= 0 && p.idx <= 2); assert.strictEqual(p.alive, p.idx < 2); assert.strictEqual(p.revealed.length, p.idx); });
+      assert.strictEqual(st.seats.flatMap(p => p.cards).concat(st.buried).sort().join(), ['wolf', 'guard', 'seer', 'trouble', 'drunk', 'vil', 'vil', 'vil'].sort().join(), '双身份牌数不守恒');
     }
   }
   const r = st.result;
   assert(r && Array.isArray(r.winners) && r.score.length === n, '结果不完整');
   r.winners.forEach(w => assert(w >= 0 && w < n));
   if (game.id === 'dual') {
-    const dealt = st.seats.reduce((a, p) => a + p.cards.filter(c => c === 'wolf').length, 0);
-    assert(dealt >= 1, '玩家手中没有狼');
+    if (st.result.winnerLabel === '狼人阵营胜') assert(st.result.winners.length >= 1, '狼胜却没有狼阵营玩家');
   }
   return { steps, ends, label: r.winnerLabel };
 }

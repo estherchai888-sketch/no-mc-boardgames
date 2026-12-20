@@ -294,7 +294,7 @@
     const keep = () => { const cur = LS.get('nmc_localnames', []); ins.forEach((x, i) => { cur[i] = x.value.trim().slice(0, 10); }); LS.set('nmc_localnames', cur); };
     show(h('h1', { text: g.name + ' · 传手机模式' }),
       h('div', { class: 'card dim', text: '所有人轮流拿这台手机。需要保密的阶段每人都会拿到手机、做同样的操作、拿同样长的时间，别人就无法从动静判断你的身份。轮到别人时请闭眼，不要看屏幕。' }),
-      g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '人数' }), h('div', { class: 'row' },
+      g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '几个人玩？（' + g.min + '-' + g.max + '人）' }), h('div', { class: 'row' },
         Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i).map(k => h('button', { class: k === n ? 'sel' : null, text: k + '人', onclick: () => { keep(); LS.set('nmc_localn_' + gameId, k); localSetup(gameId, k); } })))) : null,
       h('div', { class: 'card' }, ins),
       h('div', { class: 'row' }, h('button', { class: 'pri', text: '开始', onclick: () => {
@@ -492,11 +492,11 @@
         h('div', { class: 'row', style: 'justify-content:center' },
           h('button', { text: '复制链接', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); } } }),
           navigator.share ? h('button', { text: '分享', onclick: () => navigator.share({ title: '来玩' + g.name, url: link }).catch(() => {}) }) : null)),
-      h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }),
+      h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满。' }),
         H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? '在线' : '离线' })))),
       h('div', { class: 'card dim', text: '开房的这台手机负责发牌和结算，对局中请不要锁屏或切到别的应用。大家最好连同一个Wi-Fi。' }),
       h('div', { class: 'row' },
-        h('button', { class: 'pri', text: ready ? '开始游戏' : '等待玩家加入（需' + g.min + '人）', disabled: !ready, onclick: hostStartGame }),
+        h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
         h('button', { text: '规则', onclick: () => { rulesPage(g.id); setTimeout(() => { const b = $app.querySelector('button:last-child'); if (b) b.onclick = hostLobby; }, 0); } }),
         h('button', { text: '解散房间', onclick: hostClose })));
   }
