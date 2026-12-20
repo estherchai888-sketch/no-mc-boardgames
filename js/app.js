@@ -213,8 +213,10 @@
     }
     function detail(id, party, k) {
       document.querySelectorAll('.gdrawer').forEach(e => e.remove());
+      document.querySelectorAll('.tarot.picked').forEach(e => e.classList.remove('picked'));
+      const card = document.querySelector('.tarot[data-id="' + id + '"]'); if (card) card.classList.add('picked');
       const q = NMC.games['q_' + id], G = guideMeta(id), col = (NMC.ARTBG && NMC.ARTBG[G.icon]) || '#3a4a7a';
-      const close = () => { dr.classList.remove('open'); setTimeout(() => dr.remove(), 250); };
+      const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
       const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, h('div', { class: 'gdin', style: '--tc:' + col },
         h('button', { class: 'gdx', text: '✕', onclick: close }),
         h('div', { class: 'troman', text: ROMAN[k] }),
@@ -497,9 +499,9 @@
     if (ph.kind === 'public') {
       const sp = ph.speaker;
       return gameScreen(Object.assign(common, {
-        view: sp !== undefined ? g.view(st, sp) : { options: [], info: [], hint: '' }, mySeat: sp !== undefined ? sp : null, deadline: L.deadline, hideInfo: true,
+        view: sp !== undefined ? g.view(st, sp) : { options: [], info: [], hint: '' }, mySeat: sp !== undefined ? sp : null, deadline: ph.hideTimer ? Infinity : L.deadline, hideInfo: true,
         onAct: ids => { const e = NMC.doAct(g, st, sp, ids); if (e) toast(e); localRender(); }, rerender: localRender,
-        extra: ph.endEarly === 'consensus' ? h('div', { class: 'card' }, h('div', { class: 'dim', text: L.deadline === Infinity ? '玩完后点下面的按钮。' : '时间到会自动进入下一阶段。' }), h('button', { class: 'wide', text: g.view(st, 0).earlyLabel || '大家都同意，结束讨论', onclick: () => { g.endPhase(st); localRender(); } })) : null,
+        extra: ph.endEarly === 'consensus' ? h('div', { class: 'card' }, h('div', { class: 'dim', text: L.deadline === Infinity || ph.hideTimer ? '看完后点下面的按钮。' : '时间到会自动进入下一阶段。' }), h('button', { class: 'wide', text: g.view(st, 0).earlyLabel || '大家都同意，结束讨论', onclick: () => { g.endPhase(st); localRender(); } })) : null,
         extraTop: sp === undefined ? h('div', { class: 'card' }, g.publicInfo ? g.publicInfo(st).map(x => h('div', { class: 'hint', style: 'margin:4px 0' }, rt(x))) : h('div', { text: ph.label + '：大家面对面讨论。' })) : null,
       }));
     }
@@ -724,18 +726,28 @@
     });
   }
 
-  // 所有可点元素的按下反馈：波纹、短暂发亮、安卓上轻震
+  // 所有可点元素的按下反馈：按下压扁、松手回弹拉长；同时在最上层画一个“残影”波纹，
+  // 即使按钮在点击后立刻被新画面替换，动效也能完整播完。
+  const TAPSEL = 'button:not(:disabled), .tarot, .pcard.tap, .lcard, .lseat.tgt, .lme.tgt';
+  let pressed = null;
   document.addEventListener('pointerdown', e => {
-    const el = e.target.closest && e.target.closest('button:not(:disabled), .tarot, .pcard.tap, .lcard, .lseat.tgt, .lme.tgt');
+    const el = e.target.closest && e.target.closest(TAPSEL);
     if (!el) return;
-    const host = el.matches('.pcard, .lcard') ? (el.querySelector('.pface.front') || el) : el;
-    const r = host.getBoundingClientRect();
-    const rp = document.createElement('span'); rp.className = 'ripple';
-    rp.style.left = (e.clientX - r.left) + 'px'; rp.style.top = (e.clientY - r.top) + 'px';
-    host.appendChild(rp); setTimeout(() => rp.remove(), 520);
-    el.classList.remove('tapglow'); void el.offsetWidth; el.classList.add('tapglow');
+    pressed = el; el.classList.remove('springy'); el.classList.add('pressed');
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* 不支持就算了 */ }
   }, { passive: true });
+  const release = () => { if (!pressed) return; const el = pressed; pressed = null; el.classList.remove('pressed'); void el.offsetWidth; el.classList.add('springy'); setTimeout(() => el.classList.remove('springy'), 500); };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => document.addEventListener(k, release, { passive: true }));
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest(TAPSEL);
+    if (!el) return;
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    const g = document.createElement('div'); g.className = 'tapghost';
+    Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: cs.borderRadius });
+    const rp = document.createElement('span'); rp.className = 'ripple';
+    rp.style.left = ((e.clientX || r.left + r.width / 2) - r.left) + 'px'; rp.style.top = ((e.clientY || r.top + r.height / 2) - r.top) + 'px';
+    g.appendChild(rp); document.body.appendChild(g); setTimeout(() => g.remove(), 560);
+  }, true);
   NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();

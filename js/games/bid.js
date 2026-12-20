@@ -41,7 +41,7 @@
       v.canAct = true;
       v.hint = tot >= 0 ? '出得{y:最大}且没和别人撞牌的人拿走这些分。' : '这是{r:负分}！出得{y:最小}且没撞牌的人要吃下它。';
       v.options = st.hands[s].map(c => ({ id: 'c' + c, label: '出 ' + c, card: { k: 'num', name: '', big: String(c) } }));
-    } else if (ph.key === 'show') { v.hint = '看看大家出了什么。全员点“提前结束”进入下一轮。'; }
+    } else if (ph.key === 'show') { v.hint = '看看大家出了什么。全员点“看完了，下一轮”就继续。'; v.earlyLabel = '看完了，下一轮'; }
     return v;
   };
   G.act = function (st, s, ids) { st.phase.acts[s] = ids; return null; };
@@ -76,7 +76,7 @@
       if (st.pot.length) NMC.pub(st, '最后一轮撞牌，剩下的分数没人拿');
       return finish(st);
     }
-    NMC.newPhase(st, 'show', { kind: 'public', label: '第' + st.round + '轮亮牌', seconds: 12, endEarly: 'consensus' });
+    NMC.newPhase(st, 'show', { kind: 'public', label: '第' + st.round + '轮亮牌', seconds: 300, hideTimer: true, endEarly: 'consensus' }); // 不读秒：全员点“下一轮”才继续
   };
   function finish(st) {
     const best = Math.max(...st.score);
