@@ -93,6 +93,30 @@
   // ---------- 新手规则（图文） ----------
   // ---------- 实体牌 ----------
   // c: {k, name, big, sub, dead, back(只显示背面), open(永远正面)}
+  // 长按卡牌看功能：按住约0.45秒弹出说明，松手后不会再触发点击
+  function longPress(el, fn) {
+    let t = null, x0 = 0, y0 = 0;
+    const stop = () => { clearTimeout(t); t = null; };
+    el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; el._lp = false; stop(); t = setTimeout(() => { t = null; el._lp = true; fn(); }, 450); });
+    el.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => el.addEventListener(k, stop));
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('click', e => { if (el._lp) { el._lp = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  }
+  function cardInfo(c) {
+    const own = NMC.GUIDE[S.curGuide];
+    let r = own && own.roles && own.roles.find(x => x.k === c.k);
+    if (!r) for (const id in NMC.GUIDE) { const g = NMC.GUIDE[id]; r = g.roles && g.roles.find(x => x.k === c.k); if (r) break; }
+    if (r) return { k: r.k, big: r.big || c.big, name: r.name, d: r.d };
+    if (c.k === 'num' && own) return { k: 'num', big: c.big, name: '数字 ' + c.big, d: own.numCard || own.goal };
+    return null;
+  }
+  function cardPop(info) {
+    document.querySelectorAll('.cardpop').forEach(e => e.remove());
+    const ov = h('div', { class: 'overlay cardpop', onclick: () => ov.remove() }, h('div', { class: 'cpin' },
+      NMC.art(info.k, 96, info.big), h('div', { class: 'cpname', text: info.name }), h('div', { class: 'cpd' }, rt(info.d)), h('div', { class: 'dim', text: '点任意处关闭' })));
+    document.body.appendChild(ov);
+  }
   function cardEl(c, o) {
     o = o || {};
     const mini = !!o.mini;
@@ -101,6 +125,7 @@
         h('div', { class: 'pface front' }, c.back ? null : [NMC.art(c.k, mini ? 26 : 54, c.big), h('div', { class: 'pname' }, rt(c.name || '')), !mini && c.sub ? h('div', { class: 'psub', text: c.sub }) : null]),
         h('div', { class: 'pface back' }, h('div', { class: 'bk' }))), c.count > 1 ? h('span', { class: 'cnt', text: '×' + c.count }) : null);
     if (o.onTap) el.addEventListener('click', o.onTap);
+    if (!c.back) longPress(el, () => { if (el.classList.contains('down')) return; const i = cardInfo(c); if (i) cardPop(i); });
     return el;
   }
   function pileEl(n) {
@@ -135,7 +160,7 @@
       h('div', { class: 'card' }, h('h3', { text: '怎么玩' }), G.steps.map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', null, rt(t))))),
       h('div', { class: 'example' }, h('b', { text: '举个例子' }), h('div', null, rt(G.example))),
       h('div', { class: 'card' }, h('h3', { text: '新手提示' }), G.tips.map(t => h('div', { class: 'tip' }, rt(t)))),
-      h('div', { class: 'card dim', text: '网页会自动发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
+      h('div', { class: 'card dim', text: '长按任意一张牌，可以随时查看它的功能。网页会自动发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
     ];
   }
   function rulesOverlay(id) {
@@ -232,6 +257,7 @@
   // ---------- 通用对局画面 ----------
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
+    S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
@@ -250,9 +276,9 @@
     if (ui.flipPhase !== mineKey + '|' + p.phase.phaseId) { ui.flip = {}; ui.flipPhase = mineKey + '|' + p.phase.phaseId; }
     const mineCards = v.cards && v.cards.length && p.mySeat !== null && p.mySeat !== undefined && !p.hideInfo ? v.cards : null;
     const mineAnim = mineCards ? cardAnims('mine' + mineKey, mineCards) : [];
-    const mine = mineCards ? h('div', { class: 'card' },
-      h('div', { class: 'row', style: 'justify-content:space-between' }, h('h3', { style: 'margin:0', text: '你的牌' }), mineCards.some(c => !c.open) ? h('span', { class: 'dim', text: '点牌翻开，5秒后自动盖回' }) : null),
-      h('div', { class: 'hand' }, mineCards.map((c, i) => {
+    const mine = mineCards ? h('div', { class: 'card minec' },
+      h('div', { class: 'mlab' }, h('b', { text: '你的牌' }), mineCards.some(c => !c.open) ? h('div', { class: 'dim', text: '点牌翻开，5秒后盖回' }) : null),
+      h('div', { class: 'hand' + (mineCards.length > 6 ? ' many' : '') }, mineCards.map((c, i) => {
         const el = cardEl(c, { down: !c.open && !c.dead && !ui.flip[i], anim: mineAnim[i], onTap: c.open || c.dead ? null : () => {
           ui.flip[i] = !ui.flip[i]; el.classList.toggle('down', !ui.flip[i]);
           clearTimeout(ui['ft' + i]);
@@ -260,28 +286,37 @@
         } });
         return el;
       }))) : null;
-    const table = v.table && v.table.length ? h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 6px', text: '桌上的牌' }),
+    const nPl = (v.table || []).filter(t => t.player !== undefined).length;
+    const groupRows = rows => { // 玩家行多于3个时两列排布，省出竖向空间
+      if (nPl <= 3) return rows;
+      const out = []; let buf = null;
+      rows.forEach(r => { if (r.classList.contains('prow')) { if (!buf) { buf = h('div', { class: 'tgrid' + (nPl > 6 && v.table.every(t => t.player === undefined || !t.cards) ? ' c3' : '') }); out.push(buf); } buf.appendChild(r); } else { buf = null; out.push(r); } });
+      return out;
+    };
+    const table = v.table && v.table.length ? h('div', { class: 'card' }, groupRows(
       v.table.map((t, ti) => {
         const grp = tt => { if (!tt.group || !tt.cards) return tt; const g = {}; tt.cards.forEach(c => { const k = c.k + '|' + c.name; (g[k] = g[k] || Object.assign({}, c, { count: 0 })).count++; }); return Object.assign({}, tt, { cards: Object.values(g) }); };
         t = grp(t);
         const an = t.cards ? cardAnims('t' + ti + t.label, t.cards) : [];
-        const body = (tt, a) => h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => cardEl(c, { mini: !tt.big, anim: a && a[i] })) : h('span', { class: 'dim', text: '无' })));
+        const body = (tt, a) => (tt.pile === undefined && !tt.cards ? null : h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => cardEl(c, { mini: !tt.big, anim: a && a[i] })) : h('span', { class: 'dim', text: '无' }))));
         if (t.parts) return h('div', { class: 'trow parts' }, t.parts.map(pt => h('div', { class: 'part' + (pt.hl ? ' hl' : '') }, h('span', { class: 'tlabel' }, rt(pt.label)), body(grp(pt)))));
         const lab = t.player !== undefined
           ? h('span', { class: 'tlabel pl' + (t.out ? ' out' : '') }, h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, avatar(t.player), h('b', { text: t.player === p.mySeat ? '你' : (p.board[t.player] ? p.board[t.player].name.replace(/^\d+号/, '').replace(/[（）]/g, '') || NMC.seatShort(t.player) : NMC.seatShort(t.player)) })), t.label ? h('span', { class: 'tsub2' }, rt(t.label)) : null)
           : h('span', { class: 'tlabel' }, rt(t.label));
-        return h('div', { class: 'trow' + (t.hl ? ' hl' : '') + (t.player === p.mySeat && t.player !== undefined ? ' mine' : '') + (t.cur ? ' cur' : '') }, lab, body(t, an));
-      })) : null;
+        return h('div', { class: 'trow' + (t.player !== undefined ? ' prow' : '') + (t.hl ? ' hl' : '') + (t.player === p.mySeat && t.player !== undefined ? ' mine' : '') + (t.cur ? ' cur' : '') }, lab, body(t, an));
+      }))) : null;
     const privBody = h('div', null, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
     privBody.style.display = ui.privOpen ? '' : 'none';
-    const privBtn = h('button', { text: ui.privOpen ? '隐藏提示' : '查看提示和私密信息（10秒后自动隐藏）' });
+    const privBtn = h('button', { text: ui.privOpen ? '隐藏提示' : '👁 查看私密提示（10秒后隐藏）' });
     privBtn.onclick = () => {
-      ui.privOpen = !ui.privOpen; privBody.style.display = ui.privOpen ? '' : 'none';
-      privBtn.textContent = ui.privOpen ? '隐藏提示' : '查看提示和私密信息（10秒后自动隐藏）';
+      ui.privOpen = !ui.privOpen; privBody.style.display = ui.privOpen ? '' : 'none'; if (privBody._wrap) privBody._wrap.style.display = privBody.style.display;
+      privBtn.textContent = ui.privOpen ? '隐藏提示' : '👁 查看私密提示（10秒后隐藏）';
       clearTimeout(ui.privTimer);
-      if (ui.privOpen) ui.privTimer = setTimeout(() => { ui.privOpen = false; privBody.style.display = 'none'; privBtn.textContent = '查看提示和私密信息（10秒后自动隐藏）'; }, 10000);
+      if (ui.privOpen) ui.privTimer = setTimeout(() => { ui.privOpen = false; privBody.style.display = 'none'; if (privBody._wrap) privBody._wrap.style.display = 'none'; privBtn.textContent = '👁 查看私密提示（10秒后隐藏）'; fitNow(); }, 10000);
+      fitNow();
     };
 
+    const privWrap = () => { const w = h('div', { class: 'priv', style: 'margin-top:6px' }, privBody); w.style.display = ui.privOpen ? '' : 'none'; privBody._wrap = w; return w; };
     const need = v.pick || 1;
     const pickOpt = o => {
       if (need === 1) ui.sel = [o.id];
@@ -289,7 +324,7 @@
       p.rerender();
     };
     const cardOpts = (v.options || []).filter(o => o.card);
-    const handOpts = cardOpts.length ? h('div', { class: 'hand pick' }, cardOpts.map(o => {
+    const handOpts = cardOpts.length ? h('div', { class: 'hand pick' + (cardOpts.length > 6 ? ' many' : '') }, cardOpts.map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
       const off = o.disabled || v.locked || !v.canAct;
       return cardEl(o.card, { sel: chosen, dis: o.disabled, onTap: off ? null : () => pickOpt(o) });
@@ -305,30 +340,57 @@
       ? h('button', { class: 'pri', style: 'width:100%;margin-top:8px', text: '确认', disabled: ui.sel.length !== need, onclick: () => p.onAct(ui.sel.slice()) })
       : null;
 
-    show(
-      h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row' }, timerEl, p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
-      p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null,
-      p.extraTop || null,
-      table,
-      v.compact ? null : h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
-        h('span', { class: 'row' }, avatar(b.seat), h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') })),
-        h('span', { class: 'dim', text: b.tags.join(' ') })))),
-      v.open ? h('div', { class: 'card' }, (v.info || []).map(x => h('div', null, rt(x))), v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
-      v.compact && ((v.info || []).length || (!pub && v.hint)) ? h('div', { class: 'cinfo' }, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
-      !v.compact && !v.open && p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
-      !v.open && pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
-      mine,
-      (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
-        !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
-        handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns, confirm) : null,
-      p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
-        h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
-      p.extra || null,
-      v.compact ? h('details', { class: 'card' }, h('summary', { text: '公开记录（点开查看）' }), h('div', { class: 'log' }, p.log.slice().reverse().map(x => h('div', null, rt(x))))) : null,
-      v.compact ? null : h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map((x, i) => h('div', { class: i < fresh ? 'new' : null, style: i < fresh ? '--d:' + (fresh - 1 - i) : null }, rt(x))))),
-    );
+    const hasSeat = p.mySeat !== null && p.mySeat !== undefined;
+    fitShow({
+      top: [h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, timerEl,
+          p.log.length ? h('button', { class: 'qbtn', text: '📜', title: '公开记录', onclick: () => logOverlay(p.log) }) : null,
+          p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
+        p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null],
+      mid: [
+        p.extraTop || null,
+        table,
+        v.compact || nPl >= p.board.length - 1 ? null : h('div', { class: 'card seats' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
+          avatar(b.seat), h('div', { class: 'sinfo' }, h('div', { class: 'sname' + (b.alive ? '' : ' dead'), text: b.name.replace(/^\d+号/, '').replace(/[（）]/g, '') + (b.seat === p.mySeat ? '（你）' : '') }), b.tags.length ? h('div', { class: 'stags', text: b.tags.join(' ') }) : null)))),
+        v.open ? h('div', { class: 'card' }, (v.info || []).map(x => h('div', null, rt(x))), v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
+        v.compact && ((v.info || []).length || (!pub && v.hint)) ? h('div', { class: 'cinfo' }, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
+        !v.compact && !v.open && hasSeat && !pub ? h('div', { class: 'card' }, privBtn, privWrap()) : null,
+        !v.open && pub && hasSeat ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, privWrap()], v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
+        mine],
+      dock: [
+        (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
+          !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
+          handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns.length >= 3 ? h('div', { class: 'ogrid' + ((v.options || []).filter(o => !o.card).every(o => plain(o.label).length <= 6) ? ' c3' : '') }, optBtns) : optBtns, confirm) : null,
+        p.phase.endEarly === 'consensus' && p.onEarly ? h('button', { class: 'wide', style: 'text-align:center', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly }) : null,
+        p.extra || null],
+    });
     tickTimer();
   }
+  function logOverlay(log) {
+    document.querySelectorAll('.overlay').forEach(e => e.remove());
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, h('h2', { text: '📜 公开记录' }), h('div', { class: 'card log', style: 'max-height:none' }, log.slice().reverse().map(x => h('div', null, rt(x)))),
+      h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: () => ov.remove() })));
+    document.body.appendChild(ov);
+  }
+  // 一屏布局：上（固定）+ 中（自动缩放到刚好放下）+ 下（操作区，自动缩放）。整页永远不需要上下滑动。
+  function fitShow(parts) {
+    const box = (cls, kids) => { const kk = (kids || []).flat(9).filter(Boolean); return kk.length ? h('div', { class: cls }, h('div', { class: 'gfit' }, kk)) : null; };
+    show(h('div', { class: 'gx' }, (parts.top || []).filter(Boolean), box('gmid', parts.mid) || h('div', { class: 'gmid' }), box('gdock', parts.dock)));
+    document.body.classList.add('fullgame');
+    fitNow();
+  }
+  function fitNow() {
+    document.querySelectorAll('.gx .gfit').forEach(el => {
+      el.style.zoom = ''; el.parentNode.style.overflowY = '';
+      const have = el.parentNode.clientHeight;
+      const hgt = () => el.getBoundingClientRect().height;
+      if (have <= 0 || hgt() <= have + 1) return;
+      let z = Math.max(0.45, have / hgt()); el.style.zoom = z;
+      for (let k = 0; k < 6 && hgt() > have + 1 && z > 0.45; k++) { z = Math.max(0.45, z * 0.94); el.style.zoom = z; }
+      el.parentNode.style.overflowY = hgt() > have + 1 ? 'auto' : ''; // 极端情况兜底：缩到最小仍放不下时，只让这一块可以滑动，不会被截掉
+    });
+  }
+  window.addEventListener('resize', () => { if (document.querySelector('.gx')) fitNow(); });
+  NMC.fitNow = fitNow;
   function tickTimer() {
     const el = document.getElementById('timer');
     if (!el) return;
@@ -337,14 +399,16 @@
     el.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   }
   setInterval(tickTimer, 250);
+  // 内容在渲染后又变了（倒计时、按钮文字、动画结束）：发现放不下就重新缩放
+  setInterval(() => { const els = document.querySelectorAll('.gx .gfit'); for (const el of els) { if (el.getBoundingClientRect().height > el.parentNode.clientHeight + 1 && el.parentNode.style.overflowY !== 'auto') { fitNow(); break; } } }, 400);
 
   function resultScreen(gameId, names, result, buttons) {
-    show(h('h1', { class: 'fx-glow fx-pop' }, rt(result.winnerLabel)), h('div', { class: 'dim' }, rt(result.reason)),
-      h('div', { class: 'card' }, names.map((n, i) => h('div', { class: 'seat' },
+    fitShow({ top: [h('h1', { class: 'fx-glow fx-pop', style: 'margin:10px 0 4px' }, rt(result.winnerLabel)), h('div', { class: 'dim' }, rt(result.reason))],
+      mid: [h('div', { class: 'card' + (names.length > 5 ? ' seats' : '') }, names.map((n, i) => h('div', { class: 'seat' },
         h('span', { class: result.winners.includes(i) ? 'win' : 'lose', text: (i + 1) + '号 ' + n }),
-        h('span', { text: '+' + (result.score[i] || 0) + '分' })))),
-      h('div', { class: 'card' }, result.lines.map(x => h('div', null, rt(x)))),
-      h('div', { class: 'row' }, buttons));
+        h('span', { text: ' +' + (result.score[i] || 0) + '分' })))),
+      h('div', { class: 'card' }, result.lines.map(x => h('div', null, rt(x))))],
+      dock: [h('div', { class: 'row', style: 'margin:8px 0' }, buttons)] });
   }
 
   // ---------- 一台手机传着玩 ----------
@@ -354,15 +418,15 @@
     const n = Math.min(g.max, Math.max(g.min, count || LS.get('nmc_localn_' + gameId, g.min)));
     const ins = Array.from({ length: n }, (_, i) => h('input', { placeholder: (i + 1) + '号的昵称', value: saved[i] || '', maxlength: 10 }));
     const keep = () => { const cur = LS.get('nmc_localnames', []); ins.forEach((x, i) => { cur[i] = x.value.trim().slice(0, 10); }); LS.set('nmc_localnames', cur); };
-    show(h('h1', { text: g.name + ' · 传手机模式' }),
+    fitShow({ top: [h('h1', { text: g.name + ' · 传手机模式' })], mid: [
       h('div', { class: 'card dim', text: '所有人轮流拿这台手机。需要保密的阶段每人都会拿到手机、做同样的操作、拿同样长的时间，别人就无法从动静判断你的身份。轮到别人时请闭眼，不要看屏幕。' }),
       g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '几个人玩？（' + g.min + '-' + g.max + '人）' }), h('div', { class: 'row' },
         Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i).map(k => h('button', { class: k === n ? 'sel' : null, text: k + '人', onclick: () => { keep(); LS.set('nmc_localn_' + gameId, k); localSetup(gameId, k); } })))) : null,
-      h('div', { class: 'card' }, ins),
-      h('div', { class: 'row' }, h('button', { class: 'pri', text: '开始', onclick: () => {
+      h('div', { class: 'card' + (n > 4 ? ' seats' : '') }, ins)], dock: [
+      h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始', onclick: () => {
         const names = ins.map((x, i) => x.value.trim().slice(0, 10) || ('玩家' + (i + 1)));
         keep(); localBegin(gameId, names);
-      } }), h('button', { text: '返回', onclick: home })));
+      } }), h('button', { text: '返回', onclick: home }))] });
   }
   let L = null, localLoop = null;
   function localBegin(gameId, names) {
@@ -386,7 +450,7 @@
     if (L.st.phase.kind === 'public' && Date.now() >= L.deadline) { L.g.endPhase(L.st); localRender(); return; }
     if (L.stage === 'turn') {
       const b = document.getElementById('passbtn');
-      if (b) { const left = L.hold - Math.floor((Date.now() - L.turnStart) / 1000); b.disabled = left > 0; b.textContent = left > 0 ? left + '秒后可交给下一位' : (L.seatIdx + 1 < L.lap.length ? '完成，交给下一位' : '完成'); }
+      if (b) { const left = L.hold - Math.floor((Date.now() - L.turnStart) / 1000); b.disabled = left > 0; const tx = left > 0 ? left + '秒后可交给下一位' : (L.seatIdx + 1 < L.lap.length ? '完成，交给下一位' : '完成'); if (b.textContent !== tx) { b.textContent = tx; fitNow(); } }
     }
   }
   function localRender() {
@@ -401,10 +465,10 @@
     if (L.stage === 'after') {
       // 刚才的操作直接推进了流程（如出牌、叫价）：先让本人看完结果，再交出手机
       const s0 = L.afterSeat, v0 = g.view(st, s0);
-      return show(h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
-        st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null,
-        h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'hand' }, v0.cards.map(c => cardEl(c, {}))) : null, (v0.info || []).map(x => h('div', null, rt(x))))),
-        h('button', { class: 'pri', style: 'width:100%', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } }));
+      return fitShow({ top: [h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
+        st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null],
+        mid: [h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'hand' }, v0.cards.map(c => cardEl(c, {}))) : null, (v0.info || []).map(x => h('div', null, rt(x)))))],
+        dock: [h('button', { class: 'pri', style: 'width:100%;margin:8px 0', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } })] });
     }
     localEnterPhaseIfNew();
     const ph = st.phase;
@@ -424,12 +488,12 @@
     }
     const s = L.lap[L.seatIdx];
     if (L.stage === 'handoff') {
-      return show(h('div', { style: 'text-align:center;padding-top:60px' },
+      return fitShow({ mid: [h('div', { style: 'text-align:center;padding-top:40px' },
         h('div', { class: 'dim', text: ph.label }),
         h('div', { class: 'big', style: 'margin:20px 0', text: (s + 1) + '号' }),
         h('div', { style: 'font-size:20px', text: '请把手机交给 ' + L.names[s] }),
         h('div', { class: 'dim', style: 'margin:12px 0 30px', text: '其他人请闭眼或转开视线。' }),
-        h('button', { class: 'pri', text: '我是 ' + (s + 1) + '号 ' + L.names[s] + '，开始', onclick: () => { L.stage = 'turn'; L.turnStart = Date.now(); localRender(); } })));
+        h('button', { class: 'pri', text: '我是 ' + (s + 1) + '号 ' + L.names[s] + '，开始', onclick: () => { L.stage = 'turn'; L.turnStart = Date.now(); localRender(); } }))] });
     }
     const vs = g.view(st, s);
     const soloTurn = L.lap.length === 1 && vs.canAct && !vs.locked; // 单人回合：做完操作就自动往下走，不显示“完成”以免误触跳过
@@ -556,22 +620,21 @@
     H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) : null }); });
     const link = location.origin + location.pathname + '?room=' + H.code;
     const ready = H.seats.length >= g.min && H.seats.length <= g.max;
-    show(h('h1', { text: g.name }),
+    fitShow({ top: [h('h1', { text: g.name, style: 'margin:8px 0 2px' })], mid: [
       h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'dim', text: '房间码' }), h('div', { class: 'big', text: H.code }),
-        h('div', { class: 'dim', style: 'word-break:break-all;margin:8px 0', text: link }),
         h('div', { class: 'row', style: 'justify-content:center' },
           h('button', { text: '复制链接', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); } } }),
           navigator.share ? h('button', { text: '分享', onclick: () => navigator.share({ title: '来玩' + g.name, url: link }).catch(() => {}) }) : null)),
       h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满。' }),
-        H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? '在线' : '离线' })))),
+        h('div', { class: H.seats.length > 4 ? 'seats' : '' }, H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }), h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? ' 在线' : ' 离线' }))))),
       g.GOAL ? h('div', { class: 'card' }, h('h3', { text: '好感印记目标（先到先赢整场）' }), h('div', { class: 'row' },
         [0, 3, 4, 5, 6, 7].map(k => h('button', { class: (H.opts.goal || 0) === k ? 'sel' : null, text: k ? k + '枚' : '默认（2人6/3人5/4人4）', onclick: () => { H.opts.goal = k || null; hostSave(); hostLobby(); } }))),
         h('div', { class: 'dim', text: '现在' + H.seats.length + '人，目标 ' + (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) + ' 枚。' })) : null,
-      h('div', { class: 'card dim', text: '开房的这台手机负责发牌和结算，对局中请不要锁屏或切到别的应用。大家最好连同一个Wi-Fi。' }),
-      h('div', { class: 'row' },
+      h('div', { class: 'card dim', text: '开房的这台手机负责发牌和结算，对局中请不要锁屏或切到别的应用。大家最好连同一个Wi-Fi。' })], dock: [
+      h('div', { class: 'row', style: 'margin:8px 0' },
         h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
-        h('button', { text: '规则', onclick: () => { rulesPage(g.id); setTimeout(() => { const b = $app.querySelector('button:last-child'); if (b) b.onclick = hostLobby; }, 0); } }),
-        h('button', { text: '解散房间', onclick: hostClose })));
+        h('button', { text: '规则', onclick: () => rulesOverlay(g.id) }),
+        h('button', { text: '解散房间', onclick: hostClose }))] });
   }
   function hostStartGame() {
     const names = H.seats.map(x => x.name);
@@ -615,10 +678,11 @@
     if (d.t === 'err') { toast(d.msg); return; }
     if (d.t === 'lobby') {
       const g = NMC.games[d.gameId];
-      show(h('h1', { text: g.name }), h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
-        h('div', { class: 'card' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') }))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
-        guideNodes(g.id),
-        h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }));
+      fitShow({ top: [h('h1', { text: g.name, style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
+        h('div', { class: 'card' }, h('div', { class: d.names.length > 4 ? 'seats' : '' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
+        h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
+        h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
+        h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }))] });
       return;
     }
     if (d.t === 'view') { C.last = d; renderPack(d, false); }
@@ -643,7 +707,7 @@
     });
   }
 
-  NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer };
+  NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
 })();

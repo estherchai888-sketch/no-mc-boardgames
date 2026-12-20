@@ -50,6 +50,41 @@
   @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:scale(1); opacity:1; } }
   @keyframes chin { from { opacity:0; transform:translateY(3px); } to { opacity:1; transform:none; } }
   @keyframes fadein { from { opacity:0; transform:translateY(-6px); background:rgba(106,168,255,.18); } to { opacity:1; transform:none; } }
+  /* 通用一屏布局 */
+  .gx { height:100vh; height:100dvh; display:flex; flex-direction:column; overflow:hidden; max-width:520px; margin:0 auto; padding:0 10px; }
+  .gx > .bar { position:static; flex:none; }
+  .gx > .news { flex:none; margin:6px 0 0; padding:5px 10px; font-size:14px; line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .gmid { flex:1 1 0; min-height:0; overflow:hidden; }
+  .gfit { display:flow-root; }
+  .gdock { flex:none; max-height:50%; overflow:hidden; padding-bottom:env(safe-area-inset-bottom); }
+  .gdock .card:last-child, .gdock > .gfit > :last-child { margin-bottom:8px; }
+  .gx .card { margin:6px 0; padding:8px 10px; }
+  .gx button.wide { margin:3px 0; padding:9px 12px; }
+  .gx .trow { min-height:44px; }
+  .seats { display:grid; grid-template-columns:1fr 1fr; gap:4px 8px; }
+  .seats .seat { display:flex; gap:6px; align-items:center; justify-content:flex-start; border:none; padding:3px 4px; min-width:0; }
+  .sinfo { min-width:0; } .sname { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .stags { font-size:12px; color:var(--dim); line-height:1.3; }
+  .ogrid { display:grid; grid-template-columns:1fr 1fr; gap:5px; } .ogrid button.wide { margin:0; font-size:13px; padding:6px 8px; line-height:1.3; }
+  .gdock .card > .dim:first-child { font-size:12px; margin-bottom:2px; } .gdock button.pri { padding:9px 14px; }
+  .tgrid { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; } .tgrid .trow { border-bottom:none; gap:4px; } .tgrid .tlabel.pl { width:64px; } .tgrid .tlabel.pl b { max-width:44px; }
+  .gx .hand { gap:8px; padding:6px 2px 2px; }
+  .minec { display:flex; align-items:center; gap:10px; } .mlab { width:70px; flex:none; font-size:14px; } .mlab .dim { font-size:11px; } .minec .hand { padding:4px 0; flex-wrap:nowrap; }
+  .gx .hand.many { gap:5px; justify-content:center; flex-wrap:wrap; } .gx .hand.many .pcard:not(.mini) { width:38px; height:54px; } .gx .hand.many .pcard svg { width:30px; height:30px; } .gx .hand.many .pcard.sel { transform:translateY(-6px); }
+  .tsub2 { white-space:pre-line; line-height:1.3; } .tgrid .tlabel.pl { width:auto; flex:1; } .tgrid .tlabel.pl b { max-width:90px; }
+.tgrid.c3 { grid-template-columns:repeat(3,1fr); } .gx .tgrid .trow { min-height:0; padding:2px 0; } .tgrid .tsub2 { font-size:11px; }
+.tgrid .tlabel.pl { flex-direction:row; flex-wrap:wrap; align-items:center; gap:0 6px; } .tgrid .ava { width:18px; height:18px; font-size:11px; border-radius:5px; } .tgrid .tlabel.pl b { font-size:12px; }
+.gx .trow .pcard.mini { width:30px; height:44px; } .gx .trow .pcard.mini svg { width:22px; height:22px; } .gx .trow { min-height:0; }
+  .ogrid.c3 { grid-template-columns:repeat(3,1fr); } .ogrid.c3 button.wide { text-align:center; font-size:15px; padding:8px 4px; }
+  .tgrid .pcard.mini { width:26px; height:38px; } .tgrid .pcard.mini svg { width:18px; height:18px; } .tgrid .trow { min-height:40px; padding:1px 0; }
+  .gx .trow.parts { min-height:0; } .gx .pile { height:46px; }
+  .gx .pcard:not(.mini) { width:54px; height:76px; } .gx .pcard:not(.mini) svg { width:34px; height:34px; }
+  .gx .pname { font-size:13px; }
+  .gx h3 { margin:0 0 4px; font-size:15px; }
+  /* 长按看卡牌功能 */
+  .pcard, .lcard, .lthumb { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  .cardpop { display:flex; align-items:center; justify-content:center; z-index:40; }
+  .cpin { text-align:center; padding:22px 18px; max-width:320px; background:#1f232c; border:2px solid #d9b45a; border-radius:16px; margin:16px; animation:pop .25s ease both; }
+  .cpname { font-size:24px; font-weight:900; margin:8px 0 6px; color:#ffe7a8; } .cpd { font-size:17px; line-height:1.5; margin-bottom:10px; }
   /* 头像选择 */
   .avapick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .avapick button { font-size:22px; padding:4px 8px; line-height:1.2; }
   /* ===== 密信一屏：深色宫廷风 ===== */
@@ -164,7 +199,7 @@
   .seat.me { background:#222a38; border-radius:8px; padding-left:4px; }
   .bar.night { background:linear-gradient(90deg,#191c3a,var(--bg)); } .bar.day { background:linear-gradient(90deg,#3a3019,var(--bg)); }
   .qbtn { padding:4px 10px; font-size:13px; border-radius:20px; }
-  .overlay { position:fixed; inset:0; background:rgba(8,10,14,.92); z-index:20; overflow:auto; }
+  .overlay { position:fixed; inset:0; background:rgba(8,10,14,.92); z-index:35; overflow:auto; }
   .ovin { max-width:520px; margin:0 auto; padding:14px 14px 40px; }
   .hint { white-space:pre-line; }
   .quick { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); }
@@ -228,21 +263,21 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220e"></script>
-<script src="js/core.js?v=20261220e"></script>
-<script src="js/engine.js?v=20261220e"></script>
-<script src="js/words.js?v=20261220e"></script>
-<script src="js/games/dual.js?v=20261220e"></script>
-<script src="js/games/onenight.js?v=20261220e"></script>
-<script src="js/games/undercover.js?v=20261220e"></script>
-<script src="js/games/spy.js?v=20261220e"></script>
-<script src="js/games/bid.js?v=20261220e"></script>
-<script src="js/games/letter.js?v=20261220e"></script>
-<script src="js/games/coup.js?v=20261220e"></script>
-<script src="js/games/quick.js?v=20261220e"></script>
-<script src="js/games/party.js?v=20261220e"></script>
-<script src="js/guide.js?v=20261220e"></script>
-<script src="js/app.js?v=20261220e"></script>
-<script src="js/letterui.js?v=20261220e"></script>
+<script src="vendor/peerjs.min.js?v=20261220g"></script>
+<script src="js/core.js?v=20261220g"></script>
+<script src="js/engine.js?v=20261220g"></script>
+<script src="js/words.js?v=20261220g"></script>
+<script src="js/games/dual.js?v=20261220g"></script>
+<script src="js/games/onenight.js?v=20261220g"></script>
+<script src="js/games/undercover.js?v=20261220g"></script>
+<script src="js/games/spy.js?v=20261220g"></script>
+<script src="js/games/bid.js?v=20261220g"></script>
+<script src="js/games/letter.js?v=20261220g"></script>
+<script src="js/games/coup.js?v=20261220g"></script>
+<script src="js/games/quick.js?v=20261220g"></script>
+<script src="js/games/party.js?v=20261220g"></script>
+<script src="js/guide.js?v=20261220g"></script>
+<script src="js/app.js?v=20261220g"></script>
+<script src="js/letterui.js?v=20261220g"></script>
 </body>
 </html>

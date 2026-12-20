@@ -29,7 +29,12 @@
   G.view = function (st, s) {
     const ph = st.phase, tot = potSum(st);
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
-    v.table = [{ label: '本轮奖励', big: true, cards: st.pot.map(x => ({ k: x >= 0 ? 'plus' : 'minus', name: x >= 0 ? '正分' : '负分', big: sg(x) })) }, { label: '分数牌堆', pile: st.deck.length }].concat([...Array(st.n).keys()].map(t => ({ label: NMC.seatShort(t) + ' 用掉的', cards: [...Array(15).keys()].map(i => i + 1).filter(c => !st.hands[t].includes(c)).map(c => ({ k: 'num', name: '', big: String(c) })) })));
+    v.compact = true;
+    v.table = [{ parts: [{ label: '本轮奖励', hl: true, cards: st.pot.map(x => ({ k: x >= 0 ? 'plus' : 'minus', name: x >= 0 ? '正分' : '负分', big: sg(x) })) }, { label: '分数牌堆', pile: st.deck.length }] }]
+      .concat([...Array(st.n).keys()].map(t => {
+        const used = [...Array(15).keys()].map(i => i + 1).filter(c => !st.hands[t].includes(c));
+        return { player: t, label: '{y:' + st.score[t] + '分}' + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
+      }));
     if (ph.key !== 'play') v.cards = st.hands[s].map(c => ({ k: 'num', name: '', big: String(c), open: true }));
     if (st.over) return v;
     if (ph.key === 'play') {

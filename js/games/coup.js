@@ -10,13 +10,13 @@
     contessa: { n: '女伯爵', d: '阻挡刺杀' },
   };
   const A = {
-    income: { n: '收入（+1金）', claim: null },
-    aid: { n: '援助（+2金，公爵可阻挡）', claim: null, block: ['duke'], anyBlock: true },
-    coup: { n: '政变（花7金，目标失去一张身份）', claim: null, cost: 7, target: true },
-    tax: { n: '税收（声称公爵，+3金）', claim: 'duke' },
-    assassinate: { n: '刺杀（声称刺客，花3金）', claim: 'assassin', cost: 3, target: true, block: ['contessa'] },
-    steal: { n: '偷窃（声称将军，拿走对方2金）', claim: 'captain', target: true, block: ['captain', 'amb'] },
-    exchange: { n: '换牌（声称使节，摸2换2）', claim: 'amb' },
+    income: { sh: '收入 +1', n: '收入（+1金）', claim: null },
+    aid: { sh: '援助 +2', n: '援助（+2金，公爵可阻挡）', claim: null, block: ['duke'], anyBlock: true },
+    coup: { sh: '政变 -7', n: '政变（花7金，目标失去一张身份）', claim: null, cost: 7, target: true },
+    tax: { sh: '税收 +3', n: '税收（声称公爵，+3金）', claim: 'duke' },
+    assassinate: { sh: '刺杀 -3', n: '刺杀（声称刺客，花3金）', claim: 'assassin', cost: 3, target: true, block: ['contessa'] },
+    steal: { sh: '偷窃 2金', n: '偷窃（声称将军，拿走对方2金）', claim: 'captain', target: true, block: ['captain', 'amb'] },
+    exchange: { sh: '换牌', n: '换牌（声称使节，摸2换2）', claim: 'amb' },
   };
   const kn = c => '{y:' + K[c].n + '}';
   const G = { id: 'coup', name: '宫廷暗斗', min: 2, max: 6, desc: '每人两张暗置身份，行动时可以随便声称自己有某身份。不信就质疑，输的一方翻掉一张身份。两张都翻开就出局，最后留下的人胜。约15分钟。', K, A };
@@ -95,11 +95,11 @@
       v.locked = false;
       if (!st.step) {
         const must = st.coins[s] >= 10;
-        v.hint = must ? '你有10金以上，必须政变。' : '选择行动。声称的身份不一定要真的有，但被质疑就要亮牌。';
-        v.options = Object.keys(A).map(k => ({ id: k, label: A[k].n, disabled: (must && k !== 'coup') || (A[k].cost && st.coins[s] < A[k].cost) || (k === 'steal' && !others(st, s).length) }));
+        v.hint = must ? '你有10金以上，必须政变。' : '选择行动。声称的身份可以是假的。';
+        v.options = Object.keys(A).map(k => ({ id: k, label: A[k].sh, disabled: (must && k !== 'coup') || (A[k].cost && st.coins[s] < A[k].cost) || (k === 'steal' && !others(st, s).length) }));
       } else {
         v.hint = A[st.step].n + '：选择目标。';
-        v.options = others(st, s).map(t => ({ id: 'tg' + t, label: NMC.seatName(st, t) + '（' + st.coins[t] + '金，' + lives(st, t) + '张暗牌）' })).concat([{ id: 'back', label: '返回' }]);
+        v.options = others(st, s).map(t => ({ id: 'tg' + t, label: NMC.seatName(st, t) + ' ' + st.coins[t] + '金' })).concat([{ id: 'back', label: '返回' }]);
       }
     } else if (ph.key === 'respond') {
       const a = A[st.act.k];
@@ -120,7 +120,7 @@
       v.locked = false;
       v.pick = st.exKeep;
       v.hint = '从这几张里留下 ' + st.exKeep + ' 张，其余洗回牌堆。';
-      v.options = st.exPool.map((c, i) => ({ id: 'x' + i, label: '留下 ' + K[c].n + '：' + K[c].d, card: { k: c, name: K[c].n } }));
+      v.options = st.exPool.map((c, i) => ({ id: 'x' + i, label: '留下 ' + K[c].n, card: { k: c, name: K[c].n } }));
       v.cards = null;
     }
     return v;

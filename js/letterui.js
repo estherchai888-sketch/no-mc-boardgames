@@ -6,7 +6,6 @@
   const G = NMC.games.letter;
   const C = G.C;
   const NAME = c => C[c].n;
-  const SHORT = { 1: '猜对手手牌，猜中他出局', 2: '偷看一名对手的手牌', 3: '和对手比大小，小的出局', 4: '到你下回合前不能被选为目标', 5: '让一人弃牌重摸（可选自己）', 6: '和一名对手交换手牌', 7: '手里有5或6时必须先打她', 8: '打出或被弃掉就出局' };
 
   // 大牌：数字和牌名加粗加大
   function bigCard(c, o) {
@@ -15,14 +14,14 @@
       h('div', { class: 'lnum', text: String(c) }),
       NMC.art('L' + c, o.small ? 40 : 58, String(c)),
       h('div', { class: 'lname', text: NAME(c) }),
-      o.small ? null : h('div', { class: 'ldesc', text: SHORT[c] }),
       o.lock ? h('div', { class: 'lockov' }, h('span', { text: '🔒' }), h('small', { text: '先打7' })) : null);
     if (o.onTap) el.addEventListener('click', o.onTap);
+    if (!o.noPress) U.longPress(el, () => cardZoom(c));
     return el;
   }
-  const thumb = (c, onTap) => { const el = h('div', { class: 'lthumb', text: String(c) }); el.title = NAME(c); el.dataset.c = c; if (onTap) el.addEventListener('click', e => { e.stopPropagation(); onTap(c); }); return el; };
+  const thumb = c => { const el = h('div', { class: 'lthumb', text: String(c) }); el.dataset.c = c; U.longPress(el, () => cardZoom(c)); el.addEventListener('click', e => e.stopPropagation()); return el; };
   function cardZoom(c) {
-    const ov = h('div', { class: 'overlay lzoom', onclick: () => ov.remove() }, h('div', { class: 'lzin' }, bigCard(c), h('div', { class: 'lzd', text: C[c].d }), h('div', { class: 'dim', text: '这种牌一共 ' + G.DECK.filter(x => x === c).length + ' 张。点任意处关闭。' })));
+    const ov = h('div', { class: 'overlay lzoom', onclick: () => ov.remove() }, h('div', { class: 'lzin' }, bigCard(c, { noPress: true }), h('div', { class: 'lzd', text: C[c].d }), h('div', { class: 'dim', text: '这种牌一共 ' + G.DECK.filter(x => x === c).length + ' 张。点任意处关闭。' })));
     document.body.appendChild(ov);
   }
   function backs(n) { return h('span', { class: 'lbacks' }, Array.from({ length: n }, () => h('span', { class: 'lback' }))); }
@@ -41,7 +40,7 @@
       h('h2', { text: '📖 游戏规则 · 密信' }),
       h('div', { class: 'goal' }, h('b', { text: '一句话核心　' }), '每人手里永远只留 1 张牌；抽 1 张（变 2 张）、打 1 张，活到最后或手里数字最大者赢。'),
       h('div', { class: 'card' }, h('h3', { text: '回合 3 步' }),
-        ['摸：轮到你时，你的侍女保护先消失，然后从牌堆摸 1 张，手里变 2 张。', '选：点一张牌让它浮起来。要选人的牌，合法目标的头像会跳动，点头像选定。卫兵还要在 2~8 里猜一个数字。', '打：点底部大按钮，牌公开放进你的弃牌区，效果立刻结算。'].map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', { text: t })))),
+        ['摸：轮到你时，你的侍女保护先消失，然后从牌堆摸 1 张，手里变 2 张。', '选：点一张牌让它浮起来（长按任意一张牌可以看它的功能）。要选人的牌，合法目标的头像会跳动，点头像选定。卫兵还要在 2~8 里猜一个数字。', '打：点底部大按钮，牌公开放进你的弃牌区，效果立刻结算。'].map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', { text: t })))),
       h('div', { class: 'card' }, h('h3', { text: '8 张牌速查（共 16 张）' }),
         Object.keys(C).map(Number).map(c => h('div', { class: 'role' }, h('span', { class: 'lthumb big', text: String(c) }), h('div', null, h('b', { text: NAME(c) + '　×' + n[c] }), h('div', { class: 'dim', text: C[c].d }))))),
       h('div', { class: 'card' }, h('h3', { text: '人数差异' }),
@@ -118,8 +117,8 @@
         h('div', { class: 'lav' }, h('span', { text: ava(s) }), st.prot ? h('i', { class: 'b-sh', text: '🛡' }) : null, st.out ? h('i', { class: 'b-sk', text: '💀' }) : null, !online(s) ? h('i', { class: 'b-off', text: '📴' }) : null),
         h('div', { class: 'lnm' }, h('b', { text: (s + 1) + '号' }), ' ', name(s)),
         h('div', { class: 'lst' }, st.out ? h('span', { class: 'dim', text: '出局' }) : [backs(st.hand), h('small', { text: '×' + st.hand })], h('span', { class: 'ltok', text: '💌' + st.tokens + '/' + lx.goal })),
-        h('div', { class: 'ldisc' }, st.disc.length ? st.disc.map(c => thumb(c, cardZoom)) : h('small', { class: 'dim', text: '还没出牌' })),
-        lx.phase === 'roundend' && lx.last && lx.last.reveal && lx.last.reveal[s] !== undefined ? h('div', { class: 'lreveal' }, '亮牌 ', thumb(lx.last.reveal[s], cardZoom)) : null);
+        h('div', { class: 'ldisc' }, st.disc.length ? st.disc.map(c => thumb(c)) : h('small', { class: 'dim', text: '还没出牌' })),
+        lx.phase === 'roundend' && lx.last && lx.last.reveal && lx.last.reveal[s] !== undefined ? h('div', { class: 'lreveal' }, '亮牌 ', thumb(lx.last.reveal[s])) : null);
       return el;
     }
 
@@ -143,7 +142,7 @@
     } else {
       center = h('div', { class: 'lmid' },
         deckEl(lx.deck, lx.burn),
-        lx.faceup.length ? h('div', { class: 'lface' }, h('div', { class: 'lcap', text: '明扣3张（2人局）' }), h('div', { class: 'row', style: 'gap:4px;justify-content:center' }, lx.faceup.map(c => thumb(c, cardZoom)))) : null,
+        lx.faceup.length ? h('div', { class: 'lface' }, h('div', { class: 'lcap', text: '明扣3张（2人局）' }), h('div', { class: 'row', style: 'gap:4px;justify-content:center' }, lx.faceup.map(c => thumb(c)))) : null,
         h('div', { class: 'lnews' + (fxNew ? ' new' : '') }, rt(lastLog)));
     }
     const table = h('div', { class: 'ltable' }, center);
@@ -153,7 +152,7 @@
     const meRow = mySt ? h('div', { class: 'lme' + (lx.cur === me ? ' cur' : '') + (mySt.out ? ' out' : '') + (myTurn && legalT.includes(me) ? ' tgt' : '') + (sel.t === me ? ' chosen' : '') + (hitSeats.includes(me) ? ' hit k-' + f.kind : ''), onclick: myTurn && legalT.includes(me) ? () => pickT(me) : null },
       h('div', { class: 'lav sm' }, h('span', { text: ava(me) }), mySt.prot ? h('i', { class: 'b-sh', text: '🛡' }) : null, mySt.out ? h('i', { class: 'b-sk', text: '💀' }) : null),
       h('div', { class: 'lmeinfo' }, h('div', null, h('b', { text: '你 · ' + (me + 1) + '号' }), h('span', { class: 'ltok', text: ' 💌' + mySt.tokens + '/' + lx.goal })),
-        h('div', { class: 'ldisc' }, mySt.disc.length ? mySt.disc.map(c => thumb(c, cardZoom)) : h('small', { class: 'dim', text: '你的弃牌区' }))),
+        h('div', { class: 'ldisc' }, mySt.disc.length ? mySt.disc.map(c => thumb(c)) : h('small', { class: 'dim', text: '你的弃牌区' }))),
       myTurn && legalT.includes(me) ? h('span', { class: 'lselfchip', text: '点这里选自己' }) : null) : null;
 
     // 手牌台
@@ -167,7 +166,7 @@
       ui.lhandPrev = sig;
       const cards = hand.map((c, i) => {
         const locked = myTurn && lx.lock && (c === 5 || c === 6);
-        return bigCard(c, { sel: myTurn && sel.c === c && !locked, lock: locked, anim: anim[i], onTap: !myTurn ? () => cardZoom(c) : () => {
+        return bigCard(c, { sel: myTurn && sel.c === c && !locked, lock: locked, anim: anim[i], onTap: !myTurn ? null : () => {
           if (locked) { toast(G.LOCK_MSG); return; }
           sel.c = sel.c === c ? null : c; sel.t = null; sel.g = null; p.rerender();
         } });
@@ -177,13 +176,13 @@
       else if (mySt.out) prompt = '你本局已出局，看看大家怎么打。';
       else if (lx.phase === 'roundend') prompt = '本局结束';
       else if (!myTurn) prompt = '等待 ' + (lx.cur + 1) + '号 ' + name(lx.cur) + ' 出牌…';
-      else if (!sel.c) prompt = lx.lock ? '🔒 ' + G.LOCK_MSG : '点一张牌，让它浮起来';
+      else if (!sel.c) prompt = lx.lock ? '🔒 ' + G.LOCK_MSG : '点一张牌让它浮起来，长按看功能';
       else {
         const fo = forCard(sel.c);
         const single = fo.length === 1 && !/-t/.test(fo[0].id) ? fo[0] : null;
         if (single) {
           const empty = /-x$/.test(single.id);
-          prompt = empty ? '没有合法目标（都出局或被侍女保护），只能空放。' : NAME(sel.c) + '：' + C[sel.c].d;
+          prompt = empty ? '没有合法目标（都出局或被侍女保护），只能空放。' : '';
           action = h('button', { class: 'pri lgo' + (sel.c === 8 ? ' danger' : ''), text: empty ? '空放 ' + sel.c + ' ' + NAME(sel.c) : sel.c === 8 ? '确认打出 8 公主（你会出局）' : '打出 ' + sel.c + ' ' + NAME(sel.c), onclick: () => send(single.id) });
         } else if (sel.t === null) {
           prompt = '点一个跳动的头像选目标' + (legalT.includes(me) ? '（王子可以选自己）' : '');
@@ -192,7 +191,7 @@
           grid = h('div', { class: 'lguess' }, [2, 3, 4, 5, 6, 7, 8].map(g => h('button', { class: sel.g === g ? 'sel' : '', onclick: () => { sel.g = g; p.rerender(); } }, h('b', { text: String(g) }), h('small', { text: NAME(g) }))));
           if (sel.g) action = h('button', { class: 'pri lgo', text: '确认：猜 ' + (sel.t + 1) + '号 是 ' + sel.g + ' ' + NAME(sel.g), onclick: () => send('p1-t' + sel.t + '-g' + sel.g) });
         } else {
-          prompt = NAME(sel.c) + '：' + C[sel.c].d;
+          prompt = '';
           action = h('button', { class: 'pri lgo', text: '打出 ' + sel.c + ' ' + NAME(sel.c) + ' → ' + (sel.t === me ? '自己' : (sel.t + 1) + '号'), onclick: () => send('p' + sel.c + '-t' + sel.t) });
         }
       }
