@@ -1,0 +1,177 @@
+// 宝石商会（2-4人）：机制参考《璀璨宝石》。拿宝石、买发展卡，卡会永久给你一颗某色宝石的折扣，凑够折扣还能吸引贵客。先到15分后打完这一圈，分最高的人胜。
+// 卡牌由程序按规则随机生成（不照搬原版卡面）。人数自适应：每色宝石 2人4颗、3人5颗、4人7颗；贵客 人数+1 位。
+(function (root) {
+  const NMC = root.NMC;
+  const R = NMC.rng;
+  const COL = ['w', 'u', 'g', 'r', 'k'];
+  const CN = { w: '白', u: '蓝', g: '绿', r: '红', k: '黑', y: '金' };
+  const EM = { w: '⚪', u: '🔵', g: '🟢', r: '🔴', k: '⚫', y: '🟡' };
+  const TOK = { 2: 4, 3: 5, 4: 7 };
+  const GOAL = 15;
+  const G = { id: 'gems', name: '宝石商会', min: 2, max: 4, desc: '拿宝石、买发展卡。每张卡永久给你一颗宝石折扣，越买越便宜；集齐折扣还会有贵客来访。先到15分的那一圈打完，分最高的人胜。约25分钟。', CN, EM };
+
+  function genCards() {
+    const out = [];
+    const make = (lv, bonus, cost, pts) => out.push({ id: out.length, lv, b: bonus, cost, p: pts });
+    const spread = (sum, parts, exclude) => { // 把 sum 随机分到 parts 种颜色（不含 exclude）
+      const cs = R.shuffle(COL.filter(c => c !== exclude)).slice(0, parts);
+      const cost = {}; cs.forEach(c => { cost[c] = 1; }); let left = sum - parts;
+      while (left > 0) { const c = R.pick(cs); if (cost[c] < 7) { cost[c]++; left--; } }
+      return cost;
+    };
+    COL.forEach(b => {
+      for (let i = 0; i < 8; i++) { const sum = [3, 3, 4, 4, 4, 5, 5, 4][i]; make(1, b, spread(sum, Math.min(sum, [3, 2, 4, 2, 3, 3, 4, 1][i]), b), i === 7 ? 1 : 0); }
+      for (let i = 0; i < 6; i++) { const pts = [1, 1, 2, 2, 2, 3][i]; make(2, b, spread([6, 7, 6, 7, 8, 6][i], [3, 2, 2, 3, 2, 1][i], i % 2 ? null : b), pts); }
+      for (let i = 0; i < 4; i++) { const pts = [3, 4, 4, 5][i]; make(3, b, spread([12, 7, 12, 10][i], [4, 1, 3, 2][i], null), pts); }
+    });
+    return out;
+  }
+  function genNobles(k) {
+    const out = [];
+    for (let i = 0; i < k; i++) {
+      const two = R.int(2) === 0, cs = R.shuffle(COL).slice(0, two ? 2 : 3), need = {};
+      cs.forEach(c => { need[c] = two ? 4 : 3; });
+      out.push({ id: i, need, p: 3 });
+    }
+    return out;
+  }
+  G.setup = function (names) {
+    const n = names.length;
+    const cards = R.shuffle(genCards());
+    const st = { game: 'gems', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null,
+      bank: Object.assign(Object.fromEntries(COL.map(c => [c, TOK[n]])), { y: 5 }),
+      decks: [1, 2, 3].map(lv => cards.filter(c => c.lv === lv)), market: [[], [], []], nobles: genNobles(n + 1),
+      tok: [...Array(n).keys()].map(() => ({ w: 0, u: 0, g: 0, r: 0, k: 0, y: 0 })), bon: [...Array(n).keys()].map(() => ({ w: 0, u: 0, g: 0, r: 0, k: 0 })),
+      pts: Array(n).fill(0), owned: Array(n).fill(0), res: [...Array(n).keys()].map(() => []), cur: R.int(n), first: 0, step: null, last: false };
+    st.first = st.cur;
+    [0, 1, 2].forEach(l => { for (let i = 0; i < 4; i++) st.market[l].push(st.decks[l].pop()); });
+    NMC.pub(st, '每色宝石 ' + TOK[n] + ' 颗，金色万能宝石 5 颗，贵客 ' + (n + 1) + ' 位。' + NMC.seatShort(st.cur) + ' 先手。');
+    startTurn(st);
+    return st;
+  }
+  function startTurn(st) { st.step = null; NMC.newPhase(st, 'turn', { label: '轮到 ' + NMC.seatName(st, st.cur), seconds: 300, hideTimer: true, endEarly: 'all', lapSeats: [st.cur] }); }
+  const total = t => Object.values(t).reduce((a, b) => a + b, 0);
+  const costStr = c => COL.filter(x => c[x]).map(x => EM[x] + c[x]).join('');
+  const need = (st, s, card) => { let gold = 0; const pay = {}; COL.forEach(c => { const n = Math.max(0, (card.cost[c] || 0) - st.bon[s][c]); const use = Math.min(n, st.tok[s][c]); pay[c] = use; gold += n - use; }); pay.y = gold; return pay; };
+  const canBuy = (st, s, card) => need(st, s, card).y <= st.tok[s].y;
+  const cardView = (c, extra) => Object.assign({ k: 'gem' + c.b, big: c.p ? String(c.p) : '', name: costStr(c.cost), info: { k: 'gem' + c.b, big: c.p ? String(c.p) : '', name: CN[c.b] + '宝石卡', d: '价格：' + COL.filter(x => c.cost[x]).map(x => CN[x] + c.cost[x]).join('、') + '。买下后永久给你 1 颗' + CN[c.b] + '宝石折扣' + (c.p ? '，并得 ' + c.p + ' 分' : '') + '。' } }, extra || {});
+  G.activeSeats = st => (st.phase.key === 'turn' ? [st.cur] : []);
+  G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: [st.pts[s] + '分'] }));
+
+  G.view = function (st, s) {
+    const ph = st.phase, step = st.step, my = s === st.cur && ph.key === 'turn' && !st.over;
+    const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: false, selected: null, hint: '', compact: true };
+    v.table = [{ label: '贵客', cards: st.nobles.map(nb => ({ k: 'noble', big: '3', name: COL.filter(c => nb.need[c]).map(c => EM[c] + nb.need[c]).join(''), info: { k: 'noble', big: '3', name: '贵客', d: '你买的卡里，' + COL.filter(c => nb.need[c]).map(c => CN[c] + '卡' + nb.need[c] + '张').join('、') + '时，他会自动来访，加3分。' } })) }]
+      .concat([2, 1, 0].map(l => ({ label: ['Ⅰ', 'Ⅱ', 'Ⅲ'][l] + '级 余' + st.decks[l].length, cards: st.market[l].map(c => cardView(c)) })))
+      .concat([{ label: '宝石库', cards: COL.concat(['y']).map(c => ({ k: 'tok' + c, big: String(st.bank[c]), name: CN[c] })) }])
+      .concat([...Array(st.n).keys()].map(t => ({ player: t, cur: st.cur === t && ph.key === 'turn', label: '{y:' + st.pts[t] + '分} 卡' + (COL.filter(c => st.bon[t][c]).map(c => EM[c] + st.bon[t][c]).join('') || '0') + ' 币' + (COL.concat(['y']).filter(c => st.tok[t][c]).map(c => EM[c] + st.tok[t][c]).join('') || '0') + (st.res[t].length ? ' 留' + st.res[t].length : '') })));
+    // 可点的市场卡：表格第1+级行
+    const rowOf = l => 1 + (2 - l);
+    if (st.res[s] && st.res[s].length) v.cards = st.res[s].map(c => Object.assign(cardView(c), { open: true }));
+    if (st.over) return v;
+    if (!my) { v.hint = '等待 ' + NMC.seatName(st, st.cur) + '。'; return v; }
+    v.canAct = true;
+    if (!step) {
+      v.hint = '选一个行动。' + (st.last ? '{r:最后一圈！}' : '');
+      const avail = COL.filter(c => st.bank[c] > 0);
+      v.options = [
+        { id: 'take3', label: '拿3色宝石', disabled: !avail.length },
+        { id: 'take2', label: '拿2颗同色', disabled: !COL.some(c => st.bank[c] >= 4) },
+        { id: 'buy', label: '买一张卡', disabled: ![].concat(...st.market, st.res[s]).some(c => canBuy(st, s, c)) },
+        { id: 'res', label: '预留一张（+1金）', disabled: st.res[s].length >= 3 },
+      ];
+      if (v.options.every(o => o.disabled)) v.options.push({ id: 'pass', label: '没事可做，跳过' });
+    } else if (step === 'take3') {
+      const avail = COL.filter(c => st.bank[c] > 0);
+      v.pick = Math.min(3, avail.length);
+      v.hint = '选 ' + v.pick + ' 种不同颜色，各拿1颗。';
+      v.options = avail.map(c => ({ id: 'g' + c, label: EM[c] + CN[c] + st.bank[c] })).concat([]);
+    } else if (step === 'take2') {
+      v.hint = '选一种颜色拿2颗（这种颜色库里至少要有4颗）。';
+      v.options = COL.filter(c => st.bank[c] >= 4).map(c => ({ id: 'd' + c, label: EM[c] + CN[c] + '×2' })).concat([{ id: 'back', label: '↩ 返回' }]);
+    } else if (step === 'buy') {
+      v.hint = '点牌桌上发光的卡买下' + (st.res[s].length ? '，或从下方你的预留卡里买' : '') + '。';
+      [0, 1, 2].forEach(l => st.market[l].forEach((c, i) => { if (canBuy(st, s, c)) v.options.push({ id: 'bm' + l + '_' + i, at: rowOf(l) + '_' + i, label: '买 ' + CN[c.b] + '卡（' + costStr(c.cost) + '）' }); }));
+      st.res[s].forEach((c, i) => { if (canBuy(st, s, c)) v.options.push({ id: 'br' + i, label: '买预留的 ' + CN[c.b] + '卡（' + costStr(c.cost) + '）', card: cardView(c) }); });
+      v.cards = null;
+      v.options.push({ id: 'back', label: '↩ 返回' });
+    } else if (step === 'res') {
+      v.hint = '点牌桌上发光的卡预留，或盲抽一张牌堆顶的卡。' + (st.bank.y ? '同时拿1颗金色宝石。' : '');
+      [0, 1, 2].forEach(l => st.market[l].forEach((c, i) => v.options.push({ id: 'rm' + l + '_' + i, at: rowOf(l) + '_' + i, label: '预留 ' + CN[c.b] + '卡' })));
+      [0, 1, 2].forEach(l => { if (st.decks[l].length) v.options.push({ id: 'rd' + l, label: '盲抽' + ['Ⅰ', 'Ⅱ', 'Ⅲ'][l] + '级' }); });
+      v.options.push({ id: 'back', label: '↩ 返回' });
+    } else if (step === 'drop') {
+      const over = total(st.tok[s]) - 10;
+      v.pick = over;
+      v.hint = '你手上超过10颗宝石，选 ' + over + ' 颗还回去。';
+      COL.concat(['y']).forEach(c => { for (let i = 0; i < st.tok[s][c]; i++) v.options.push({ id: 'x' + c + i, label: EM[c] + CN[c] }); });
+    }
+    return v;
+  };
+  function refill(st, l, i) { if (st.decks[l].length) st.market[l][i] = st.decks[l].pop(); else st.market[l].splice(i, 1); }
+  function endTurn(st) {
+    const s = st.cur;
+    if (total(st.tok[s]) > 10) { st.step = 'drop'; return null; }
+    const nb = st.nobles.find(x => COL.every(c => st.bon[s][c] >= (x.need[c] || 0)));
+    if (nb) { st.nobles.splice(st.nobles.indexOf(nb), 1); st.pts[s] += 3; NMC.pub(st, '{glow:贵客来访} ' + NMC.seatShort(s) + ' +3分'); }
+    st.phase.acts[s] = ['done'];
+    if (st.pts[s] >= GOAL && !st.last) { st.last = true; NMC.pub(st, '{y:' + NMC.seatShort(s) + ' 达到15分}，打完这一圈结束。'); }
+    st.cur = (st.cur + 1) % st.n;
+    if (st.last && st.cur === st.first) return finish(st);
+    startTurn(st); return null;
+  }
+  function finish(st) {
+    const best = Math.max(...st.pts);
+    let w = [...Array(st.n).keys()].filter(s => st.pts[s] === best);
+    const fewest = Math.min(...w.map(s => st.owned[s])); w = w.filter(s => st.owned[s] === fewest);
+    st.over = true;
+    st.result = { winnerLabel: w.map(x => NMC.seatName(st, x)).join('、') + ' 胜', reason: '分数最高' + (w.length ? '（' + best + '分）' : ''), winners: w, score: st.pts.slice(), lines: st.names.map((nm, i) => (i + 1) + '号 ' + nm + '：' + st.pts[i] + '分，' + st.owned[i] + '张卡') };
+    NMC.pub(st, '{glow:' + st.result.winnerLabel + '}');
+    NMC.newPhase(st, 'over', { kind: 'public', label: '对局结束', seconds: 0 });
+    return null;
+  }
+  function buy(st, s, card) {
+    const pay = need(st, s, card);
+    COL.concat(['y']).forEach(c => { st.tok[s][c] -= pay[c] || 0; st.bank[c] += pay[c] || 0; });
+    st.bon[s][card.b]++; st.pts[s] += card.p; st.owned[s]++;
+    NMC.pub(st, NMC.seatShort(s) + ' 买下' + CN[card.b] + '卡' + (card.p ? '（+' + card.p + '分）' : ''));
+  }
+  G.act = function (st, s, ids) {
+    if (st.phase.key !== 'turn' || s !== st.cur) return '现在不能操作';
+    const id = ids[0];
+    if (id === 'back') { st.step = null; return null; }
+    if (!st.step) { if (id === 'pass') { NMC.pub(st, NMC.seatShort(s) + ' 跳过'); return endTurn(st); } st.step = id; return null; }
+    if (st.step === 'take3') { ids.forEach(x => { const c = x.slice(1); st.bank[c]--; st.tok[s][c]++; }); NMC.pub(st, NMC.seatShort(s) + ' 拿了 ' + ids.map(x => EM[x.slice(1)]).join('')); st.step = null; return endTurn(st); }
+    if (st.step === 'take2') { const c = id.slice(1); st.bank[c] -= 2; st.tok[s][c] += 2; NMC.pub(st, NMC.seatShort(s) + ' 拿了 ' + EM[c] + EM[c]); st.step = null; return endTurn(st); }
+    if (st.step === 'buy') {
+      if (id.startsWith('bm')) { const [l, i] = id.slice(2).split('_').map(Number); const c = st.market[l][i]; buy(st, s, c); refill(st, l, i); }
+      else { const i = +id.slice(2); const c = st.res[s].splice(i, 1)[0]; buy(st, s, c); }
+      st.step = null; return endTurn(st);
+    }
+    if (st.step === 'res') {
+      let c;
+      if (id.startsWith('rm')) { const [l, i] = id.slice(2).split('_').map(Number); c = st.market[l][i]; refill(st, l, i); }
+      else c = st.decks[+id.slice(2)].pop();
+      st.res[s].push(c);
+      if (st.bank.y) { st.bank.y--; st.tok[s].y++; }
+      NMC.pub(st, NMC.seatShort(s) + ' 预留了一张' + (id.startsWith('rd') ? '盲抽的' : CN[c.b]) + '卡');
+      st.step = null; return endTurn(st);
+    }
+    if (st.step === 'drop') { ids.forEach(x => { const c = x[1]; st.tok[s][c]--; st.bank[c]++; }); st.step = null; return endTurn(st); }
+    return '无效操作';
+  };
+  G.endPhase = function (st) {
+    if (st.over || st.phase.key !== 'turn') return;
+    const pid = st.phaseId;
+    NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，网页替他操作');
+    for (let k = 0; k < 8 && st.phaseId === pid && !st.over; k++) {
+      const v = G.view(st, st.cur);
+      const ok = v.options.filter(o => !o.disabled && o.id !== 'back');
+      if (!ok.length) { st.step = null; endTurn(st); break; }
+      const pref = ok.find(o => o.id === 'buy') || ok.find(o => o.id === 'take3') || ok[0];
+      const pick = st.step ? R.shuffle(ok).slice(0, v.pick || 1).map(o => o.id) : [pref.id];
+      G.act(st, st.cur, pick);
+    }
+  };
+  NMC.register(G);
+})(typeof window !== 'undefined' ? window : globalThis);

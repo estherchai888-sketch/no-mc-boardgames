@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup']], ['狼人', ['onenight', 'dual']], ['双人', []], ['多人安静', ['moqi', 'unique']]];
+  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['狼人', ['onenight', 'dual']], ['双人', []], ['多人安静', ['moqi', 'unique']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -105,6 +105,7 @@
     el.addEventListener('click', e => { if (el._lp) { el._lp = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   }
   function cardInfo(c) {
+    if (c.info) return c.info;
     const own = NMC.GUIDE[S.curGuide];
     let r = own && own.roles && own.roles.find(x => x.k === c.k);
     if (!r) for (const id in NMC.GUIDE) { const g = NMC.GUIDE[id]; r = g.roles && g.roles.find(x => x.k === c.k); if (r) break; }

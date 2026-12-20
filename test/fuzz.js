@@ -2,7 +2,7 @@
 const NMC = require('../js/core.js');
 require('../js/engine.js'); require('../js/words.js');
 require('../js/games/dual.js'); require('../js/games/onenight.js'); require('../js/games/undercover.js');
-for (const f of ['spy', 'bid', 'letter', 'coup', 'quick', 'party', 'coda', 'bull', 'decode']) require('../js/games/' + f + '.js');
+for (const f of ['spy', 'bid', 'letter', 'coup', 'quick', 'party', 'coda', 'bull', 'decode', 'gems', 'scout', 'skull']) require('../js/games/' + f + '.js');
 const assert = require('assert');
 const R = NMC.rng;
 
