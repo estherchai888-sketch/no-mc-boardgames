@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['狼人', ['onenight', 'dual']], ['双人', ['gomoku', 'reversi', 'planes']], ['多人安静', ['moqi', 'unique']]];
+  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['onenight', 'dual', 'forest']], ['双人', ['gomoku', 'reversi', 'planes']], ['多人安静', ['moqi', 'unique']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -172,7 +172,7 @@
     document.body.appendChild(ov);
   }
   const SEATC = ['#e5636b', '#f0a64b', '#d8c34a', '#4cc38a', '#4aa8e0', '#9b7bf0'];
-  const avatar = s => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(s + 1) });
+  const avatar = (s, num) => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(num || s + 1) });
 
   // ---------- 全局状态 ----------
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
@@ -330,7 +330,7 @@
         const body = (tt, a) => (tt.pile === undefined && !tt.cards ? null : h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => { const o = !tt.parts && (v.options || []).find(x => x.at === ti + '_' + i); if (!o) return cardEl(c, { mini: !tt.big, anim: a && a[i] }); const off = o.disabled || v.locked || !v.canAct; const el = cardEl(c, { mini: !tt.big, anim: a && a[i], sel: (v.locked ? (v.selected || []) : ui.sel).includes(o.id), onTap: off ? null : () => pickOpt(o) }); el.classList.add('pickable'); return el; }) : h('span', { class: 'dim', text: '无' }))));
         if (t.parts) return h('div', { class: 'trow parts' }, t.parts.map(pt => h('div', { class: 'part' + (pt.hl ? ' hl' : '') }, h('span', { class: 'tlabel' }, rt(pt.label)), body(grp(pt)))));
         const lab = t.player !== undefined
-          ? h('span', { class: 'tlabel pl' + (t.out ? ' out' : '') }, h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, avatar(t.player), h('b', { text: t.player === p.mySeat ? '你' : (p.board[t.player] ? p.board[t.player].name.replace(/^\d+号/, '').replace(/[（）]/g, '') || NMC.seatShort(t.player) : NMC.seatShort(t.player)) })), t.label ? h('span', { class: 'tsub2' }, rt(t.label)) : null)
+          ? h('span', { class: 'tlabel pl' + (t.out ? ' out' : '') }, h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, avatar(t.player, t.badge), h('b', { text: t.player === p.mySeat ? '你' : (p.board[t.player] ? p.board[t.player].name.replace(/^\d+号/, '').replace(/[（）]/g, '') || NMC.seatShort(t.player) : NMC.seatShort(t.player)) })), t.label ? h('span', { class: 'tsub2' }, rt(t.label)) : null)
           : h('span', { class: 'tlabel' }, rt(t.label));
         return h('div', { class: 'trow' + (t.player !== undefined ? ' prow' : '') + (t.hl ? ' hl' : '') + (t.player === p.mySeat && t.player !== undefined ? ' mine' : '') + (t.cur ? ' cur' : '') }, lab, body(t, an));
       }))) : null;
