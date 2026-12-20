@@ -57,11 +57,17 @@
     const ph = st.phase;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
     v.cards = (st.hands[s] || []).map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) }));
-    v.info.push('你的手牌：' + (st.hands[s] || []).map(c => '{y:' + cn(c) + '}').join('  '));
     (st.priv[s] || []).slice(-3).forEach(x => v.info.push(x));
     v.info.push('目标：先得' + st.goal + '枚信物。');
-    v.table = [{ label: '牌堆', pile: st.deck ? st.deck.length : 0 }].concat(st.faceup.length ? [{ label: '公开移除', cards: st.faceup.map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) })) }] : [])
-      .concat([...Array(st.n).keys()].map(t => ({ label: NMC.seatShort(t) + (st.out[t] ? ' 出局' : st.prot[t] ? ' 受保护' : '') + ' 弃牌', cards: st.disc[t].map(c => ({ k: 'L' + c, name: C[c].n, big: String(c) })) })));
+    const lc = c => ({ k: 'L' + c, name: C[c].n, big: String(c) });
+    const seen = st.faceup.concat(...st.disc);
+    const unseen = DECK.slice(); seen.forEach(c => unseen.splice(unseen.indexOf(c), 1));
+    (st.hands[s] || []).forEach(c => { const i = unseen.indexOf(c); if (i >= 0) unseen.splice(i, 1); });
+    v.compact = true;
+    v.table = [{ parts: [{ label: '牌堆', pile: st.deck ? st.deck.length : 0 }, { label: '弃牌堆', hl: true, group: true, cards: [].concat(...st.disc).sort((a, b) => a - b).map(lc) }] }]
+      .concat(st.faceup.length ? [{ label: '公开移除', cards: st.faceup.map(lc) }] : [])
+      .concat([...Array(st.n).keys()].map(t => ({ player: t, out: st.out[t], cur: st.phase.key === 'turn' && st.cur === t, label: '信物' + st.tokens[t] + (st.out[t] ? ' · 出局' : st.prot[t] ? ' · 受保护' : ''), cards: st.disc[t].map(lc) })))
+      .concat([{ label: '还没现身', group: true, cards: unseen.sort((a, b) => a - b).map(lc) }]);
     if (st.over) return v;
     if (ph.key === 'roundend') { v.hint = '本局结束。全员点“提前结束”开始下一局。'; return v; }
     if (st.out[s]) { v.hint = '你本局已出局。'; return v; }
@@ -69,10 +75,11 @@
     if (s !== st.cur) { v.hint = '等待 ' + NMC.seatName(st, st.cur) + ' 出牌。'; return v; }
     v.canAct = true; v.locked = false;
     const hand = st.hands[s], step = st.step;
+    if (step) v.cards = hand.map(c => ({ k: 'L' + c, name: C[c].n, big: String(c), open: true }));
     if (!step) {
       v.hint = '选一张打出：';
       v.options = hand.map((c, i) => ({ id: 'p' + i, label: '打出 ' + cn(c) + '：' + C[c].d, card: { k: 'L' + c, name: C[c].n, big: String(c) }, disabled: mustCountess(hand) && c !== 7 }));
-      v.cards = null; // 轮到你时，手牌直接摆在出牌区
+      v.cards = null; // 轮到你时，手牌直接摆在出牌区（选目标时手牌正面朝上显示）
       if (hand[0] === hand[1]) v.options[1].disabled = true;
     } else if (step.k === 't') {
       const ts = targets(st, s, step.c);

@@ -97,7 +97,7 @@
     const el = h('div', { class: 'pcard' + (mini ? ' mini' : '') + (o.down || c.back ? ' down' : '') + (o.sel ? ' sel' : '') + (o.dis ? ' dis' : '') + (c.dead ? ' gone' : '') + (o.anim ? ' a-' + o.anim : '') + (o.onTap ? ' tap' : '') },
       h('div', { class: 'pin' },
         h('div', { class: 'pface front' }, c.back ? null : [NMC.art(c.k, mini ? 26 : 54, c.big), h('div', { class: 'pname' }, rt(c.name || '')), !mini && c.sub ? h('div', { class: 'psub', text: c.sub }) : null]),
-        h('div', { class: 'pface back' }, h('div', { class: 'bk' }))));
+        h('div', { class: 'pface back' }, h('div', { class: 'bk' }))), c.count > 1 ? h('span', { class: 'cnt', text: '×' + c.count }) : null);
     if (o.onTap) el.addEventListener('click', o.onTap);
     return el;
   }
@@ -257,11 +257,17 @@
         } });
         return el;
       }))) : null;
-    const table = v.table && v.table.length ? h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 6px', text: '牌桌' }),
+    const table = v.table && v.table.length ? h('div', { class: 'card' }, h('h3', { style: 'margin:0 0 6px', text: '桌上的牌' }),
       v.table.map((t, ti) => {
+        const grp = tt => { if (!tt.group || !tt.cards) return tt; const g = {}; tt.cards.forEach(c => { const k = c.k + '|' + c.name; (g[k] = g[k] || Object.assign({}, c, { count: 0 })).count++; }); return Object.assign({}, tt, { cards: Object.values(g) }); };
+        t = grp(t);
         const an = t.cards ? cardAnims('t' + ti + t.label, t.cards) : [];
-        return h('div', { class: 'trow' }, h('span', { class: 'tlabel' }, rt(t.label)),
-          h('div', { class: 'mini' }, t.pile !== undefined ? pileEl(t.pile) : (t.cards.length ? t.cards.map((c, i) => cardEl(c, { mini: !t.big, anim: an[i] })) : h('span', { class: 'dim', text: '无' }))));
+        const body = (tt, a) => h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => cardEl(c, { mini: !tt.big, anim: a && a[i] })) : h('span', { class: 'dim', text: '无' })));
+        if (t.parts) return h('div', { class: 'trow parts' }, t.parts.map(pt => h('div', { class: 'part' + (pt.hl ? ' hl' : '') }, h('span', { class: 'tlabel' }, rt(pt.label)), body(grp(pt)))));
+        const lab = t.player !== undefined
+          ? h('span', { class: 'tlabel pl' + (t.out ? ' out' : '') }, h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, avatar(t.player), h('b', { text: t.player === p.mySeat ? '你' : (p.board[t.player] ? p.board[t.player].name.replace(/^\d+号/, '').replace(/[（）]/g, '') || NMC.seatShort(t.player) : NMC.seatShort(t.player)) })), t.label ? h('span', { class: 'tsub2' }, rt(t.label)) : null)
+          : h('span', { class: 'tlabel' }, rt(t.label));
+        return h('div', { class: 'trow' + (t.hl ? ' hl' : '') + (t.player === p.mySeat && t.player !== undefined ? ' mine' : '') + (t.cur ? ' cur' : '') }, lab, body(t, an));
       })) : null;
     const privBody = h('div', null, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null);
     privBody.style.display = ui.privOpen ? '' : 'none';
@@ -300,20 +306,23 @@
       h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row' }, timerEl, p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
       p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null,
       p.extraTop || null,
-      h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
+      table,
+      v.compact ? null : h('div', { class: 'card' }, p.board.map(b => h('div', { class: 'seat' + (b.seat === p.mySeat ? ' me' : '') },
         h('span', { class: 'row' }, avatar(b.seat), h('span', { class: b.alive ? '' : 'dead', text: b.name + (b.seat === p.mySeat ? '（你）' : '') })),
         h('span', { class: 'dim', text: b.tags.join(' ') })))),
       v.open ? h('div', { class: 'card' }, (v.info || []).map(x => h('div', null, rt(x))), v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
-      !v.open && p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
+      v.compact && ((v.info || []).length || (!pub && v.hint)) ? h('div', { class: 'cinfo' }, (v.info || []).map(x => h('div', null, rt(x))), !pub && v.hint ? h('div', { class: 'hint' }, rt(v.hint, hintNew)) : null) : null,
+      !v.compact && !v.open && p.mySeat !== null && p.mySeat !== undefined && !pub ? h('div', { class: 'card' }, privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)) : null,
       !v.open && pub && p.mySeat !== null && p.mySeat !== undefined ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, h('div', { class: 'priv', style: 'margin-top:8px' }, privBody)], v.hint ? h('div', { class: 'hint', style: 'margin-top:8px' }, rt(v.hint, hintNew)) : null) : null,
-      table, mine,
+      mine,
       (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
         !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
         handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns, confirm) : null,
       p.phase.endEarly === 'consensus' && p.onEarly ? h('div', { class: 'card' },
         h('button', { class: 'wide', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly })) : null,
       p.extra || null,
-      h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map((x, i) => h('div', { class: i < fresh ? 'new' : null, style: i < fresh ? '--d:' + (fresh - 1 - i) : null }, rt(x))))),
+      v.compact ? h('details', { class: 'card' }, h('summary', { text: '公开记录（点开查看）' }), h('div', { class: 'log' }, p.log.slice().reverse().map(x => h('div', null, rt(x))))) : null,
+      v.compact ? null : h('div', { class: 'card' }, h('h3', { text: '公开记录' }), h('div', { class: 'log' }, p.log.slice().reverse().map((x, i) => h('div', { class: i < fresh ? 'new' : null, style: i < fresh ? '--d:' + (fresh - 1 - i) : null }, rt(x))))),
     );
     tickTimer();
   }

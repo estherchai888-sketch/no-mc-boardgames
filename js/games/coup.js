@@ -80,9 +80,11 @@
     const ph = st.phase;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
     v.cards = st.cards[s].map(x => ({ k: x.c, name: K[x.c].n, sub: x.dead ? '已翻开' : '暗置', dead: x.dead }));
-    v.info.push('你的身份：' + st.cards[s].map(x => (x.dead ? '{d:' + K[x.c].n + '(已翻)}' : kn(x.c))).join('  ') + '，你有 {b:' + st.coins[s] + '} 金');
+    v.info.push('你有 {b:' + st.coins[s] + '} 金');
     (st.priv[s] || []).slice(-2).forEach(x => v.info.push(x));
-    v.table = [{ label: '牌堆', pile: st.deck.length }].concat([...Array(st.n).keys()].filter(t => t !== s).map(t => ({ label: NMC.seatShort(t) + ' · ' + st.coins[t] + '金', cards: st.cards[t].map(x => (x.dead ? { k: x.c, name: K[x.c].n, dead: true } : { back: true })) })));
+    v.compact = true;
+    v.table = [{ parts: [{ label: '牌堆', pile: st.deck.length }, { label: '已翻开', hl: true, group: true, cards: [].concat(...st.cards.map(cs => cs.filter(x => x.dead).map(x => ({ k: x.c, name: K[x.c].n })))) }] }]
+      .concat([...Array(st.n).keys()].filter(t => t !== s).map(t => ({ player: t, out: lives(st, t) === 0, cur: st.cur === t, label: st.coins[t] + '金', cards: st.cards[t].map(x => (x.dead ? { k: x.c, name: K[x.c].n, dead: true } : { back: true })) })));
     if (st.act) v.info.push('当前行动：' + actText(st) + (st.blk ? '，' + NMC.seatShort(st.blk.s) + ' 声称' + K[st.blk.as].n + '阻挡' : ''));
     if (st.over) return v;
     if (lives(st, s) === 0) { v.hint = '你已出局，请旁观。'; return v; }

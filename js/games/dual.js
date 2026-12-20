@@ -44,8 +44,8 @@
     const ph = st.phase, me = st.seats[s];
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
     v.cards = me.know.map((c, i) => ({ k: c === '?' ? 'unknown' : c, name: CN[c], big: c === '?' ? '?' : undefined, sub: ph.key === 'deal' ? '你的牌' : i < me.idx ? '已翻' : i === me.idx ? '当前' : '备用', dead: i < me.idx }));
-    v.table = [0, 1, 2].filter(t => t !== s).map(t => ({ label: NMC.seatShort(t) + (st.seats[t].alive ? '' : ' 出局'), cards: st.seats[t].cards.map((c, i) => (i < st.seats[t].idx ? { k: st.seats[t].revealed[i], name: CN[st.seats[t].revealed[i]], dead: true } : { back: true })) }))
-      .concat([{ label: '底牌', cards: [{ back: true }, { back: true }] }]);
+    v.table = [{ label: '已翻开（全部）', hl: true, group: true, cards: [].concat(...st.seats.map(p => p.revealed.map(c => ({ k: c, name: CN[c] })))) }].concat([0, 1, 2].filter(t => t !== s).map(t => ({ label: NMC.seatShort(t) + (st.seats[t].alive ? '' : ' 出局'), cards: st.seats[t].cards.map((c, i) => (i < st.seats[t].idx ? { k: st.seats[t].revealed[i], name: CN[st.seats[t].revealed[i]], dead: true } : { back: true })) }))
+      ).concat([{ label: '底牌', cards: [{ back: true }, { back: true }] }]);
     if (st.over) return v;
     if (ph.key === 'deal') {
       const [a, b] = me.cards;
