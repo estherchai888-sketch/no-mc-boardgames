@@ -32,6 +32,7 @@
   NMC.validate = function (view, choice) {
     if (!view || !view.canAct) return '现在不能操作';
     if (view.locked) return '已确认，不能更改';
+    if (view.free) return null; // 自由格式：由游戏自己的 act 完整校验（禁闭逃杀的路线、交易等）
     const ids = Array.isArray(choice) ? choice : [choice];
     if (view.text) { // 文字输入：['__txt', 文本1, 文本2, ...]
       if (ids[0] !== '__txt' || ids.length !== view.text.n + 1) return '请填写全部 ' + view.text.n + ' 项';
