@@ -2,7 +2,7 @@
 const NMC = require('../js/core.js');
 require('../js/engine.js'); require('../js/words.js');
 require('../js/games/dual.js'); require('../js/games/onenight.js'); require('../js/games/undercover.js');
-for (const f of ['spy', 'bid', 'letter', 'coup', 'quick', 'party']) require('../js/games/' + f + '.js');
+for (const f of ['spy', 'bid', 'letter', 'coup', 'quick', 'party', 'coda', 'bull', 'decode']) require('../js/games/' + f + '.js');
 const assert = require('assert');
 const R = NMC.rng;
 
@@ -27,6 +27,7 @@ function play(game, n) {
     else {
       if (s < 0 || s >= n) { err = NMC.doAct(game, st, s, ['ok']); assert(err); continue; }
       const v = game.view(st, s);
+      if (v.text && v.canAct && !v.locked) { err = NMC.doAct(game, st, s, ['__txt'].concat([...Array(v.text.n).keys()].map(i => 'w' + R.int(40) + i))); assert(err === null || typeof err === 'string'); if (NMC.shouldEnd(game, st)) { game.endPhase(st); ends++; } continue; }
       const ok = (v.options || []).filter(o => !o.disabled);
       if (!v.canAct || !ok.length) { err = NMC.doAct(game, st, s, ['ok']); continue; }
       const pick = R.shuffle(ok).slice(0, v.pick || 1).map(o => o.id);

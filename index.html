@@ -91,6 +91,12 @@
   .avaov { display:flex; align-items:center; justify-content:center; } .avapop { background:#1f232c; border:1px solid #d9b45a; border-radius:14px; padding:14px; max-width:300px; }
   .hresume { display:flex; gap:6px; align-items:center; font-size:13px; background:#2a2410; border:1px solid #6b5a22; border-radius:10px; padding:4px 8px; margin-bottom:4px; } .hresume span { flex:1; }
   .tarots { height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:8px; padding:4px 0 10px; }
+  .tarots.n1, .tarots.n2 { grid-template-columns:repeat(2,1fr); grid-template-rows:minmax(0,62%); } .tarots.n3 { grid-template-rows:minmax(0,62%); } .tarots.n4 { grid-template-columns:repeat(2,1fr); }
+  .tarots.n1 .tart svg, .tarots.n2 .tart svg, .tarots.n3 .tart svg, .tarots.n4 .tart svg { max-height:78px; max-width:78px; }
+  .tabin .tarot { animation:dealin .42s cubic-bezier(.25,1.4,.5,1) both; } .tabin .tarot:nth-child(2) { animation-delay:.05s; } .tabin .tarot:nth-child(3) { animation-delay:.1s; } .tabin .tarot:nth-child(4) { animation-delay:.15s; } .tabin .tarot:nth-child(5) { animation-delay:.2s; } .tabin .tarot:nth-child(6) { animation-delay:.25s; }
+  @keyframes dealin { from { opacity:0; transform:translateX(30px) rotate(6deg) scale(.9,1.06); } to { opacity:1; transform:none; } }
+  .htabs { display:flex; gap:5px; padding:2px 0 6px; } .htab { flex:1; padding:6px 0; font-size:13px; border-radius:20px; background:#141a36; border-color:rgba(217,180,90,.35); color:#cfc5a5; white-space:nowrap; }
+  .htab.on { background:linear-gradient(180deg,#e2c06a,#b48a2c); color:#2a0d16; font-weight:900; border-color:#f3dc95; }
   .tarot { position:relative; border-radius:12px; padding:4px; cursor:pointer; min-height:0;
     background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 70%, #000), color-mix(in srgb, var(--tc) 35%, #07091a));
     box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,236,180,.35); transition:transform .15s; }
@@ -132,6 +138,11 @@
   @keyframes flyin { from { opacity:0; transform:translateX(40px) scaleX(1.1); } to { opacity:1; transform:none; } }
   .gdin { transition:transform .32s cubic-bezier(.25,1.2,.45,1); }
   button { transition:filter .12s ease, box-shadow .2s; }
+  .txin { margin:3px 0; padding:8px 10px; }
+  .pcard.pickable .pface { box-shadow:0 0 0 2px #ffd166, 0 0 10px rgba(255,209,102,.6); animation:pickpulse 1.2s ease-in-out infinite; } .pcard.pickable.sel .pface { box-shadow:0 0 0 3px #ff6b6b, 0 0 14px rgba(255,90,90,.8); animation:none; }
+  @keyframes pickpulse { 50% { box-shadow:0 0 0 2px #ffd166, 0 0 2px rgba(255,209,102,.2); } }
+  .pcard.k-codab .front { background:linear-gradient(160deg,#2c2c36,#141418); border-color:#55556a; } .pcard.k-codab .pname { color:#ddd; }
+  .tgrid .tlabel.pl { flex:0 1 auto; max-width:72px; } .tgrid .trow .mini { flex-wrap:nowrap; gap:3px; }
   /* 长按看卡牌功能 */
   .pcard, .lcard, .lthumb { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   .cardpop { display:flex; align-items:center; justify-content:center; z-index:40; }
@@ -315,21 +326,24 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220m"></script>
-<script src="js/core.js?v=20261220m"></script>
-<script src="js/engine.js?v=20261220m"></script>
-<script src="js/words.js?v=20261220m"></script>
-<script src="js/games/dual.js?v=20261220m"></script>
-<script src="js/games/onenight.js?v=20261220m"></script>
-<script src="js/games/undercover.js?v=20261220m"></script>
-<script src="js/games/spy.js?v=20261220m"></script>
-<script src="js/games/bid.js?v=20261220m"></script>
-<script src="js/games/letter.js?v=20261220m"></script>
-<script src="js/games/coup.js?v=20261220m"></script>
-<script src="js/games/quick.js?v=20261220m"></script>
-<script src="js/games/party.js?v=20261220m"></script>
-<script src="js/guide.js?v=20261220m"></script>
-<script src="js/app.js?v=20261220m"></script>
-<script src="js/letterui.js?v=20261220m"></script>
+<script src="vendor/peerjs.min.js?v=20261220o"></script>
+<script src="js/core.js?v=20261220o"></script>
+<script src="js/engine.js?v=20261220o"></script>
+<script src="js/words.js?v=20261220o"></script>
+<script src="js/games/dual.js?v=20261220o"></script>
+<script src="js/games/onenight.js?v=20261220o"></script>
+<script src="js/games/undercover.js?v=20261220o"></script>
+<script src="js/games/spy.js?v=20261220o"></script>
+<script src="js/games/bid.js?v=20261220o"></script>
+<script src="js/games/letter.js?v=20261220o"></script>
+<script src="js/games/coup.js?v=20261220o"></script>
+<script src="js/games/quick.js?v=20261220o"></script>
+<script src="js/games/party.js?v=20261220o"></script>
+<script src="js/games/coda.js?v=20261220o"></script>
+<script src="js/games/bull.js?v=20261220o"></script>
+<script src="js/games/decode.js?v=20261220o"></script>
+<script src="js/guide.js?v=20261220o"></script>
+<script src="js/app.js?v=20261220o"></script>
+<script src="js/letterui.js?v=20261220o"></script>
 </body>
 </html>

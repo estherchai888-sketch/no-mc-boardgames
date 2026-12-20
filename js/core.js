@@ -33,6 +33,11 @@
     if (!view || !view.canAct) return '现在不能操作';
     if (view.locked) return '已确认，不能更改';
     const ids = Array.isArray(choice) ? choice : [choice];
+    if (view.text) { // 文字输入：['__txt', 文本1, 文本2, ...]
+      if (ids[0] !== '__txt' || ids.length !== view.text.n + 1) return '请填写全部 ' + view.text.n + ' 项';
+      for (const t of ids.slice(1)) { const x = String(t).trim(); if (!x || x.length > (view.text.max || 12)) return '每项要写1到' + (view.text.max || 12) + '个字'; }
+      return null;
+    }
     const need = view.pick || 1;
     if (ids.length !== need) return '需要选择 ' + need + ' 项';
     if (new Set(ids).size !== ids.length) return '不能重复选择';

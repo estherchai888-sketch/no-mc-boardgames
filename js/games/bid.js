@@ -33,7 +33,7 @@
     v.table = [{ parts: [{ label: '本轮奖励', hl: true, cards: st.pot.map(x => ({ k: x >= 0 ? 'plus' : 'minus', name: x >= 0 ? '正分' : '负分', big: sg(x) })) }, { label: '分数牌堆', pile: st.deck.length }] }]
       .concat([...Array(st.n).keys()].map(t => {
         const used = [...Array(15).keys()].map(i => i + 1).filter(c => !st.hands[t].includes(c));
-        return { player: t, label: '{y:' + st.score[t] + '分}' + (ph.key === 'play' ? (ph.acts[t] ? ' {g:✓已出}' : ' {d:思考中}') : '') + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
+        return { player: t, label: '{y:' + st.score[t] + '分}' + (ph.key === 'play' ? (ph.acts[t] ? ' {g:✓已出}' : ' …思考中') : '') + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
       }));
     if (ph.key !== 'play') v.cards = st.hands[s].map(c => ({ k: 'num', name: '', big: String(c), open: true }));
     if (st.over) return v;

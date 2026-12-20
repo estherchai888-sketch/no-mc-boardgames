@@ -4,8 +4,9 @@
   const $app = document.getElementById('app');
   const PEER_PREFIX = 'nmc-zt-';
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
-  const PARTY_ORDER = ['moqi', 'unique'];
-  const GAME_ORDER = ['bid', 'letter', 'undercover', 'spy', 'coup', 'onenight', 'dual'];
+  const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
+  // 首页分类标签：每类最多6款，一屏放得下
+  const CATS = [['推理', ['coda', 'decode', 'letter', 'undercover', 'spy']], ['策略', ['bid', 'bull', 'coup']], ['狼人', ['onenight', 'dual']], ['双人', []], ['多人安静', ['moqi', 'unique']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -120,7 +121,7 @@
   function cardEl(c, o) {
     o = o || {};
     const mini = !!o.mini;
-    const el = h('div', { class: 'pcard' + (mini ? ' mini' : '') + (o.down || c.back ? ' down' : '') + (o.sel ? ' sel' : '') + (o.dis ? ' dis' : '') + (c.dead ? ' gone' : '') + (o.anim ? ' a-' + o.anim : '') + (o.onTap ? ' tap' : '') },
+    const el = h('div', { class: 'pcard' + (c.k ? ' k-' + c.k : '') + (mini ? ' mini' : '') + (o.down || c.back ? ' down' : '') + (o.sel ? ' sel' : '') + (o.dis ? ' dis' : '') + (c.dead ? ' gone' : '') + (o.anim ? ' a-' + o.anim : '') + (o.onTap ? ' tap' : '') },
       h('div', { class: 'pin' },
         h('div', { class: 'pface front' }, c.back ? null : [NMC.art(c.k, mini ? 26 : 54, c.big), h('div', { class: 'pname' }, rt(c.name || '')), !mini && c.sub ? h('div', { class: 'psub', text: c.sub }) : null]),
         h('div', { class: 'pface back' }, h('div', { class: 'bk' }))), c.count > 1 ? h('span', { class: 'cnt', text: '×' + c.count }) : null);
@@ -185,8 +186,13 @@
     const codeIn = h('input', { placeholder: '房间码', value: roomFromLink || '', maxlength: 4, style: 'text-transform:uppercase' });
     const needName = () => { const n = nameIn.value.trim().slice(0, 10); if (!n) { toast('先填一个昵称'); return null; } LS.set('nmc_name', n); return n; };
     const saved = LS.get('nmc_hostroom', null);
-    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
-    const ids = GAME_ORDER.map(id => [id, false]).concat(PARTY_ORDER.map(id => [id, true]));
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+    const cats = CATS.filter(c => c[1].length);
+    let tab = Math.min(LS.get('nmc_tab', 0), cats.length - 1);
+    const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
+    const tabBtns = cats.map((c, i) => h('button', { class: 'htab' + (i === tab ? ' on' : ''), text: c[0], onclick: () => setTab(i) }));
+    const grids = cats.map((c, i) => h('div', { class: 'tarots n' + c[1].length, style: i === tab ? '' : 'display:none' }, c[1].map(id => tarot(id, !!PARTY[id], allIds.indexOf(id)))));
+    function setTab(i) { tab = i; LS.set('nmc_tab', i); tabBtns.forEach((b, k) => b.classList.toggle('on', k === i)); grids.forEach((g, k) => { g.style.display = k === i ? '' : 'none'; if (k === i) { g.classList.remove('tabin'); void g.offsetWidth; g.classList.add('tabin'); } }); }
     const avaBtn = h('button', { class: 'avabtn', text: myAva(), title: '换头像', onclick: () => {
       const pop = h('div', { class: 'overlay avaov', onclick: e => { if (e.target === pop) pop.remove(); } }, h('div', { class: 'avapop' }, h('b', { text: '选一个头像' }),
         h('div', { class: 'avapick' }, AVAS.map(a => h('button', { class: a === myAva() ? 'sel' : null, text: a, onclick: () => { LS.set('nmc_ava', a); avaBtn.textContent = a; pop.remove(); } })))));
@@ -196,8 +202,9 @@
     fitShow({
       top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub', text: 'STARLIT TABLE · 无需主持人的聚会桌游' })), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage })),
         h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
+        h('div', { class: 'htabs' }, tabBtns),
         saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
-      mid: [h('div', { class: 'tarots' }, ids.map(([id, party], k) => tarot(id, party, k)))],
+      mid: grids,
     });
     document.querySelector('.gx').classList.add('homex');
     function tarot(id, party, k) {
@@ -214,7 +221,7 @@
     function detail(id, party, k) {
       document.querySelectorAll('.gdrawer').forEach(e => e.remove());
       document.querySelectorAll('.tarot.picked').forEach(e => e.classList.remove('picked'));
-      const card = document.querySelector('.tarot[data-id="' + id + '"]'); if (card) card.classList.add('picked');
+      const card = [...document.querySelectorAll('.tarot[data-id="' + id + '"]')].find(x => x.offsetParent); if (card) card.classList.add('picked');
       const q = NMC.games['q_' + id], G = guideMeta(id), col = (NMC.ARTBG && NMC.ARTBG[G.icon]) || '#3a4a7a';
       const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
       const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, h('div', { class: 'gdin', style: '--tc:' + col },
@@ -227,6 +234,7 @@
         h('div', { class: 'gdbtns' },
           party ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } })
           : q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) { dr.remove(); hostCreate(q.id); } } })
+          : NMC.games[id].netOnly ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } })
             : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } }),
               h('button', { text: '一台手机传着玩', onclick: () => { dr.remove(); localSetup(id); } })],
           h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id) }))));
@@ -281,6 +289,7 @@
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
     const optKey = p.phase.phaseId + '|' + (v.options || []).map(o => o.id).join(',');
+    if (v.text && document.activeElement && document.activeElement.classList.contains('txin') && ui.txtKey === optKey + '|' + !!v.canAct + !!v.locked) return; // 正在打字时不刷新画面，免得键盘收起
     if (ui.phaseId !== p.phase.phaseId) { ui.phaseId = p.phase.phaseId; ui.privOpen = false; }
     if (ui.optKey !== optKey) { ui.optKey = optKey; ui.sel = []; }
     const hintNew = v.hint && ui.lastHint !== v.hint; ui.lastHint = v.hint;
@@ -317,7 +326,7 @@
         const grp = tt => { if (!tt.group || !tt.cards) return tt; const g = {}; tt.cards.forEach(c => { const k = c.k + '|' + c.name; (g[k] = g[k] || Object.assign({}, c, { count: 0 })).count++; }); return Object.assign({}, tt, { cards: Object.values(g) }); };
         t = grp(t);
         const an = t.cards ? cardAnims('t' + ti + t.label, t.cards) : [];
-        const body = (tt, a) => (tt.pile === undefined && !tt.cards ? null : h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => cardEl(c, { mini: !tt.big, anim: a && a[i] })) : h('span', { class: 'dim', text: '无' }))));
+        const body = (tt, a) => (tt.pile === undefined && !tt.cards ? null : h('div', { class: 'mini' }, tt.pile !== undefined ? pileEl(tt.pile) : (tt.cards.length ? tt.cards.map((c, i) => { const o = !tt.parts && (v.options || []).find(x => x.at === ti + '_' + i); if (!o) return cardEl(c, { mini: !tt.big, anim: a && a[i] }); const off = o.disabled || v.locked || !v.canAct; const el = cardEl(c, { mini: !tt.big, anim: a && a[i], sel: (v.locked ? (v.selected || []) : ui.sel).includes(o.id), onTap: off ? null : () => pickOpt(o) }); el.classList.add('pickable'); return el; }) : h('span', { class: 'dim', text: '无' }))));
         if (t.parts) return h('div', { class: 'trow parts' }, t.parts.map(pt => h('div', { class: 'part' + (pt.hl ? ' hl' : '') }, h('span', { class: 'tlabel' }, rt(pt.label)), body(grp(pt)))));
         const lab = t.player !== undefined
           ? h('span', { class: 'tlabel pl' + (t.out ? ' out' : '') }, h('span', { class: 'row', style: 'gap:4px;flex-wrap:nowrap' }, avatar(t.player), h('b', { text: t.player === p.mySeat ? '你' : (p.board[t.player] ? p.board[t.player].name.replace(/^\d+号/, '').replace(/[（）]/g, '') || NMC.seatShort(t.player) : NMC.seatShort(t.player)) })), t.label ? h('span', { class: 'tsub2' }, rt(t.label)) : null)
@@ -342,19 +351,25 @@
       else ui.sel = ui.sel.includes(o.id) ? ui.sel.filter(x => x !== o.id) : ui.sel.concat([o.id]).slice(-need);
       p.rerender();
     };
-    const cardOpts = (v.options || []).filter(o => o.card);
+    const cardOpts = (v.options || []).filter(o => o.card && !o.at);
     const handOpts = cardOpts.length ? h('div', { class: 'hand pick' + (cardOpts.length > 6 ? ' many' : '') }, cardOpts.map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
       const off = o.disabled || v.locked || !v.canAct;
       return cardEl(o.card, { sel: chosen, dis: o.disabled, onTap: off ? null : () => pickOpt(o) });
     })) : null;
-    const selDesc = cardOpts.filter(o => ui.sel.includes(o.id)).map(o => h('div', { class: 'hint', style: 'margin-top:6px' }, rt(o.label)));
-    const optBtns = (v.options || []).filter(o => !o.card).map(o => {
+    const selDesc = (v.options || []).filter(o => (o.card || o.at) && ui.sel.includes(o.id)).map(o => h('div', { class: 'hint', style: 'margin-top:6px' }, rt(o.label)));
+    const optBtns = (v.options || []).filter(o => !o.card && !o.at).map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
       const b = h('button', { class: (v.grid ? 'gbtn' : 'wide') + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
       b.onclick = () => pickOpt(o);
       return b;
     });
+    let txtBox = null;
+    if (v.text && v.canAct && !v.locked) {
+      const tk = optKey + '|' + !!v.canAct + !!v.locked; ui.txt = ui.txtKey === tk ? ui.txt || [] : []; ui.txtKey = tk;
+      const ins = [...Array(v.text.n).keys()].map(i => { const x = h('input', { class: 'txin', placeholder: (v.text.ph && v.text.ph[i]) || '第' + (i + 1) + '项', maxlength: v.text.max || 12, value: ui.txt[i] || '' }); x.addEventListener('input', () => { ui.txt[i] = x.value; }); return x; });
+      txtBox = h('div', { class: 'card' }, ins, h('button', { class: 'pri', style: 'width:100%;margin-top:6px', text: v.text.btn || '发送', onclick: () => p.onAct(['__txt'].concat(ins.map(x => x.value.trim()))) }));
+    }
     const confirm = v.canAct && !v.locked && (v.options || []).length
       ? h('button', { class: 'pri', style: 'width:100%;margin-top:8px', text: '确认', disabled: ui.sel.length !== need, onclick: () => p.onAct(ui.sel.slice()) })
       : null;
@@ -376,6 +391,7 @@
         !v.open && pub && hasSeat ? h('div', { class: 'card' }, p.hideInfo ? null : [privBtn, privWrap()], v.hint ? h('div', { class: 'hint', style: 'margin-top:6px' }, rt(v.hint, hintNew)) : null) : null,
         mine],
       dock: [
+        txtBox,
         (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
           !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
           handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : optBtns.length >= 3 ? h('div', { class: 'ogrid' + ((v.options || []).filter(o => !o.card).every(o => plain(o.label).length <= 6) ? ' c3' : '') }, optBtns) : optBtns, confirm) : null,
