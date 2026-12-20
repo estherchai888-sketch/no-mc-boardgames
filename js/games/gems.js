@@ -60,7 +60,7 @@
 
   G.view = function (st, s) {
     const ph = st.phase, step = st.step, my = s === st.cur && ph.key === 'turn' && !st.over;
-    const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: false, selected: null, hint: '', compact: true };
+    const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: false, selected: null, hint: '', compact: true, pgrid: true };
     v.table = [{ label: '贵客', cards: st.nobles.map(nb => ({ k: 'noble', big: '3', name: COL.filter(c => nb.need[c]).map(c => EM[c] + nb.need[c]).join(''), info: { k: 'noble', big: '3', name: '贵客', d: '你买的卡里，' + COL.filter(c => nb.need[c]).map(c => CN[c] + '卡' + nb.need[c] + '张').join('、') + '时，他会自动来访，加3分。' } })) }]
       .concat([2, 1, 0].map(l => ({ label: ['Ⅰ', 'Ⅱ', 'Ⅲ'][l] + '级 余' + st.decks[l].length, cards: st.market[l].map(c => cardView(c)) })))
       .concat([{ label: '宝石库', cards: COL.concat(['y']).map(c => ({ k: 'tok' + c, big: String(st.bank[c]), name: CN[c] })) }])
@@ -102,9 +102,8 @@
       v.options.push({ id: 'back', label: '↩ 返回' });
     } else if (step === 'drop') {
       const over = total(st.tok[s]) - 10;
-      v.pick = over;
-      v.hint = '你手上超过10颗宝石，选 ' + over + ' 颗还回去。';
-      COL.concat(['y']).forEach(c => { for (let i = 0; i < st.tok[s][c]; i++) v.options.push({ id: 'x' + c + i, label: EM[c] + CN[c] }); });
+      v.hint = '你手上超过10颗宝石，还要还回 ' + over + ' 颗。一次选一颗。';
+      COL.concat(['y']).forEach(c => { if (st.tok[s][c]) v.options.push({ id: 'x' + c, label: EM[c] + CN[c] + st.tok[s][c] }); });
     }
     return v;
   };
@@ -157,7 +156,7 @@
       NMC.pub(st, NMC.seatShort(s) + ' 预留了一张' + (id.startsWith('rd') ? '盲抽的' : CN[c.b]) + '卡');
       st.step = null; return endTurn(st);
     }
-    if (st.step === 'drop') { ids.forEach(x => { const c = x[1]; st.tok[s][c]--; st.bank[c]++; }); st.step = null; return endTurn(st); }
+    if (st.step === 'drop') { const c = ids[0][1]; st.tok[s][c]--; st.bank[c]++; if (total(st.tok[s]) > 10) return null; st.step = null; return endTurn(st); }
     return '无效操作';
   };
   G.endPhase = function (st) {

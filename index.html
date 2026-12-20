@@ -72,6 +72,30 @@
   .minec { display:flex; align-items:center; gap:10px; } .mlab { width:70px; flex:none; font-size:14px; } .mlab .dim { font-size:11px; } .minec .hand { padding:4px 0; flex-wrap:nowrap; }
   .gx .hand.many { gap:5px; justify-content:center; flex-wrap:wrap; } .gx .hand.many .pcard:not(.mini) { width:38px; height:54px; } .gx .hand.many .pcard svg { width:30px; height:30px; } .gx .hand.many .pcard.sel { transform:translateY(-6px); }
   .tsub2 { white-space:pre-line; line-height:1.3; } .tgrid .tlabel.pl { width:auto; flex:1; } .tgrid .tlabel.pl b { max-width:90px; }
+.bdcard { padding:6px; } .bdlab { font-size:13px; margin:0 0 4px 2px; }
+.bd { display:grid; width:100%; max-width:min(100%, 420px); margin:0 auto; gap:1px; border-radius:6px; overflow:hidden; touch-action:manipulation; }
+.bd.go { gap:0; background:#d9b26f; border:6px solid #d9b26f; box-shadow:0 0 0 1px #8a6a3a; }
+.bd.go .bc { background:linear-gradient(#6b4f22,#6b4f22) center/1px 100% no-repeat, linear-gradient(#6b4f22,#6b4f22) center/100% 1px no-repeat; }
+.bd.rev { background:#0d3b24; border:2px solid #0d3b24; } .bd.rev .bc { background:#1f7a4a; }
+.bd.sea { gap:0; background:#16324f; border:2px solid #16324f; } .bd.sea .bc { background:#2a5d8f; box-shadow:inset 0 0 0 .5px #16324f; }
+.bc { position:relative; aspect-ratio:1; min-width:0; }
+.bc::after { content:''; position:absolute; inset:12%; border-radius:50%; }
+.bc.b::after { background:radial-gradient(circle at 35% 30%, #666, #111 60%); box-shadow:0 1px 2px #0008; }
+.bc.w::after { background:radial-gradient(circle at 35% 30%, #fff, #cfcabd 70%); box-shadow:0 1px 2px #0008; }
+.bc.flip::after { animation:bflip .45s ease; } @keyframes bflip { 0% { transform:scaleX(0); } 100% { transform:scaleX(1); } }
+.bc.last::before { content:''; position:absolute; left:40%; top:40%; width:20%; height:20%; border-radius:50%; background:#e74c3c; z-index:2; }
+.bc.hint::after { inset:38%; background:#ffffff55; }
+.bc.win { box-shadow:inset 0 0 0 2px #ffd166; }
+.bc.tap { cursor:pointer; } .bd.go .bc.tap:hover, .bd.rev .bc.tap:hover { filter:brightness(1.12); }
+.bc.sel { box-shadow:inset 0 0 0 3px #ffd166; z-index:3; } .bd.go .bc.sel::after, .bd.rev .bc.sel::after { background:#ffd16699; inset:20%; }
+.bd.sea .bc.p { background:#9aa7b8; } .bd.sea .bc.ph { background:#5b6475; }
+.bd.sea .bc.pv { background:#ffd16688; } .bd.sea .bc.pvh { background:#ffd166; }
+.bd.sea .bc.x::after { inset:38%; background:#ffffffaa; }
+.bd.sea .bc.hit { background:#e0882a; } .bd.sea .bc.hit::after { inset:28%; background:#fff3d6; border-radius:2px; transform:rotate(45deg); }
+.bd.sea .bc.kill { background:#c0392b; } .bd.sea .bc.kill::after { inset:22%; background:#ffd166; border-radius:50%; }
+.bd.sea .bc.sel { background:#ffd166; }
+.bd.pl { max-width:250px; }
+.bdrow { display:flex; gap:6px; align-items:flex-start; } .bdrow > .bdcard { flex:2 1 0; min-width:0; margin:0 0 8px; } .bdrow > .bdcard.sm { flex:1 1 0; } .bdrow .bdlab { font-size:11px; }
 .tgrid.c3 { grid-template-columns:repeat(3,1fr); } .gx .tgrid .trow { min-height:0; padding:2px 0; } .tgrid .tsub2 { font-size:11px; }
 .tgrid .tlabel.pl { flex-direction:row; flex-wrap:wrap; align-items:center; gap:0 6px; } .tgrid .ava { width:18px; height:18px; font-size:11px; border-radius:5px; } .tgrid .tlabel.pl b { font-size:12px; }
 .gx .trow .pcard.mini { width:30px; height:44px; } .gx .trow .pcard.mini svg { width:22px; height:22px; } .gx .trow { min-height:0; }
@@ -326,27 +350,28 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220p"></script>
-<script src="js/core.js?v=20261220p"></script>
-<script src="js/engine.js?v=20261220p"></script>
-<script src="js/words.js?v=20261220p"></script>
-<script src="js/games/dual.js?v=20261220p"></script>
-<script src="js/games/onenight.js?v=20261220p"></script>
-<script src="js/games/undercover.js?v=20261220p"></script>
-<script src="js/games/spy.js?v=20261220p"></script>
-<script src="js/games/bid.js?v=20261220p"></script>
-<script src="js/games/letter.js?v=20261220p"></script>
-<script src="js/games/coup.js?v=20261220p"></script>
-<script src="js/games/quick.js?v=20261220p"></script>
-<script src="js/games/party.js?v=20261220p"></script>
-<script src="js/games/coda.js?v=20261220p"></script>
-<script src="js/games/bull.js?v=20261220p"></script>
-<script src="js/games/decode.js?v=20261220p"></script>
-<script src="js/games/gems.js?v=20261220p"></script>
-<script src="js/games/scout.js?v=20261220p"></script>
-<script src="js/games/skull.js?v=20261220p"></script>
-<script src="js/guide.js?v=20261220p"></script>
-<script src="js/app.js?v=20261220p"></script>
-<script src="js/letterui.js?v=20261220p"></script>
+<script src="vendor/peerjs.min.js?v=20261220q"></script>
+<script src="js/core.js?v=20261220q"></script>
+<script src="js/engine.js?v=20261220q"></script>
+<script src="js/words.js?v=20261220q"></script>
+<script src="js/games/dual.js?v=20261220q"></script>
+<script src="js/games/onenight.js?v=20261220q"></script>
+<script src="js/games/undercover.js?v=20261220q"></script>
+<script src="js/games/spy.js?v=20261220q"></script>
+<script src="js/games/bid.js?v=20261220q"></script>
+<script src="js/games/letter.js?v=20261220q"></script>
+<script src="js/games/coup.js?v=20261220q"></script>
+<script src="js/games/quick.js?v=20261220q"></script>
+<script src="js/games/party.js?v=20261220q"></script>
+<script src="js/games/coda.js?v=20261220q"></script>
+<script src="js/games/bull.js?v=20261220q"></script>
+<script src="js/games/decode.js?v=20261220q"></script>
+<script src="js/games/gems.js?v=20261220q"></script>
+<script src="js/games/scout.js?v=20261220q"></script>
+<script src="js/games/skull.js?v=20261220q"></script>
+<script src="js/games/duel.js?v=20261220q"></script>
+<script src="js/guide.js?v=20261220q"></script>
+<script src="js/app.js?v=20261220q"></script>
+<script src="js/letterui.js?v=20261220q"></script>
 </body>
 </html>
