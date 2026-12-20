@@ -114,9 +114,7 @@
   .avabtn { font-size:22px; padding:4px 8px !important; line-height:1.2; border-radius:50%; background:#1d2650; border-color:#d9b45a; }
   .avaov { display:flex; align-items:center; justify-content:center; } .avapop { background:#1f232c; border:1px solid #d9b45a; border-radius:14px; padding:14px; max-width:300px; }
   .hresume { display:flex; gap:6px; align-items:center; font-size:13px; background:#2a2410; border:1px solid #6b5a22; border-radius:10px; padding:4px 8px; margin-bottom:4px; } .hresume span { flex:1; }
-  .tarots { height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:8px; padding:4px 0 10px; }
-  .tarots.n1, .tarots.n2 { grid-template-columns:repeat(2,1fr); grid-template-rows:minmax(0,62%); } .tarots.n3 { grid-template-rows:minmax(0,62%); } .tarots.n4 { grid-template-columns:repeat(2,1fr); }
-  .tarots.n1 .tart svg, .tarots.n2 .tart svg, .tarots.n3 .tart svg, .tarots.n4 .tart svg { max-height:78px; max-width:78px; }
+  .tarots { height:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:8px; padding:4px 0 10px; } /* 每个标签都是3×2格，牌一样大 */
   .tabin .tarot { animation:dealin .42s cubic-bezier(.25,1.4,.5,1) both; } .tabin .tarot:nth-child(2) { animation-delay:.05s; } .tabin .tarot:nth-child(3) { animation-delay:.1s; } .tabin .tarot:nth-child(4) { animation-delay:.15s; } .tabin .tarot:nth-child(5) { animation-delay:.2s; } .tabin .tarot:nth-child(6) { animation-delay:.25s; }
   @keyframes dealin { from { opacity:0; transform:translateX(30px) rotate(6deg) scale(.9,1.06); } to { opacity:1; transform:none; } }
   .htabs { display:flex; gap:5px; padding:2px 0 6px; } .htab { flex:1; padding:6px 0; font-size:13px; border-radius:20px; background:#141a36; border-color:rgba(217,180,90,.35); color:#cfc5a5; white-space:nowrap; }
@@ -350,28 +348,28 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220q"></script>
-<script src="js/core.js?v=20261220q"></script>
-<script src="js/engine.js?v=20261220q"></script>
-<script src="js/words.js?v=20261220q"></script>
-<script src="js/games/dual.js?v=20261220q"></script>
-<script src="js/games/onenight.js?v=20261220q"></script>
-<script src="js/games/undercover.js?v=20261220q"></script>
-<script src="js/games/spy.js?v=20261220q"></script>
-<script src="js/games/bid.js?v=20261220q"></script>
-<script src="js/games/letter.js?v=20261220q"></script>
-<script src="js/games/coup.js?v=20261220q"></script>
-<script src="js/games/quick.js?v=20261220q"></script>
-<script src="js/games/party.js?v=20261220q"></script>
-<script src="js/games/coda.js?v=20261220q"></script>
-<script src="js/games/bull.js?v=20261220q"></script>
-<script src="js/games/decode.js?v=20261220q"></script>
-<script src="js/games/gems.js?v=20261220q"></script>
-<script src="js/games/scout.js?v=20261220q"></script>
-<script src="js/games/skull.js?v=20261220q"></script>
-<script src="js/games/duel.js?v=20261220q"></script>
-<script src="js/guide.js?v=20261220q"></script>
-<script src="js/app.js?v=20261220q"></script>
-<script src="js/letterui.js?v=20261220q"></script>
+<script src="vendor/peerjs.min.js?v=20261220r"></script>
+<script src="js/core.js?v=20261220r"></script>
+<script src="js/engine.js?v=20261220r"></script>
+<script src="js/words.js?v=20261220r"></script>
+<script src="js/games/dual.js?v=20261220r"></script>
+<script src="js/games/onenight.js?v=20261220r"></script>
+<script src="js/games/undercover.js?v=20261220r"></script>
+<script src="js/games/spy.js?v=20261220r"></script>
+<script src="js/games/bid.js?v=20261220r"></script>
+<script src="js/games/letter.js?v=20261220r"></script>
+<script src="js/games/coup.js?v=20261220r"></script>
+<script src="js/games/quick.js?v=20261220r"></script>
+<script src="js/games/party.js?v=20261220r"></script>
+<script src="js/games/coda.js?v=20261220r"></script>
+<script src="js/games/bull.js?v=20261220r"></script>
+<script src="js/games/decode.js?v=20261220r"></script>
+<script src="js/games/gems.js?v=20261220r"></script>
+<script src="js/games/scout.js?v=20261220r"></script>
+<script src="js/games/skull.js?v=20261220r"></script>
+<script src="js/games/duel.js?v=20261220r"></script>
+<script src="js/guide.js?v=20261220r"></script>
+<script src="js/app.js?v=20261220r"></script>
+<script src="js/letterui.js?v=20261220r"></script>
 </body>
 </html>
