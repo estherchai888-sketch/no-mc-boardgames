@@ -21,7 +21,7 @@
     st.pot.push(p);
     const tot = potSum(st);
     NMC.pub(st, '第' + st.round + '轮翻开 ' + (p > 0 ? '{g:' + sg(p) + '分}' : '{r:' + p + '分}') + (st.pot.length > 1 ? '，加上上轮留下的，共 {y:' + sg(tot) + '}' : ''));
-    NMC.newPhase(st, 'play', { label: '第' + st.round + '/15轮 · 抢 ' + sg(tot) + ' 分', seconds: 30, endEarly: 'all' });
+    NMC.newPhase(st, 'play', { label: '第' + st.round + '/15轮 · 抢 ' + sg(tot) + ' 分', seconds: 300, hideTimer: true, endEarly: 'all' }); // 不读秒：大家都出完就亮牌。只有有人掉线5分钟才替他随机出，防止卡死
   }
   G.activeSeats = st => (st.phase.key === 'play' || st.phase.key === 'show' ? [...Array(st.n).keys()] : []);
   G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: [st.score[s] + '分'].concat(st.last ? ['出了' + st.last[s]] : []) }));
@@ -33,7 +33,7 @@
     v.table = [{ parts: [{ label: '本轮奖励', hl: true, cards: st.pot.map(x => ({ k: x >= 0 ? 'plus' : 'minus', name: x >= 0 ? '正分' : '负分', big: sg(x) })) }, { label: '分数牌堆', pile: st.deck.length }] }]
       .concat([...Array(st.n).keys()].map(t => {
         const used = [...Array(15).keys()].map(i => i + 1).filter(c => !st.hands[t].includes(c));
-        return { player: t, label: '{y:' + st.score[t] + '分}' + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
+        return { player: t, label: '{y:' + st.score[t] + '分}' + (ph.key === 'play' ? (ph.acts[t] ? ' {g:✓已出}' : ' {d:思考中}') : '') + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
       }));
     if (ph.key !== 'play') v.cards = st.hands[s].map(c => ({ k: 'num', name: '', big: String(c), open: true }));
     if (st.over) return v;
@@ -54,7 +54,7 @@
     const played = [...Array(st.n).keys()].map(s => {
       const a = ph.acts[s];
       const c = a ? +a[0].slice(1) : R.pick(st.hands[s]);
-      if (!a) NMC.pub(st, NMC.seatShort(s) + ' 超时，随机出牌');
+      if (!a) NMC.pub(st, NMC.seatShort(s) + ' 掉线太久，替他随机出牌');
       st.hands[s].splice(st.hands[s].indexOf(c), 1);
       return c;
     });

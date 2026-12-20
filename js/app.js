@@ -604,7 +604,7 @@
     return {
       t: 'view', you: s, avatars: H.seats.map(x => x.ava), online: H.seats.map((x, i) => i === 0 || !!(x.conn && x.conn.open)), isHost: s === 0, gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
       view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
-      phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
+      phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, hideTimer: !!ph.hideTimer, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
     };
   }
@@ -701,7 +701,7 @@
     const rer = () => renderPack(isHost ? packFor(0) : C.last, isHost);
     gameScreen({
       gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you, names: d.names, avatars: d.avatars, online: d.online, isHost,
-      deadline: d.remain === null ? Infinity : Date.now() + d.remain,
+      deadline: d.remain === null || d.phase.hideTimer ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,
     });
