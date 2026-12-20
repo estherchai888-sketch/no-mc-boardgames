@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#14161c">
-<title>无主持桌游</title>
+<meta name="theme-color" content="#0b1024">
+<title>星夜桌游馆 · 无需主持人的聚会桌游</title>
+<meta name="description" content="星夜桌游馆：手机打开就能玩的聚会桌游，发牌、流程、结算全自动，没有主持人也能开局。">
 <meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等，还有6-10人不用说话的多人安静区。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
 <style>
   :root { --bg:#14161c; --card:#1f232c; --line:#2e3442; --text:#e8eaf0; --dim:#9aa3b5; --acc:#6aa8ff; --ok:#4cc38a; --bad:#e5636b; }
@@ -80,6 +81,48 @@
   .gx .pcard:not(.mini) { width:54px; height:76px; } .gx .pcard:not(.mini) svg { width:34px; height:34px; }
   .gx .pname { font-size:13px; }
   .gx h3 { margin:0 0 4px; font-size:15px; }
+  /* 首页：塔罗牌式入口，一屏 */
+  .homex .gfit { height:100%; }
+  .hhead { display:flex; justify-content:space-between; align-items:center; padding:8px 0 4px; }
+  .htl { font-size:22px; font-weight:900; letter-spacing:3px; background:linear-gradient(90deg,#f3dc95,#d9b45a,#fff1c4); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hsub { font-size:12px; }
+  .hbar { display:flex; gap:6px; align-items:center; padding:4px 0 6px; } .hbar input { padding:8px 10px; min-width:0; } .hbar input:nth-of-type(1) { flex:1.2; } .hbar input:nth-of-type(2) { flex:1; text-transform:uppercase; } .hbar button { padding:8px 12px; flex:none; }
+  .avabtn { font-size:22px; padding:4px 8px !important; line-height:1.2; border-radius:50%; background:#1d2650; border-color:#d9b45a; }
+  .avaov { display:flex; align-items:center; justify-content:center; } .avapop { background:#1f232c; border:1px solid #d9b45a; border-radius:14px; padding:14px; max-width:300px; }
+  .hresume { display:flex; gap:6px; align-items:center; font-size:13px; background:#2a2410; border:1px solid #6b5a22; border-radius:10px; padding:4px 8px; margin-bottom:4px; } .hresume span { flex:1; }
+  .tarots { height:100%; display:grid; grid-template-columns:repeat(3,1fr); grid-auto-rows:1fr; gap:8px; padding:4px 0 10px; }
+  .tarot { position:relative; border-radius:12px; padding:4px; cursor:pointer; min-height:0;
+    background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 70%, #000), color-mix(in srgb, var(--tc) 35%, #07091a));
+    box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,236,180,.35); transition:transform .15s; }
+  .tarot:active { transform:scale(.96); }
+  .tfr { position:relative; height:100%; border:1.5px solid #d9b45a; border-radius:9px; outline:1px solid rgba(217,180,90,.45); outline-offset:-5px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:6px 4px 5px; overflow:hidden;
+    background:radial-gradient(circle at 50% 42%, rgba(255,240,200,.18), transparent 60%), repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 2px, transparent 2px 7px); }
+  .tfr::before, .tfr::after { content:'✦'; position:absolute; color:#d9b45a; font-size:9px; top:3px; left:5px; } .tfr::after { left:auto; right:5px; }
+  .troman { font-family:Georgia, 'Times New Roman', serif; color:#f3dc95; font-size:12px; letter-spacing:2px; line-height:1; }
+  .tart { flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
+  .tart svg { width:auto; height:100%; max-height:56px; max-width:56px; border-radius:50%; box-shadow:0 0 0 2px #d9b45a, 0 0 16px rgba(255,220,140,.45); }
+  .tname h3 { margin:0; font-size:15px; font-weight:900; color:#fff4d6; text-align:center; line-height:1.15; text-shadow:0 1px 3px #000; }
+  .tname { background:linear-gradient(90deg, transparent, rgba(0,0,0,.45), transparent); width:100%; padding:2px 0; }
+  .ttags { display:flex; gap:3px; justify-content:center; flex-wrap:wrap; margin-top:3px; } .ttags span { font-size:10px; padding:0 5px; border-radius:8px; background:rgba(0,0,0,.4); color:#f3e3b5; border:1px solid rgba(217,180,90,.4); } .ttags span:empty { display:none; } .ttags .q { background:#2a3d2a; }
+  .gdrawer { position:fixed; inset:0; z-index:30; background:rgba(5,7,15,0); transition:background .25s; }
+  .gdrawer.open { background:rgba(5,7,15,.6); }
+  .gdin { position:absolute; top:0; right:0; bottom:0; width:min(86vw,420px); transform:translateX(100%); transition:transform .25s ease; overflow:hidden; display:flex; flex-direction:column; align-items:center; text-align:center; padding:16px 16px calc(14px + env(safe-area-inset-bottom)); gap:8px;
+    background:linear-gradient(170deg, color-mix(in srgb, var(--tc) 55%, #000), #0b1024 70%); border-left:2px solid #d9b45a; box-shadow:-10px 0 30px rgba(0,0,0,.6); }
+  .gdrawer.open .gdin { transform:none; }
+  .gdin h2 { margin:0; color:#fff1c4; } .gdx { position:absolute; top:8px; right:8px; padding:4px 10px; } .gdart svg { border-radius:50%; box-shadow:0 0 0 3px #d9b45a, 0 0 26px rgba(255,220,140,.5); }
+  .gddesc { font-size:15px; line-height:1.55; color:#e8e2cf; flex:1; min-height:0; overflow:hidden; }
+  .gdbtns button.pri { background:linear-gradient(180deg,#e2c06a,#b48a2c); border-color:#f3dc95; color:#2a0d16; font-weight:900; }
+  .gdbtns { width:100%; display:flex; flex-direction:column; gap:8px; } .gdbtns button { width:100%; }
+  /* 按下反馈：缩放 + 波纹 + 轻微震动 */
+  button, .tarot, .pcard.tap, .lcard, .lthumb, .lseat.tgt, .lme.tgt, .lguess button { position:relative; overflow:hidden; }
+  .pcard.tap { overflow:visible; } .pcard .pface { overflow:hidden; }
+  button { transition:transform .12s ease, filter .12s ease, box-shadow .2s; }
+  button:not(:disabled):active { transform:scale(.94); filter:brightness(1.18); }
+  button.pri:not(:disabled):active { box-shadow:0 0 0 3px rgba(255,220,140,.35); }
+  .lseat.tgt:active, .lme.tgt:active { transform:scale(.96); }
+  .ripple { position:absolute; border-radius:50%; pointer-events:none; width:12px; height:12px; margin:-6px 0 0 -6px; background:rgba(255,240,200,.55); animation:ripple .5s ease-out forwards; z-index:5; }
+  @keyframes ripple { from { transform:scale(0); opacity:.9; } to { transform:scale(26); opacity:0; } }
+  .tapglow { animation:tapglow .35s ease; } @keyframes tapglow { 0% { filter:brightness(1.35); } 100% { filter:none; } }
   /* 长按看卡牌功能 */
   .pcard, .lcard, .lthumb { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   .cardpop { display:flex; align-items:center; justify-content:center; z-index:40; }
@@ -263,21 +306,21 @@
 </head>
 <body>
 <div id="app"></div>
-<script src="vendor/peerjs.min.js?v=20261220i"></script>
-<script src="js/core.js?v=20261220i"></script>
-<script src="js/engine.js?v=20261220i"></script>
-<script src="js/words.js?v=20261220i"></script>
-<script src="js/games/dual.js?v=20261220i"></script>
-<script src="js/games/onenight.js?v=20261220i"></script>
-<script src="js/games/undercover.js?v=20261220i"></script>
-<script src="js/games/spy.js?v=20261220i"></script>
-<script src="js/games/bid.js?v=20261220i"></script>
-<script src="js/games/letter.js?v=20261220i"></script>
-<script src="js/games/coup.js?v=20261220i"></script>
-<script src="js/games/quick.js?v=20261220i"></script>
-<script src="js/games/party.js?v=20261220i"></script>
-<script src="js/guide.js?v=20261220i"></script>
-<script src="js/app.js?v=20261220i"></script>
-<script src="js/letterui.js?v=20261220i"></script>
+<script src="vendor/peerjs.min.js?v=20261220k"></script>
+<script src="js/core.js?v=20261220k"></script>
+<script src="js/engine.js?v=20261220k"></script>
+<script src="js/words.js?v=20261220k"></script>
+<script src="js/games/dual.js?v=20261220k"></script>
+<script src="js/games/onenight.js?v=20261220k"></script>
+<script src="js/games/undercover.js?v=20261220k"></script>
+<script src="js/games/spy.js?v=20261220k"></script>
+<script src="js/games/bid.js?v=20261220k"></script>
+<script src="js/games/letter.js?v=20261220k"></script>
+<script src="js/games/coup.js?v=20261220k"></script>
+<script src="js/games/quick.js?v=20261220k"></script>
+<script src="js/games/party.js?v=20261220k"></script>
+<script src="js/guide.js?v=20261220k"></script>
+<script src="js/app.js?v=20261220k"></script>
+<script src="js/letterui.js?v=20261220k"></script>
 </body>
 </html>

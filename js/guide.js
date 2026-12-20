@@ -40,6 +40,7 @@
   const LCOL = ['', '#5b7083', '#4a8db7', '#3a9a5b', '#7fb04a', '#d9a32b', '#e0882a', '#c2477f', '#c0392b'];
   for (let i = 1; i <= 8; i++) ART['L' + i] = { bg: LCOL[i], s: [] };
 
+  NMC.ARTBG = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, v.bg]));
   NMC.art = function (key, size, bigText) {
     const a = ART[key] || { bg: '#5b6475', s: [] };
     const ns = 'http://www.w3.org/2000/svg';

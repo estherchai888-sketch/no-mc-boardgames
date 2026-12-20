@@ -180,39 +180,56 @@
     S.mode = null;
     const params = new URLSearchParams(location.search);
     const roomFromLink = params.get('room');
-    const nameIn = h('input', { placeholder: '你的昵称', value: myName(), maxlength: 10 });
+    const nameIn = h('input', { placeholder: '昵称', value: myName(), maxlength: 10 });
     nameIn.addEventListener('change', () => LS.set('nmc_name', nameIn.value.trim().slice(0, 10)));
-    const codeIn = h('input', { placeholder: '房间码（4位）', value: roomFromLink || '', maxlength: 4, style: 'text-transform:uppercase' });
+    const codeIn = h('input', { placeholder: '房间码', value: roomFromLink || '', maxlength: 4, style: 'text-transform:uppercase' });
     const needName = () => { const n = nameIn.value.trim().slice(0, 10); if (!n) { toast('先填一个昵称'); return null; } LS.set('nmc_name', n); return n; };
     const saved = LS.get('nmc_hostroom', null);
-    show(
-      h('h1', { text: '无主持桌游' }),
-      h('div', { class: 'dim', text: '没有主持人也能玩。所有发牌、流程、结算由网页自动完成。' }),
-      h('div', { class: 'card' }, h('h3', { text: '昵称和头像' }), nameIn, h('div', { class: 'avapick' }, AVAS.map(a => h('button', { class: a === myAva() ? 'sel' : null, text: a, onclick: e => { LS.set('nmc_ava', a); e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.classList.toggle('sel', b === e.currentTarget)); } })))),
-      h('div', { class: 'card' },
-        h('h3', { text: '加入朋友的房间' }),
-        h('div', { class: 'row' }, codeIn, h('button', { class: 'pri', text: '加入', onclick: () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); } }))),
-      saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'card' },
-        h('div', { text: '你刚才开的房间 ' + saved.code + '（' + NMC.games[saved.gameId].name + '）还可以恢复。' }),
-        h('div', { class: 'row' }, h('button', { class: 'pri', text: '恢复房间', onclick: () => hostResume(saved) }), h('button', { text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } }))) : null,
-      h('h2', { text: '开一局' }),
-      GAME_ORDER.map(id => gameCard(id, false)),
-      h('h2', { text: '多人安静区（6-10人）' }),
-      h('div', { class: 'dim', text: '人多也能玩：每人用自己的手机加入房间，所有操作都在手机上完成，不用说话，不吵到别人。3人起就能开。上面的抢分牌也支持到10人。' }),
-      PARTY_ORDER.map(id => gameCard(id, true)),
-      h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { text: '战绩与排行', onclick: historyPage })),
-    );
-    function gameCard(id, party) {
-        const q = NMC.games['q_' + id], G = guideMeta(id);
-        return h('div', { class: 'card gcard' },
-          h('div', { class: 'gtop' }, NMC.art(G.icon, 52), h('div', null, h('h3', { text: G.title }), h('div', { class: 'row tags' }, G.tags.map(t => h('span', { class: 'tag', text: t }))))),
-          h('div', { class: 'dim', style: 'margin-top:6px', text: G.desc }),
-          h('div', { class: 'row', style: 'margin-top:8px' },
-            party ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: () => { if (needName()) hostCreate(id); } })
-            : q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) hostCreate(q.id); } })
-              : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) hostCreate(id); } }),
-                h('button', { text: '一台手机传着玩', onclick: () => localSetup(id) })],
-            h('button', { text: '新手规则', onclick: () => rulesPage(id) })));
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    const ids = GAME_ORDER.map(id => [id, false]).concat(PARTY_ORDER.map(id => [id, true]));
+    const avaBtn = h('button', { class: 'avabtn', text: myAva(), title: '换头像', onclick: () => {
+      const pop = h('div', { class: 'overlay avaov', onclick: e => { if (e.target === pop) pop.remove(); } }, h('div', { class: 'avapop' }, h('b', { text: '选一个头像' }),
+        h('div', { class: 'avapick' }, AVAS.map(a => h('button', { class: a === myAva() ? 'sel' : null, text: a, onclick: () => { LS.set('nmc_ava', a); avaBtn.textContent = a; pop.remove(); } })))));
+      document.body.appendChild(pop);
+    } });
+    const join = () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); };
+    fitShow({
+      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub', text: 'STARLIT TABLE · 无需主持人的聚会桌游' })), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage })),
+        h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
+        saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
+      mid: [h('div', { class: 'tarots' }, ids.map(([id, party], k) => tarot(id, party, k)))],
+    });
+    document.querySelector('.gx').classList.add('homex');
+    function tarot(id, party, k) {
+      const G = guideMeta(id), col = (NMC.ARTBG && NMC.ARTBG[G.icon]) || '#3a4a7a';
+      const name = G.title.replace(/（.*/, ''), range = (G.title.match(/（(.*)）/) || [])[1] || '';
+      const el = h('div', { class: 'gcard tarot', 'data-id': id, style: '--tc:' + col, onclick: () => detail(id, party, k) },
+        h('div', { class: 'tfr' },
+          h('div', { class: 'troman', text: ROMAN[k] }),
+          h('div', { class: 'tart' }, NMC.art(G.icon, 46)),
+          h('div', { class: 'tname' }, h('h3', { text: name })),
+          h('div', { class: 'ttags' }, h('span', { text: range }), party ? h('span', { class: 'q', text: '安静' }) : h('span', { text: G.tags.find(t => !/人$|分钟/.test(t)) || '' }))));
+      return el;
+    }
+    function detail(id, party, k) {
+      document.querySelectorAll('.gdrawer').forEach(e => e.remove());
+      const q = NMC.games['q_' + id], G = guideMeta(id), col = (NMC.ARTBG && NMC.ARTBG[G.icon]) || '#3a4a7a';
+      const close = () => { dr.classList.remove('open'); setTimeout(() => dr.remove(), 250); };
+      const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, h('div', { class: 'gdin', style: '--tc:' + col },
+        h('button', { class: 'gdx', text: '✕', onclick: close }),
+        h('div', { class: 'troman', text: ROMAN[k] }),
+        h('div', { class: 'gdart' }, NMC.art(G.icon, 84)),
+        h('h2', { text: G.title }),
+        h('div', { class: 'row tags', style: 'justify-content:center' }, G.tags.map(t => h('span', { class: 'tag', text: t }))),
+        h('div', { class: 'gddesc', text: G.desc }),
+        h('div', { class: 'gdbtns' },
+          party ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } })
+          : q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: () => { if (needName()) { dr.remove(); hostCreate(q.id); } } })
+            : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } }),
+              h('button', { text: '一台手机传着玩', onclick: () => { dr.remove(); localSetup(id); } })],
+          h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id) }))));
+      document.body.appendChild(dr);
+      requestAnimationFrame(() => dr.classList.add('open'));
     }
     if (roomFromLink && myName()) { /* 带链接进来且已有昵称，直接加入 */ history.replaceState(null, '', location.pathname); clientJoin(roomFromLink.toUpperCase()); return; }
     const last = LS.get('nmc_lastroom', null);
@@ -707,6 +724,18 @@
     });
   }
 
+  // 所有可点元素的按下反馈：波纹、短暂发亮、安卓上轻震
+  document.addEventListener('pointerdown', e => {
+    const el = e.target.closest && e.target.closest('button:not(:disabled), .tarot, .pcard.tap, .lcard, .lseat.tgt, .lme.tgt');
+    if (!el) return;
+    const host = el.matches('.pcard, .lcard') ? (el.querySelector('.pface.front') || el) : el;
+    const r = host.getBoundingClientRect();
+    const rp = document.createElement('span'); rp.className = 'ripple';
+    rp.style.left = (e.clientX - r.left) + 'px'; rp.style.top = (e.clientY - r.top) + 'px';
+    host.appendChild(rp); setTimeout(() => rp.remove(), 520);
+    el.classList.remove('tapglow'); void el.offsetWidth; el.classList.add('tapglow');
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* 不支持就算了 */ }
+  }, { passive: true });
   NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
