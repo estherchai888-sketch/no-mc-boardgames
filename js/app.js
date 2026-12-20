@@ -747,9 +747,8 @@
     for (let s = 0; s < st.n; s++) {
       if (s === H.me && !H.auto) continue;
       const v = g.view(st, s), fk = pid + '|' + s;
-      if (v && v.canAct && !v.locked && (B.fails[fk] || 0) < 3) {
-        const ids = botChoose(v);
-        if (!ids) continue;
+      const ids = v && v.canAct && !v.locked && (B.fails[fk] || 0) < 3 ? botChoose(v) : null;
+      if (ids) {
         const err = NMC.doAct(g, st, s, ids);
         if (err) { B.fails[fk] = (B.fails[fk] || 0) + 1; console.warn('机器人' + (s + 1) + '号操作被拒：', err, ids); continue; }
         did = true;
@@ -763,7 +762,7 @@
   function soloPill() {
     let b = document.querySelector('.solopill');
     if (!b) {
-      b = h('button', { class: 'solopill', style: 'position:fixed;right:0;top:42%;z-index:60;padding:6px 7px;border-radius:10px 0 0 10px;font-size:13px;line-height:1.2;opacity:.85;writing-mode:vertical-rl', onclick: soloMenu });
+      b = h('button', { class: 'solopill', style: 'position:fixed;right:0;top:42%;z-index:60;padding:5px 6px;border-radius:10px 0 0 10px;font-size:12px;line-height:1.2;opacity:.8;min-height:0;white-space:nowrap', onclick: soloMenu });
       document.body.appendChild(b);
     }
     b.textContent = '🤖 ' + (H.me + 1) + '号' + (H.auto ? ' 托管中' : '');
