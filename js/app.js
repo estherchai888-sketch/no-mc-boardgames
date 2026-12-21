@@ -409,7 +409,7 @@
       dock: [
         txtBox,
         (optBtns.length || handOpts || confirm) ? h('div', { class: 'card' },
-          !pub ? h('div', { class: 'dim', text: v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
+          !pub ? h('div', { class: 'dim', text: v.note ? v.note : v.locked ? '已确认，等待本阶段结束。' : (v.canAct ? '请选择并确认（确认后不能更改）' : '本阶段你无需操作') }) : null,
           handOpts, selDesc, v.grid ? h('div', { class: 'grid' }, optBtns) : (optBtns.length >= 3 || (optBtns.length === 2 && (v.options || []).filter(o => !o.card && !o.at).every(o => plain(o.label).length <= 6))) ? h('div', { class: 'ogrid' + (optBtns.length >= 3 && (v.options || []).filter(o => !o.card && !o.at).every(o => plain(o.label).length <= 6) ? ' c3' : '') }, optBtns) : optBtns, confirm) : null,
         p.phase.endEarly === 'consensus' && p.onEarly ? h('button', { class: 'wide', style: 'text-align:center', text: (p.phase.earlyMine ? '已同意' : (v.earlyLabel || '提前结束讨论')) + '（' + p.phase.earlyCount + '/' + p.phase.activeCount + '）', disabled: p.phase.earlyMine, onclick: p.onEarly }) : null,
         p.extra || null],

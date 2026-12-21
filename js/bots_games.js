@@ -581,6 +581,8 @@
   };
   const PERSONAS = () => BOT.PERSONAS;
   BR.forest = FO;
+  // 密码电报：选队阶段选过一次就不再反复换队，只等大家点“分好了”
+  BR.decode = Object.assign({}, BR.any, { act: C => (C.st.phase.key === 'team' && C.st.tp[C.s] !== undefined ? null : undefined) });
 
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);
