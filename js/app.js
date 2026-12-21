@@ -871,7 +871,7 @@
       ];
     }
     if (d.gameId === 'forest') {
-      const ids = ['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ', 'JO'].map(x => [x, x === 'JO' ? 'Joker' : { S: '水', H: '火', C: '木' }[x[0]] + x[1]]);
+      const ids = ['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ', 'JO'].map(x => [x, x === 'JO' ? '狐狸' : { S: '水', H: '火', C: '木' }[x[0]] + { K: '象', Q: '虎', J: '鼠' }[x[1]]]);
       return [
         { l: '🤝 互不捕食', a: 'ally', t: () => '我们互不捕食吧？' },
         { l: '❓ 你是什么身份', a: 'ident', t: () => '你是什么身份？' },
