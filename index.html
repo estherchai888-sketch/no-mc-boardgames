@@ -48,7 +48,10 @@
   .cmeta { display:flex; gap:8px; justify-content:space-between; font-size:11px; color:var(--dim); }
   .ctext { font-size:15px; word-break:break-word; }
   .chatquick, .chatto { display:flex; gap:6px; overflow-x:auto; padding:5px 0; align-items:center; white-space:nowrap; }
-  .chatquick:empty { display:none; }
+  .chatquick:empty, .chatpick:empty { display:none; }
+  .chatquick { flex-wrap:wrap; white-space:normal; max-height:124px; overflow-y:auto; }
+  .chip.opt { background:#25344d; border-color:#3d5a88; }
+  .pickgrid { display:flex; flex-wrap:wrap; gap:6px; max-height:150px; overflow-y:auto; }
   .chip { padding:4px 9px; font-size:13px; border-radius:14px; min-height:0; flex:none; }
   .chatrow { display:flex; gap:6px; } .chatrow input { flex:1; } .chatrow button { flex:none; }
   /* 文字效果 */
@@ -391,10 +394,10 @@
 <script src="js/games/forest.js?v=20261220v"></script>
 <script src="js/games/lockdown_map.js?v=20261220v"></script>
 <script src="js/games/lockdown.js?v=20261220v"></script>
-<script src="js/bots.js?v=20261221a"></script>
-<script src="js/bots_games.js?v=20261221a"></script>
+<script src="js/bots.js?v=20261221b"></script>
+<script src="js/bots_games.js?v=20261221b"></script>
 <script src="js/guide.js?v=20261220v"></script>
-<script src="js/app.js?v=20261221a"></script>
+<script src="js/app.js?v=20261221b"></script>
 <script src="js/letterui.js?v=20261220v"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
 </body>

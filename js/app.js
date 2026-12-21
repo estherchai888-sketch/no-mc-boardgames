@@ -631,7 +631,7 @@
       const lc = (H.lastChat = H.lastChat || {});
       if (lc[s] && Date.now() - lc[s] < 400) return;
       lc[s] = Date.now();
-      chatPost(s, d.text, d.to);
+      chatPost(s, d.text, d.to, NMC.bots.cleanAct(d.act));
       return;
     }
     if (d.t === 'leave') {
@@ -663,7 +663,7 @@
     const st = H.st, ph = st.phase, act = H.g.activeSeats(st);
     return {
       t: 'view', you: s, avatars: H.seats.map(x => x.ava), online: H.seats.map((x, i) => i === 0 || !!H.solo || !!x.bot || !!(x.conn && x.conn.open)), isHost: s === 0,
-      chat: (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t })), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
+      chat: (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t })), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), bots: H.seats.map((x, i) => i).filter(i => (H.solo ? i !== s || H.auto : !!H.seats[i].bot)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
       view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
       phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, hideTimer: !!ph.hideTimer, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
@@ -843,13 +843,62 @@
   function clientLeave() { chatHide(); LS.set('nmc_lastroom', null); if (C) { C.alive = false; try { C.peer.destroy(); } catch (e) { /* 忽略 */ } } C = null; S.mode = null; home(); }
 
   // ---------- 聊天框（自由阶段/讨论时跟真人、机器人公聊或私聊，可以翻看整局记录） ----------
-  const QUICK = {
-    lockdown: ['结盟吗？', '你这轮去哪？', '毒气投哪层？', '有多余的水吗？我拿粮换', '别来B501', '别打我'],
-    forest: ['互不捕食？', '你是什么身份？', '给我2血', '大家都别吃我', '谁要和我结盟？'],
-    wolf: ['我是好人', '你投谁？', '我怀疑1号'], dual: ['我是好人', '你投谁？'], onenight: ['我是好人', '你是什么身份？'],
-  };
   function chatHide() { document.querySelectorAll('.chatbtn,.chatpanel,.chatbub').forEach(e => e.remove()); if (S.chat) S.chat.open = false; }
   function chatName(d, s) { const b = d.board && d.board[s]; return b && b.name ? b.name : (s + 1) + '号 ' + (d.names[s] || ''); }
+  // 跟机器人说话用选项：意图和参数都是确定的，机器人一定理解对
+  function chatOpts(d) {
+    const v = d.view || {}, n = d.names.length, me = d.you;
+    const seatCh = () => d.names.map((_, s) => s).filter(s => s !== me).map(s => [s, chatName(d, s)]);
+    if (d.gameId === 'lockdown') {
+      const G = NMC.games.lockdown, M = NMC.lockMap, IN = k => G.IT[k][0] + G.IT[k][1];
+      const my = v.lx && v.lx.my;
+      const mine = my && my.items ? [...new Set(my.items)] : [];
+      const kinds = ['water', 'food', 'pill', 'adren', 'wine', 'gold', 'knife', 'pistol', 'shotgun', 'rope', 'mask', 'rocket', 'bag', 'recycler'];
+      const rooms = M.ids.filter(r => r !== '102').map(r => [r, r + (M.ROOMS[r].name ? ' ' + M.ROOMS[r].name : '')]);
+      return [
+        { l: '🤝 结盟吧', a: 'ally', t: () => '我们结盟吧？' },
+        { l: '❓ 你这轮去哪', a: 'where', t: () => '你这轮打算去哪？' },
+        { l: '❓ 毒气投哪层', a: 'askvote', t: () => '毒气你投哪层？' },
+        { l: '📍 我这轮去…', a: 'claim', p: [['room', '去哪个房间', rooms]], t: x => '我这轮去 ' + x.room + '。' },
+        { l: '🚫 别去…', a: 'avoid', p: [['room', '叫对方别去哪', rooms]], t: x => '别去 ' + x.room + '。' },
+        { l: '☠️ 毒气我投…', a: 'claimvote', p: [['floor', '投哪层', M.FLOORS.map(f => [f, f])]], t: x => '毒气我投 ' + x.floor + '。' },
+        { l: '🔁 我拿…换你的…', a: 'trade', p: [['give', '你拿出什么', mine.map(k => [k, IN(k)])], ['want', '想要对方什么', kinds.map(k => [k, IN(k)])]], t: x => '我用' + IN(x.give) + '换你的' + IN(x.want) + '。', need: mine.length ? null : '你没有道具可以换' },
+        { l: '🙏 送我…', a: 'trade', p: [['want', '想要对方什么', kinds.map(k => [k, IN(k)])]], t: x => '能给我' + IN(x.want) + '吗？' },
+        { l: '😠 威胁', a: 'threat', t: () => '小心点，别撞到我手里。' },
+      ];
+    }
+    if (d.gameId === 'forest') {
+      const ids = ['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ', 'JO'].map(x => [x, x === 'JO' ? 'Joker' : { S: '水', H: '火', C: '木' }[x[0]] + x[1]]);
+      return [
+        { l: '🤝 互不捕食', a: 'ally', t: () => '我们互不捕食吧？' },
+        { l: '❓ 你是什么身份', a: 'ident', t: () => '你是什么身份？' },
+        { l: '🩸 给我…血', a: 'blood', p: [['n', '要几血', [1, 2, 3, 4, 5].map(k => [k, k + '血'])]], t: x => '给我' + x.n + '血吧。' },
+        { l: '🃏 给我…号捕食卡', a: 'card', p: [['n', '要哪张卡', [...Array(n).keys()].map(i => [i + 1, (i + 1) + '号卡'])]], t: x => '把' + x.n + '号捕食卡给我。', priv: true },
+        { l: '🎭 我是…', a: 'claimid', p: [['id', '宣称自己是', ids]], t: x => '我是' + ids.find(y => y[0] === x.id)[1] + '。' },
+        { l: '😠 我要吃你', a: 'threat', t: () => '我要吃你，等着。', priv: true },
+      ];
+    }
+    if (['wolf', 'dual', 'onenight'].includes(d.gameId)) return [
+      { l: '🙋 我是好人', a: 'good', t: () => '我是好人。' },
+      { l: '👉 我怀疑…', a: 'suspect', p: [['t', '怀疑谁', seatCh()]], t: x => '我怀疑' + (x.t + 1) + '号，今天投他。' },
+      { l: '❓ 你投谁', a: 'askvote', t: () => '你投谁？' },
+      { l: '❓ 你是好人吗', a: 'ident', t: () => '你是好人吗？' },
+    ];
+    return [{ l: '👋 打招呼', a: 'greet', t: () => '你好！' }];
+  }
+  function chatPick(o) { // 选项：逐个选参数，选完就发
+    const CS = S.chat;
+    CS.pick = { o, x: {}, i: 0 };
+    if (!o.p || !o.p.length) return chatSendOpt();
+    chatRender(true);
+  }
+  function chatSendOpt() {
+    const CS = S.chat, P = CS.pick; if (!P) return;
+    const act = Object.assign({ a: P.o.a }, P.x);
+    CS.send(P.o.t(P.x), CS.to, act);
+    CS.pick = null; CS.stick = true; chatRender(true);
+  }
+
   function chatSync(d, send) {
     const CS = S.chat || (S.chat = { seen: 0, bub: 0, open: false, to: null });
     if (d.over || !Array.isArray(d.chat)) { chatHide(); return; }
@@ -887,16 +936,18 @@
       p = h('div', { class: 'chatpanel' },
         h('div', { class: 'chathead' }, h('b', { text: '💬 聊天' }), h('span', { class: 'dim chatsub' }), h('button', { class: 'qbtn', text: '收起', onclick: () => { CS.open = false; p.remove(); chatSync(CS.d, CS.send); } })),
         h('div', { class: 'chatlist' }),
-        h('div', { class: 'chatquick' }),
         h('div', { class: 'chatto' }),
+        h('div', { class: 'chatpick' }),
+        h('div', { class: 'chatquick' }),
         h('div', { class: 'chatrow' }, inp, h('button', { class: 'pri', text: '发送', onclick: go })));
       document.body.appendChild(p);
       CS.stick = true;
     }
     chatSync(CS.d, CS.send);
   }
-  function chatRender() {
+  function chatRender(force) {
     const CS = S.chat, d = CS.d, p = document.querySelector('.chatpanel');
+    if (force) { CS.qk = null; CS.toKey = null; }
     if (!p) return;
     const list = p.querySelector('.chatlist');
     const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 30;
@@ -919,21 +970,37 @@
     if (CS.toKey !== toKey) {
       CS.toKey = toKey;
       p.querySelector('.chatto').replaceChildren(h('span', { class: 'dim', text: '发给：' }),
-        h('button', { class: 'chip' + (CS.to === null ? ' sel' : ''), text: '所有人', onclick: () => { CS.to = null; chatRender(); } }),
-        ...others.map(s => h('button', { class: 'chip' + (CS.to === s ? ' sel' : ''), text: '🔒 ' + chatName(d, s), onclick: () => { CS.to = s; chatRender(); } })));
+        h('button', { class: 'chip' + (CS.to === null ? ' sel' : ''), text: '所有人', onclick: () => { CS.to = null; CS.typeAnyway = false; CS.pick = null; chatRender(true); } }),
+        ...others.map(s => h('button', { class: 'chip' + (CS.to === s ? ' sel' : ''), text: '🔒 ' + chatName(d, s), onclick: () => { CS.to = s; CS.typeAnyway = false; CS.pick = null; chatRender(true); } })));
     }
-    const q = QUICK[d.gameId] || [];
-    const qk = d.gameId + '|' + q.length;
+    // 对机器人说话：只出选项；全是机器人的公聊也只出选项；有真人时选项和打字都有
+    const bots = d.bots || [];
+    const toBot = CS.to !== null && bots.includes(CS.to);
+    const allBot = CS.to === null && others.length > 0 && others.every(s => bots.includes(s));
+    const optOnly = (toBot || allBot) && !CS.typeAnyway;
+    p.querySelector('.chatrow').style.display = optOnly ? 'none' : '';
+    const opts = bots.length ? chatOpts(d).filter(o => !(o.priv && CS.to === null)) : [];
+    const P = CS.pick && opts.some(o => o.l === CS.pick.o.l && o.a === CS.pick.o.a) ? CS.pick : (CS.pick = null);
+    const qk = d.gameId + '|' + opts.map(o => o.l + (o.need || '')).join() + '|' + optOnly + '|' + (P ? P.i + JSON.stringify(P.x) : '') + '|' + CS.to;
     if (CS.qk !== qk) {
       CS.qk = qk;
-      p.querySelector('.chatquick').replaceChildren(...q.map(t => h('button', { class: 'chip', text: t, onclick: () => { const i = p.querySelector('.chatin'); i.value = t; i.focus(); } })));
+      const pk = p.querySelector('.chatpick');
+      if (P) {
+        const [key, title, ch] = P.o.p[P.i];
+        pk.replaceChildren(h('div', { class: 'dim', style: 'font-size:12px;margin:4px 0', text: P.o.l + ' · ' + title + '：' }),
+          h('div', { class: 'pickgrid' }, ch.length ? ch.map(([val, lab]) => h('button', { class: 'chip', text: lab, onclick: () => { P.x[key] = val; P.i++; if (P.i >= P.o.p.length) chatSendOpt(); else chatRender(true); } })) : [h('span', { class: 'dim', text: '没有可选的' })]),
+          h('button', { class: 'chip', style: 'margin-top:4px', text: '↩ 取消', onclick: () => { CS.pick = null; chatRender(true); } }));
+      } else pk.replaceChildren();
+      p.querySelector('.chatquick').replaceChildren(...[...(P ? [] : opts.map(o => h('button', { class: 'chip opt', text: o.l, disabled: !!o.need, onclick: () => chatPick(o) }))),
+        optOnly && !P ? h('button', { class: 'chip', text: '⌨️ 打字', onclick: () => { CS.typeAnyway = true; chatRender(true); } }) : null,
+        !optOnly && CS.typeAnyway && (toBot || allBot) ? h('div', { class: 'dim', style: 'font-size:12px', text: '机器人只能大概看懂打字，选项最准。' }) : null].filter(Boolean));
     }
   }
 
   // 房主和加入者共用：根据数据包渲染
   function renderPack(d, isHost) {
     const send = isHost ? (ids => hostDoAct(H.solo ? H.me : 0, ids)) : (ids => C.conn && C.conn.send({ t: 'act', ids }));
-    chatSync(d, isHost ? ((text, to) => chatPost(H.solo ? H.me : 0, text, to)) : ((text, to) => C.conn && C.conn.send({ t: 'chat', text, to })));
+    chatSync(d, isHost ? ((text, to, act) => chatPost(H.solo ? H.me : 0, text, to, NMC.bots.cleanAct(act))) : ((text, to, act) => C.conn && C.conn.send({ t: 'chat', text, to, act })));
     if (d.over) {
       if (!isHost) recordMatch(d.gameId, d.names, d.result, d.matchId);
       return resultScreen(d.gameId, d.names, d.result, isHost

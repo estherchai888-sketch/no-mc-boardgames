@@ -37,6 +37,17 @@
     ['ask', /[?？吗呢]|谁|怎么|有没有/],
   ];
   const intents = t => INTENT.filter(([, re]) => re.test(t)).map(([k]) => k);
+  // 选项发言 → 意图
+  const ACTI = { ally: ['ally'], where: ['where'], vote: ['vote'], avoid: ['avoid'], trade: ['trade'], blood: ['trade'], card: ['trade'], threat: ['threat'], ident: ['ident'], greet: ['greet'], askvote: ['vote'], claim: [], claimvote: [], claimid: [], good: [], suspect: [] };
+  // 选项发言的白名单和参数清洗（房主收到后调用）
+  function cleanAct(a) {
+    if (!a || typeof a !== 'object' || !ACTI[a.a]) return null;
+    const o = { a: a.a };
+    ['room', 'floor', 'give', 'want', 'id'].forEach(k => { if (a[k] !== undefined && a[k] !== null) o[k] = String(a[k]).slice(0, 12); });
+    ['n', 't'].forEach(k => { if (Number.isInteger(a[k]) && a[k] >= 0 && a[k] < 100) o[k] = a[k]; });
+    if (o.a === 'claim' && o.room) o.claim = o.room;
+    return o;
+  }
 
   // ---------- 主循环 ----------
   // W：{ g, st, mind(s) -> 机器人心智或 null（真人在操作）, chat: [{id,s,to,text,t,meta}], now, pace, say(s,text,to,meta), act(s,ids)->err, B: {} }
@@ -181,7 +192,9 @@
     if (C.brain.note) C.brain.note(C, m, tg);
     if (fromBot && !mentioned) return;
     if (fromBot && mem.phSaid > 8) return; // 机器人之间别聊个没完
-    const it = intents(m.text);
+    // 玩家用“选项”发的话：意图是确定的，不用猜关键词
+    const A = m.meta && m.meta.a ? m.meta : null;
+    const it = A ? (ACTI[A.a] || []) : intents(m.text);
     if (!mentioned) {
       // 公开的问题：最多两个机器人接话；对“大家”说的结盟/和平，每个机器人都会默默表态（记在心里）
       if (!it.length) return;
@@ -257,5 +270,5 @@
   BR.wolf = talkBrain(); BR.dual = talkBrain(); BR.onenight = talkBrain();
 
   if (typeof module !== 'undefined') module.exports = NMC;
-  NMC.bots = { PERSONAS, KEYS, assign, newMind, step, isTalk, BR, refs, intents, reply, pick, chance, lines, wpick };
+  NMC.bots = { PERSONAS, KEYS, assign, newMind, step, isTalk, cleanAct, ACTI, BR, refs, intents, reply, pick, chance, lines, wpick };
 })(typeof window !== 'undefined' ? window : globalThis);

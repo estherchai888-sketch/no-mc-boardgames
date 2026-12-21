@@ -71,6 +71,17 @@ for (const [id, n] of [['wolf', 3], ['wolf', 8], ['onenight', 3], ['bid', 4], ['
   assert(rep.length >= 1, '3号应该私聊回复');
   console.log('私聊回复：' + rep.slice(0, 2).map(m => m.text).join(' / '));
 }
+// 3b) 选项发言：意图确定，被私聊的机器人一定回话
+{
+  let asked = 0;
+  const W = world('forest', 9, [0], (W) => {
+    if (!asked && W.st.phase.key === 'free') { asked = W.seq + 1; W.chat.push({ id: ++W.seq, s: 0, to: 4, text: '你是什么身份？', t: W.now, meta: B.cleanAct({ a: 'ident' }) }); W.chat.push({ id: ++W.seq, s: 0, to: 4, text: '给我2血吧。', t: W.now, meta: B.cleanAct({ a: 'blood', n: 2 }) }); }
+  });
+  const rep = W.chat.filter(m => m.id > asked && m.s === 4 && m.to === 0);
+  assert(rep.length >= 2, '选项发言应得到两条私聊回复，实际 ' + rep.length);
+  assert.strictEqual(B.cleanAct({ a: 'hack' }), null);
+  console.log('选项发言回复：' + rep.map(m => m.text).join(' / '));
+}
 // 4) 森林之战：真人和合作派签协议，合作派之后不会捕食他
 {
   let n = 0, bad = 0;
