@@ -5,14 +5,14 @@
   const NMC = root.NMC;
   const R = NMC.rng;
   const heads = c => (c === 55 ? 7 : c % 11 === 0 ? 5 : c % 10 === 0 ? 3 : c % 5 === 0 ? 2 : 1);
-  const LIMIT = 66, MAXDEAL = 6;
+  const LIMIT = 66, MAXDEAL = 6, SHOWSEC = 7; // 亮牌结果停留7秒自动继续（大家都点“继续”会更快）
   const G = { id: 'bull', name: '别吃牛头', min: 2, max: 10, desc: '所有人同时暗出一张牌，按大小接到桌上4排里。谁放下某排第6张，就要吃掉前5张和上面的牛头。牛头最少的人胜。2人时网页加一个幽灵玩家搅局。约15分钟。', heads };
   const bc = c => ({ k: 'bull' + heads(c), big: String(c), name: '🐮' + heads(c) });
 
   G.setup = function (names) {
     const n = names.length;
     const ghost = n === 2 ? 1 : 0;
-    const st = { game: 'bull', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, ghost, N: n + ghost, max: 10 * (n + ghost) + 4, bulls: Array(n + ghost).fill(0), deal: 0, q: [], played: null };
+    const st = { game: 'bull', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, ghost, N: n + ghost, max: 10 * (n + ghost) + 4, bulls: Array(n + ghost).fill(0), deal: 0, q: [], played: null, ev: [], evn: 0 };
     NMC.pub(st, '本局用 1-' + st.max + ' 号牌' + (ghost ? '，另有一个{b:幽灵玩家}一起出牌（不算赢家）' : '') + '。');
     newDeal(st);
     return st;
@@ -29,7 +29,7 @@
     newRound(st);
   }
   function newRound(st) {
-    st.round++; st.played = null;
+    st.round++; st.played = null; st.ev = [];
     NMC.newPhase(st, 'play', { label: '第' + st.deal + '手 · 第' + st.round + '/10张', seconds: 300, hideTimer: true, endEarly: 'all' });
   }
   const rowHeads = r => r.reduce((a, c) => a + heads(c), 0);
@@ -42,6 +42,10 @@
     v.table = st.rows.map((r, i) => ({ label: '第' + (i + 1) + '排 {r:' + rowHeads(r) + '头}' + (r.length === 5 ? ' {y:满5}' : ''), hl: r.length === 5, cards: r.map(bc) }))
       .concat([...Array(st.N).keys()].filter(t => t < st.n || st.ghost).map(t => ({ player: t < st.n ? t : undefined, label: (t < st.n ? '' : '👻幽灵 ') + '{r:' + st.bulls[t] + '头}' + (ph.key === 'play' && t < st.n ? (ph.acts[t] ? ' {g:✓已出}' : ' …思考中') : '') + (st.played && st.played[t] ? ' · 出{b:' + st.played[t] + '}' : '') })));
     if (ph.key !== 'play' && st.hands[s] && st.hands[s].length) v.cards = st.hands[s].map(c => Object.assign(bc(c), { open: true }));
+    v.lx = { me: s, n: st.n, N: st.N, ghost: st.ghost, deal: st.deal, round: st.round, maxDeal: MAXDEAL, limit: LIMIT, max: st.max, phase: st.over ? 'over' : ph.key,
+      rows: st.rows.map(r => r.slice()), hand: (st.hands[s] || []).slice(), bulls: st.bulls.slice(), played: st.played ? st.played.slice() : null,
+      acted: [...Array(st.n).keys()].map(t => ph.key === 'play' ? ph.acts[t] !== undefined : ph.key === 'show' ? !!ph.early[t] : false),
+      mine: ph.key === 'play' && ph.acts[s] ? +ph.acts[s][0].slice(1) : null, ev: st.ev.slice(), evn: st.evn, pick: ph.key === 'pick' ? st.q[0] : null, showSec: SHOWSEC };
     if (st.over) return v;
     if (ph.key === 'play') {
       v.canAct = true;
@@ -69,6 +73,7 @@
     const it = st.q.shift();
     const h = rowHeads(st.rows[ri]);
     st.bulls[it.s] += h;
+    st.ev.push({ s: it.s, c: it.c, row: ri, ate: h, low: true, cards: st.rows[ri].slice() });
     NMC.pub(st, nm(st, it.s) + ' 的 ' + it.c + ' 太小，{r:吃掉第' + (ri + 1) + '排 ' + h + '头}');
     st.rows[ri] = [it.c];
   }
@@ -87,11 +92,13 @@
       if (row.length === 5) {
         const h = rowHeads(row);
         st.bulls[it.s] += h;
+        st.ev.push({ s: it.s, c: it.c, row: best, ate: h, cards: row.slice() });
         NMC.pub(st, nm(st, it.s) + ' 的 ' + it.c + ' 是第' + (best + 1) + '排第6张，{shake:{r:吃掉 ' + h + ' 头}}');
         st.rows[best] = [it.c];
-      } else row.push(it.c);
+      } else { row.push(it.c); st.ev.push({ s: it.s, c: it.c, row: best, ate: 0 }); }
     }
-    NMC.newPhase(st, 'show', { kind: 'public', label: '第' + st.round + '张结果', seconds: 300, hideTimer: true, endEarly: 'consensus' });
+    st.evn++;
+    NMC.newPhase(st, 'show', { kind: 'public', label: '第' + st.round + '张结果', seconds: SHOWSEC, hideTimer: true, endEarly: 'consensus' });
   }
   G.endPhase = function (st) {
     const ph = st.phase;

@@ -203,6 +203,7 @@
       h('b', { text: '第' + lx.round + '局' }), h('span', { class: 'dim', text: '目标 💌' + lx.goal }),
       h('span', { class: 'timer', id: 'timer' }),
       h('button', { class: 'qbtn', text: '📊', title: '算牌条与战报', onclick: () => drawer(lx, p.log) }),
+      NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
       h('button', { class: 'qbtn', text: '📖 规则', onclick: manual }));
 
     show(h('div', { class: 'lx' }, bar, top, table, meRow, dock));
