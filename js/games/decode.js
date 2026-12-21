@@ -1,6 +1,6 @@
 // 密码电报（2-8人）：机制参考《截码战》。每队有4个编号的密词，加密员每轮拿到一个三位暗号（如 3-1-4），
 // 用三条提示让队友猜出暗号，同时别让对手破译。拦截对手2次获胜，自己失误2次落败。
-// 人数自适应：4人以上分两队对抗；2-3人变成合作模式，全队一起撑过6轮，失误2次就输，而且提示不能和以前重复。
+// 人数自适应：4人以上分两队对抗（开局先自己选队，没选的系统补齐，每队至少2人）；2-3人变成合作模式，全队一起撑过6轮，失误2次就输，而且提示不能和以前重复。
 (function (root) {
   const NMC = root.NMC;
   const R = NMC.rng;
@@ -8,20 +8,37 @@
   for (let a = 1; a <= 4; a++) for (let b = 1; b <= 4; b++) for (let c = 1; c <= 4; c++) if (a !== b && b !== c && a !== c) CODES.push('' + a + b + c);
   const TN = ['{b:蓝队}', '{r:红队}'];
   const fmt = c => c.split('').join('-');
-  const G = { id: 'decode', name: '密码电报', min: 2, max: 8, netOnly: true, desc: '每队4个编号密词。加密员给三条提示，让队友猜出三位暗号，同时别被对手破译。4人起两队对抗，2-3人一起合作闯关。约20分钟。' };
+  const G = { id: 'decode', name: '密码电报', min: 2, max: 8, netOnly: true, desc: '每队4个编号密词。加密员给三条提示，让队友猜出三位暗号，同时别被对手破译。4人起自己选队、两队对抗，2-3人一起合作闯关。约20分钟。' };
 
   G.setup = function (names) {
     const n = names.length;
     const coop = n < 4;
-    const teams = coop ? [[...Array(n).keys()]] : [[...Array(n).keys()].filter(s => s % 2 === 0), [...Array(n).keys()].filter(s => s % 2 === 1)];
+    const teams = coop ? [[...Array(n).keys()]] : null;
     const pairs = R.shuffle([].concat(...Object.values(NMC.WORDS)));
-    const kw = teams.map((_, T) => pairs.slice(T * 4, T * 4 + 4).map(p => R.pick(p)));
-    const st = { game: 'decode', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, coop, teams, kw, int: [0, 0], mis: [0, 0], hist: teams.map(() => []), round: 0, maxRound: coop ? 6 : 8, rd: null };
-    NMC.pub(st, coop ? '{y:合作模式}：全队一起撑过6轮。猜错暗号2次就输。提示不能和以前用过的重复。' : '{y:两队对抗}：' + teams.map((t, T) => TN[T] + ' ' + t.map(s => NMC.seatShort(s)).join('、')).join('，') + '。拦截对手2次胜，自己失误2次负。');
-    newRound(st);
+    const kw = [0, 1].slice(0, coop ? 1 : 2).map(T => pairs.slice(T * 4, T * 4 + 4).map(p => R.pick(p)));
+    const st = { game: 'decode', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, coop, teams, kw, int: [0, 0], mis: [0, 0], hist: [0, 1].slice(0, coop ? 1 : 2).map(() => []), round: 0, maxRound: coop ? 6 : 8, rd: null, tp: {} };
+    if (coop) { NMC.pub(st, '{y:合作模式}：全队一起撑过6轮。猜错暗号2次就输。提示不能和以前用过的重复。'); newRound(st); }
+    else {
+      NMC.pub(st, '{y:两队对抗}：先自己选队。选了还能改，大家都点“分好了”就开局。');
+      NMC.newPhase(st, 'team', { label: '选队', seconds: 300, hideTimer: true, endEarly: 'consensus' });
+    }
     return st;
   };
-  const teamOf = (st, s) => st.teams.findIndex(t => t.includes(s));
+  const teamOf = (st, s) => (st.teams ? st.teams.findIndex(t => t.includes(s)) : -1);
+  const TP = ['t0', 't1', 'tr'];
+  const TPL = ['{b:蓝队}', '{r:红队}', '随便'];
+  const tpIdx = (st, s) => (st.tp[s] === 0 ? 0 : st.tp[s] === 1 ? 1 : st.tp[s] === 'r' ? 2 : -1);
+  // 选队结束：没选和选“随便”的补到人少的队；哪队不足2人，就从另一队随机调人过去
+  function makeTeams(st) {
+    const t = [[], []], rest = [];
+    for (let s = 0; s < st.n; s++) (st.tp[s] === 0 || st.tp[s] === 1 ? t[st.tp[s]] : rest).push(s);
+    R.shuffle(rest).forEach(s => t[t[0].length <= t[1].length ? 0 : 1].push(s));
+    const moved = [];
+    [0, 1].forEach(T => { while (t[T].length < 2) { const s = R.pick(t[1 - T]); t[1 - T].splice(t[1 - T].indexOf(s), 1); t[T].push(s); moved.push([s, T]); } });
+    st.teams = t.map(x => x.sort((a, b) => a - b));
+    moved.forEach(([s, T]) => NMC.pub(st, TN[T] + '人不够，系统把 ' + NMC.seatShort(s) + ' 调了过去'));
+    NMC.pub(st, '{y:分队完成}：' + st.teams.map((x, T) => TN[T] + ' ' + x.map(s => NMC.seatShort(s)).join('、')).join('，') + '。拦截对手2次胜，自己失误2次负。');
+  }
   function newRound(st) {
     st.round++;
     const r = st.round;
@@ -33,15 +50,29 @@
     const k = st.phase.key;
     if (k === 'clue') return st.rd.map(x => x.enc);
     if (k === 'icpt' || k === 'dec') return st.rd.map(x => x.gss);
-    if (k === 'show') return [...Array(st.n).keys()];
+    if (k === 'show' || k === 'team') return [...Array(st.n).keys()];
     return [];
   };
-  G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: st.coop ? [] : [TN[teamOf(st, s)].replace(/[{}a-z:]/g, '')] }));
+  G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: st.coop ? [] : !st.teams ? (tpIdx(st, s) >= 0 ? [TPL[tpIdx(st, s)].replace(/[{}a-z:]/g, '')] : []) : [TN[teamOf(st, s)].replace(/[{}a-z:]/g, '')] }));
 
   const used = (st, T) => [].concat(...st.hist[T].map(h => h.clues));
   G.view = function (st, s) {
     const ph = st.phase, T = teamOf(st, s);
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '', compact: true };
+    if (ph.key === 'team') {
+      const mine = tpIdx(st, s), seats = i => [...Array(st.n).keys()].filter(x => tpIdx(st, x) === i).map(x => NMC.seatShort(x) + (x === s ? '（你）' : ''));
+      v.info = TPL.map((l, i) => l + '：' + (seats(i).join('、') || '—'));
+      const none = seats(-1);
+      if (none.length) v.info.push('还没选：' + none.join('、'));
+      const c = [0, 1].map(T => seats(T).length);
+      if (c[0] + c[1] === st.n && Math.min(c[0], c[1]) < 2) v.info.push('{r:每队至少要2人}，开局时系统会从人多的队随机调人。');
+      v.canAct = true; v.locked = false; v.selected = null;
+      v.options = TP.map((id, i) => ({ id: i === mine ? 'cur' + i : id, label: i === mine ? '✓ 你在' + TPL[i].replace(/[{}a-z:]/g, '') : i === 2 ? '随便，系统帮我分' : '加入' + TPL[i], disabled: i === mine }));
+      v.note = '选了还能改。大家都点“分好了，开局”就开始。';
+      v.hint = '和想组队的人商量好，各自选同一队。没选的人和选“随便”的人，开局时补到人少的一队。';
+      v.earlyLabel = '分好了，开局';
+      return v;
+    }
     v.info.push('{y:你们的密词}　' + st.kw[T].map((w, i) => '①②③④'[i] + w).join('　'));
     st.teams.forEach((t, U) => {
       const name = st.coop ? '记录' : TN[U] + (U === T ? '（你们）' : '');
@@ -77,7 +108,15 @@
     return v;
   };
   G.act = function (st, s, ids) {
-    const ph = st.phase, T = teamOf(st, s), me = st.rd[T];
+    const ph = st.phase;
+    if (ph.key === 'team') {
+      const i = TP.indexOf(ids[0]);
+      if (i < 0) return '无效选择';
+      const v = i === 2 ? 'r' : i;
+      if (st.tp[s] !== v) { st.tp[s] = v; ph.early = {}; } // 有人换队，大家重新确认
+      return null;
+    }
+    const T = teamOf(st, s), me = st.rd[T];
     if (ph.key === 'clue') {
       if (me.enc !== s) return '你不是加密员';
       const cl = ids.slice(1).map(x => String(x).trim());
@@ -100,6 +139,7 @@
   G.endPhase = function (st) {
     const ph = st.phase;
     if (st.over) return;
+    if (ph.key === 'team') { makeTeams(st); return newRound(st); }
     if (ph.key === 'clue') {
       st.rd.forEach(x => { if (!x.clues) { x.clues = ['（空）', '（空）', '（空）']; NMC.pub(st, NMC.seatShort(x.enc) + ' 掉线太久，没写提示'); } });
       st.rd.forEach((x, U) => NMC.pub(st, (st.coop ? '' : TN[U]) + '提示：' + x.clues.join(' / ')));

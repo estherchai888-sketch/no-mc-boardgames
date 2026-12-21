@@ -11,12 +11,15 @@
     NMC.newPhase(st, 'over', { kind: 'public', label: '对局结束', seconds: 0 });
     return null;
   }
+  // 棋盘标题上的回合提示，非自己回合时棋盘变暗、点了会提示“还没轮到你”
+  const turnTag = (st, s) => (st.over ? '' : s === st.cur ? '　{glow:▶ 轮到你}' : '　⏳对手思考中…');
+  const waitCls = (st, s) => (!st.over && st.phase.key === 'turn' && s !== st.cur ? ' wait' : '');
   const xy = (i, w) => '(' + (i % w + 1) + ',' + (Math.floor(i / w) + 1) + ')';
 
   // ---------------- 五子棋 ----------------
   {
     const N = 15;
-    const G = { id: 'gomoku', name: '五子棋', min: 2, max: 2, openInfo: true, desc: '黑白轮流落子，先把五颗同色棋子连成一条线（横、竖、斜都行）的人胜。黑棋先走。约10分钟。' };
+    const G = { id: 'gomoku', name: '五子棋', min: 2, max: 2, openInfo: true, botMinMs: 1500, desc: '黑白轮流落子，先把五颗同色棋子连成一条线（横、竖、斜都行）的人胜。黑棋先走。约10分钟。' };
     G.setup = function (names) {
       const st = { game: 'gomoku', n: 2, names: names.slice(0, 2), log: [], priv: {}, over: false, result: null, bd: Array(N * N).fill(0), black: R.int(2), last: -1, moves: 0, line: [] };
       st.cur = st.black;
@@ -41,9 +44,9 @@
       const ph = st.phase, my = ph.key === 'turn' && s === st.cur && !st.over;
       const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
       const me = s === 0 || s === 1 ? col(st, s) : 0;
-      v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' 对 ' + CE[2] + NMC.seatShort(1 - st.black) + ' · 第' + (st.moves + 1) + '手', w: N, h: N, style: 'go', cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : '') + (i === st.last ? ' last' : '') + (st.line.includes(i) ? ' win' : '')) }];
+      v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' 对 ' + CE[2] + NMC.seatShort(1 - st.black) + ' · 第' + (st.moves + 1) + '手' + (me ? turnTag(st, s) : ''), w: N, h: N, style: 'go' + waitCls(st, s), cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : '') + (i === st.last ? ' last' : '') + (st.line.includes(i) ? ' win' : '')) }];
       if (st.over) return v;
-      if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; return v; }
+      if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; if (me) v.waitMsg = '还没轮到你，等对手落子'; return v; }
       v.hint = '你执' + CE[me] + '：点空位选中，再点一次落子。先连成五颗的人胜。';
       st.bd.forEach((c, i) => { if (!c) v.options.push({ id: 'm' + i, at: 'bd0_' + i, label: '落子 ' + xy(i, N) }); });
       return v;
@@ -75,7 +78,7 @@
   // ---------------- 黑白棋 ----------------
   {
     const N = 8;
-    const G = { id: 'reversi', name: '黑白棋', min: 2, max: 2, openInfo: true, desc: '落子时要把对方的棋子夹在中间，被夹住的全部翻成你的颜色。下满或双方都不能走时，棋子多的人胜。约15分钟。' };
+    const G = { id: 'reversi', name: '黑白棋', min: 2, max: 2, openInfo: true, botMinMs: 1500, desc: '落子时要把对方的棋子夹在中间，被夹住的全部翻成你的颜色。下满或双方都不能走时，棋子多的人胜。约15分钟。' };
     const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
     function flips(bd, i, c) {
       if (bd[i]) return [];
@@ -106,9 +109,10 @@
       const ph = st.phase, my = ph.key === 'turn' && s === st.cur && !st.over;
       const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
       const lm = my ? moves(st.bd, col(st, s)) : [];
-      v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' {b:' + cnt(st, 1) + '}　' + CE[2] + NMC.seatShort(1 - st.black) + ' {b:' + cnt(st, 2) + '}', w: N, h: N, style: 'rev', cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : lm.includes(i) ? 'hint' : '') + (i === st.last ? ' last' : '') + (st.flipped.includes(i) ? ' flip' : '')) }];
+      const seated = s === 0 || s === 1;
+      v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' {b:' + cnt(st, 1) + '}　' + CE[2] + NMC.seatShort(1 - st.black) + ' {b:' + cnt(st, 2) + '}' + (seated ? turnTag(st, s) : ''), w: N, h: N, style: 'rev' + waitCls(st, s), cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : lm.includes(i) ? 'hint' : '') + (i === st.last ? ' last' : '') + (st.flipped.includes(i) ? ' flip' : '')) }];
       if (st.over) return v;
-      if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; return v; }
+      if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; if (seated) v.waitMsg = '还没轮到你，等对手落子'; return v; }
       v.hint = '你执' + CE[col(st, s)] + '：小圆点是能下的位置。落子要夹住对方的棋子，夹住的都会翻面。';
       lm.forEach(i => v.options.push({ id: 'm' + i, at: 'bd0_' + i, label: '落子 ' + xy(i, N) + '，翻 ' + flips(st.bd, i, col(st, s)).length + ' 颗' }));
       return v;
@@ -145,7 +149,7 @@
   // ---------------- 炸飞机 ----------------
   {
     const N = 10, PLANES = 3;
-    const G = { id: 'planes', name: '炸飞机', min: 2, max: 2, desc: '各自在10×10的海域里藏3架飞机，轮流往对方海域开炮。打中机头就击落整架飞机，先击落对方全部飞机的人胜。约15分钟。' };
+    const G = { id: 'planes', name: '炸飞机', min: 2, max: 2, botMinMs: 1500, desc: '各自在10×10的海域里藏3架飞机，轮流往对方海域开炮。打中机头就击落整架飞机，先击落对方全部飞机的人胜。约15分钟。' };
     // 机头朝上时各格相对机头的位置：机头、机翼5格、机身、机尾3格，共10格
     const SHAPE = [[0, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [0, 2], [-1, 3], [0, 3], [1, 3]];
     const DIRN = ['朝上', '朝下', '朝左', '朝右'];
@@ -214,11 +218,11 @@
         return v;
       }
       const o = 1 - s;
-      v.boards = [{ label: '对手海域 击落{r:' + st.kills[s] + '}/' + PLANES, w: N, h: N, style: 'sea', cells: enemyCells(st, s) },
+      v.boards = [{ label: '对手海域 击落{r:' + st.kills[s] + '}/' + PLANES + (ph.key === 'turn' ? turnTag(st, s) : ''), w: N, h: N, style: 'sea' + waitCls(st, s), cells: enemyCells(st, s) },
         { label: '我方 被落' + st.kills[o] + '/' + PLANES, w: N, h: N, style: 'sea sm', cells: ownCells(st, s) }];
       if (st.over) { v.boards[0].cells = ownCells(st, o).map((c, i) => enemyCells(st, s)[i] || c); return v; }
       if (ph.key !== 'turn') return v;
-      if (s !== st.cur) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 开炮。'; return v; }
+      if (s !== st.cur) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 开炮。'; v.waitMsg = '还没轮到你，等对手开炮'; return v; }
       v.canAct = true;
       v.hint = '点对手海域一格，再点一次开炮。橙=机身，红=机头击落。';
       for (let i = 0; i < N * N; i++) if (!st.shots[s][i]) v.options.push({ id: 'f' + i, at: 'bd0_' + i, label: '炮击 ' + xy(i, N) });

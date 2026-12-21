@@ -61,7 +61,8 @@
     // 2) 出手：每次局面变化后先停一会儿
     const key = st.phaseId + '|' + (W.ver || 0);
     if (B.key !== key) { B.key = key; B.since = W.now; return changed; }
-    if (W.now - B.since < W.pace) return changed;
+    // 双人棋类：对手落子后至少停 botMinMs，免得机器人“抢着下”、看起来像拼手速
+    if (W.now - B.since < Math.max(W.pace, g.botMinMs || 0)) return changed;
     const ph = st.phase, pid = st.phaseId, act = g.activeSeats(st);
     const together = ph.kind === 'private' && act.length > 1;
     for (let s = 0; s < st.n; s++) {
