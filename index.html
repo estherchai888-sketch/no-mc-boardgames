@@ -117,6 +117,10 @@
 .bc.last::before { content:''; position:absolute; left:40%; top:40%; width:20%; height:20%; border-radius:50%; background:#e74c3c; z-index:2; }
 .bc.hint::after { inset:38%; background:#ffffff55; }
 .bc.win { box-shadow:inset 0 0 0 2px #ffd166; }
+.bc.rk::after { inset:10%; border-radius:30%; background:radial-gradient(circle at 35% 30%, #a39a8c, #5b5247 70%); box-shadow:0 1px 2px #0008; }
+.bc.sh::after { outline:2px solid #4fc3f7; outline-offset:1px; }
+.bc.fx { animation:sgfx .9s ease; } @keyframes sgfx { 0% { background-color:#ffd166cc; } 100% { background-color:transparent; } }
+.bc.tgt::after { outline:2px dashed #ff7a59; outline-offset:1px; }
 .bc.tap { cursor:pointer; } .bd.go .bc.tap:hover, .bd.rev .bc.tap:hover { filter:brightness(1.12); }
 .bc.sel { box-shadow:inset 0 0 0 3px #ffd166; z-index:3; } .bd.go .bc.sel::after, .bd.rev .bc.sel::after { background:#ffd16699; inset:20%; }
 .bd.sea .bc.p { background:#9aa7b8; } .bd.sea .bc.ph { background:#5b6475; }
@@ -399,24 +403,26 @@
 <script src="js/games/coup.js?v=20261220v"></script>
 <script src="js/games/quick.js?v=20261220v"></script>
 <script src="js/games/party.js?v=20261220v"></script>
-<script src="js/games/coda.js?v=20261220v"></script>
+<script src="js/games/coda.js?v=20261221c"></script>
 <script src="js/games/bull.js?v=20261220v"></script>
 <script src="js/games/decode.js?v=20261220v"></script>
 <script src="js/games/gems.js?v=20261220v"></script>
 <script src="js/games/scout.js?v=20261220v"></script>
 <script src="js/games/skull.js?v=20261220v"></script>
-<script src="js/games/duel.js?v=20261221t"></script>
+<script src="js/games/duel.js?v=20261221m"></script>
+<script src="js/games/skillgomoku.js?v=20261221k"></script>
 <script src="js/games/go.js?v=20261221t"></script>
 <script src="js/games/forest.js?v=20261220v"></script>
 <script src="js/games/lockdown_map.js?v=20261220v"></script>
 <script src="js/games/lockdown.js?v=20261220v"></script>
-<script src="js/bots.js?v=20261221t"></script>
-<script src="js/bots_games.js?v=20261221t"></script>
-<script src="js/guide.js?v=20261221t"></script>
-<script src="js/app.js?v=20261221t"></script>
+<script src="js/bots.js?v=20261221m"></script>
+<script src="js/bots_games.js?v=20261221m"></script>
+<script src="js/guide.js?v=20261221m"></script>
+<script src="js/app.js?v=20261221m"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261220v"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
 <script src="js/stratui.js?v=20261221s"></script>
+<script src="js/codaui.js?v=20261221c"></script>
 </body>
 </html>
