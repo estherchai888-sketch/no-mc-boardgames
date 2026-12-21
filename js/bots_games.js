@@ -339,7 +339,8 @@
   const fWeak = (st, me) => fAlive(st).filter(t => t !== me).sort((a, b) => st.hp[a] - st.hp[b])[0];
   const fnm = (st, t) => st.pos[t] + '号' + st.names[t];
   const SUITN = { S: '水', H: '火', C: '木' };
-  const idTxt = x => (x === 'JO' ? 'Joker' : SUITN[x[0]] + x[1]);
+  const ANIN = { K: '象', Q: '虎', J: '鼠' };
+  const idTxt = x => (x === 'JO' ? '狐狸' : SUITN[x[0]] + ANIN[x[1]]);
   const fakeId = real => pick(['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ'].filter(x => x !== real));
 
   // 鹰眼看到的身份
@@ -371,7 +372,7 @@
     const key = mem.obs.length + '|' + (st.eyeNotes[me] || []).length;
     if (mem.cKey === key && mem.cand) return mem.cand;
     const kn = {};
-    (st.eyeNotes[me] || []).forEach(line => { const m = line.match(/^(.*)\(\d+号\) 的身份是 (.+)$/); if (!m) return; const t = st.names.indexOf(m[1]); if (t < 0) return; const x = m[2]; const id = /Joker/.test(x) ? 'JO' : (/水/.test(x) ? 'S' : /火/.test(x) ? 'H' : /木/.test(x) ? 'C' : '') + (x.match(/·([KQJ])/) || [])[1]; if (ALLID.includes(id)) kn[t] = id; });
+    (st.eyeNotes[me] || []).forEach(line => { const m = line.match(/^(.*)\(\d+号\) 的身份是 (.+)$/); if (!m) return; const t = st.names.indexOf(m[1]); if (t < 0) return; const x = m[2]; const id = /狐狸/.test(x) ? 'JO' : (/水/.test(x) ? 'S' : /火/.test(x) ? 'H' : /木/.test(x) ? 'C' : '') + ({ 象: 'K', 虎: 'Q', 鼠: 'J' }[(x.match(/[象虎鼠]/) || [])[0]] || ''); if (ALLID.includes(id)) kn[t] = id; });
     const cand = [...Array(st.n).keys()].map(t => (t === me ? [st.id[me]] : kn[t] ? [kn[t]] : ALLID.filter(x => x !== st.id[me])));
     for (let it = 0; it < 12; it++) {
       let ch = false;
@@ -581,6 +582,52 @@
   };
   const PERSONAS = () => BOT.PERSONAS;
   BR.forest = FO;
+  // 密码电报：选队阶段选过一次就不再反复换队，只等大家点“分好了”
+  BR.decode = Object.assign({}, BR.any, { act: C => (C.st.phase.key === 'team' && C.st.tp[C.s] !== undefined ? null : undefined) });
+
+  // 技能五子棋：引擎里自带的棋力（只看公开棋盘）
+  BR.sgomoku = Object.assign({}, BR.any, { act(C) { const id = C.g.ai && C.g.ai(C.st, C.s); return id ? [id] : undefined; } });
+
+  // =====================================================================
+  // 围棋：选9路、按 go.js 里的简单棋力落子、点目时同意
+  // =====================================================================
+  BR.go = Object.assign({}, BR.any, {
+    act(C) {
+      const st = C.st, k = st.phase.key;
+      if (k === 'size') return ['z9'];
+      if (k === 'score') return ['agree'];
+      if (k === 'turn') return [C.g.botMove(st, C.s)];
+      return undefined;
+    },
+  });
+
+  // =====================================================================
+  // 中国象棋、国际象棋、飞行棋：轮到自己才动，棋类用搜索算一步再拆成几次点击
+  // =====================================================================
+  function boardBrain() {
+    return Object.assign({}, BR.any, {
+      act(C) {
+        const { st, g, v } = C;
+        if (!v.canAct || !g.aiMove) return null;
+        if (st.promo) return ['qQ'];
+        const m = g.aiMove(st, 3);
+        if (!m) return null;
+        const clicks = g.aiClicks(st, m);
+        C.mem.q = clicks.slice(1);
+        return [clicks[0]];
+      },
+    });
+  }
+  BR.xiangqi = boardBrain(); BR.chess = boardBrain();
+  BR.ludo = Object.assign({}, BR.any, {
+    act(C) {
+      const { st, g, v, s } = C;
+      if (!v.canAct) return null;
+      if ((v.options || []).some(o => o.id === 'roll')) return ['roll'];
+      const k = g.aiPick(st, s, C.P.aggr);
+      return k === null ? null : ['m' + k];
+    },
+  });
 
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);
