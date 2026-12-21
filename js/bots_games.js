@@ -584,5 +584,8 @@
   // 密码电报：选队阶段选过一次就不再反复换队，只等大家点“分好了”
   BR.decode = Object.assign({}, BR.any, { act: C => (C.st.phase.key === 'team' && C.st.tp[C.s] !== undefined ? null : undefined) });
 
+  // 技能五子棋：引擎里自带的棋力（只看公开棋盘）
+  BR.sgomoku = Object.assign({}, BR.any, { act(C) { const id = C.g.ai && C.g.ai(C.st, C.s); return id ? [id] : undefined; } });
+
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);
