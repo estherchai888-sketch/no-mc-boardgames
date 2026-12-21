@@ -67,59 +67,81 @@
   .bx .sgo.timer { position:relative; overflow:hidden; } .bx .sgo.timer::before { content:''; position:absolute; left:0; top:0; bottom:0; width:100%; background:rgba(255,255,255,.28); transform-origin:left; animation:bcount var(--t,7s) linear forwards; } @keyframes bcount { to { transform:scaleX(0); } }
   .bx .sgo span { position:relative; }
 
-  /* ===== 宝石商会：深色丝绒柜台 ===== */
+  /* ===== 宝石商会：珠宝行柜台。卡=明码标价的大宝石，币=有名字的纸钞，贵客=VIP卡 ===== */
   .gx2 { background:radial-gradient(ellipse at 50% 0%, #3b2350 0%, #1a1230 55%, #0d0a1c 100%); }
   .gx2 .sbar { background:linear-gradient(90deg,#4a2a12,#2a1846); } .gx2 .sbar b { color:#ffd36b; }
-  .gem { --c:#ddd; display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; font-size:11px; font-weight:900; color:#fff; background:radial-gradient(circle at 35% 30%, rgba(255,255,255,.75), var(--c) 45%, rgba(0,0,0,.35) 100%); box-shadow:0 1px 2px rgba(0,0,0,.5); text-shadow:0 1px 1px rgba(0,0,0,.7); }
-  .gem.sq { border-radius:4px; background:linear-gradient(160deg, rgba(255,255,255,.45), var(--c) 40%, rgba(0,0,0,.3)); }
-  .c-w { --c:#e9e9ee; color:#333; text-shadow:none; } .c-u { --c:#2f6fe0; } .c-g { --c:#23a35a; } .c-r { --c:#d8343f; } .c-k { --c:#3b3340; } .c-y { --c:#f2b632; color:#4a2b00; text-shadow:none; }
-  .gem.c-w, .gem.c-y { color:#333; }
+  .c-w { --c1:#ffffff; --c2:#cfd9ee; --c3:#8796b5; --bill:#eef1f7; --ink:#3a4256; }
+  .c-u { --c1:#9cc4ff; --c2:#2f6fe0; --c3:#163f91; --bill:#3d79e0; --ink:#fff; }
+  .c-g { --c1:#8ff0b8; --c2:#1fa35a; --c3:#0d5c31; --bill:#2a9a5c; --ink:#fff; }
+  .c-r { --c1:#ffa0a8; --c2:#d8343f; --c3:#7a1018; --bill:#d23e48; --ink:#fff; }
+  .c-k { --c1:#a99bb8; --c2:#3b3340; --c3:#141018; --bill:#3b3340; --ink:#fff; }
+  .c-y { --c1:#fff2b0; --c2:#f2b632; --c3:#8a5a00; --bill:#f0b733; --ink:#4a2b00; }
+  /* 大宝石 */
+  .gemi { position:relative; display:inline-block; width:var(--gs,30px); height:calc(var(--gs,30px) * .9); flex:none; }
+  .gemi svg { width:100%; height:100%; display:block; filter:drop-shadow(0 2px 3px rgba(0,0,0,.55)); overflow:visible; }
+  .gemi.shine::after { content:''; position:absolute; inset:0; background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.85) 50%, transparent 65%); background-size:250% 100%; -webkit-mask:var(--gm) center/100% 100% no-repeat; mask:var(--gm) center/100% 100% no-repeat; animation:gsweep 3.2s ease-in-out infinite; animation-delay:var(--sd,0s); mix-blend-mode:screen; }
+  @keyframes gsweep { 0%,55% { background-position:150% 0; } 85%,100% { background-position:-60% 0; } }
+  .gemi .tw { position:absolute; width:7px; height:7px; color:#fff; font-size:8px; line-height:7px; text-align:center; animation:gtw 2.4s ease-in-out infinite; animation-delay:var(--td,0s); text-shadow:0 0 4px #fff; pointer-events:none; }
+  @keyframes gtw { 0%,60%,100% { opacity:0; transform:scale(.3) rotate(0); } 75% { opacity:1; transform:scale(1.1) rotate(45deg); } }
+  .gemi .n { position:absolute; right:-6px; bottom:-4px; min-width:15px; height:15px; border-radius:8px; background:#fff; color:#222; font-size:10px; font-weight:900; line-height:15px; text-align:center; padding:0 3px; box-shadow:0 1px 2px rgba(0,0,0,.5); }
+  /* 纸钞 */
+  .bill { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:2px; height:var(--bh,15px); min-width:calc(var(--bh,15px) * 1.9); padding:0 3px; border-radius:3px; background:linear-gradient(135deg, rgba(255,255,255,.35), transparent 45%), var(--bill); color:var(--ink); font-size:calc(var(--bh,15px) * .62); font-weight:900; line-height:1; white-space:nowrap; box-shadow:inset 0 0 0 1px rgba(255,255,255,.55), inset 0 0 0 2.5px var(--bill), inset 0 0 0 3px rgba(0,0,0,.18), 0 1px 2px rgba(0,0,0,.45); }
+  .bill.c-y { background:linear-gradient(135deg, #fff6c8, #f0b733 50%, #c98a12); }
+  .bill.big { --bh:32px; min-width:54px; flex-direction:column; gap:0; padding:0 4px; border-radius:5px; }
+  .bill.big .bn { font-size:13px; } .bill.big .bv { font-size:9px; font-weight:700; opacity:.85; }
+  .bill.big::before, .bill.big::after { content:'✦'; position:absolute; top:2px; font-size:7px; opacity:.6; } .bill.big::before { left:3px; } .bill.big::after { right:3px; }
   .gopp { flex:none; display:grid; gap:5px; padding:6px 7px 2px; } .gopp.c1 { grid-template-columns:1fr; } .gopp.c2 { grid-template-columns:1fr 1fr; } .gopp.c3 { grid-template-columns:repeat(3,1fr); }
   .gseat { position:relative; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); border-radius:11px; padding:4px 6px; min-width:0; }
   .gseat.cur { border-color:#ffd36b; box-shadow:0 0 0 2px rgba(255,211,107,.3), 0 0 14px rgba(255,211,107,.25); }
-  .gseat .top { display:flex; align-items:center; gap:4px; font-size:12px; white-space:nowrap; overflow:hidden; } .gseat .top .pt { margin-left:auto; font-size:17px; font-weight:900; color:#ffd36b; }
-  .gseat .pw { display:flex; gap:2px; margin-top:3px; flex-wrap:wrap; } .gseat .pw .gem { width:15px; height:15px; font-size:9px; }
-  .gseat .pw .pair { display:flex; flex-direction:column; gap:1px; align-items:center; }
-  .gseat.act { animation:gglow 1.4s ease 1; } @keyframes gglow { 0%,100% { } 30% { background:rgba(255,211,107,.25); } }
+  .gseat .top { display:flex; align-items:center; gap:4px; font-size:12px; white-space:nowrap; overflow:hidden; } .gseat .top .pt { margin-left:auto; font-size:17px; font-weight:900; color:#ffd36b; } .gseat .top .pt small { font-size:10px; }
+  .gseat .pw { display:flex; gap:5px; margin-top:3px; flex-wrap:wrap; align-items:center; } .gseat .pw .gemi { --gs:15px; } .gseat .pw .gemi .n { font-size:8px; min-width:11px; height:11px; line-height:11px; right:-5px; bottom:-3px; }
+  .gseat .pw .bill { --bh:12px; } .gseat .pw small { font-size:10px; opacity:.6; }
+  .gseat.act { animation:gglow 1.4s ease 1; } @keyframes gglow { 30% { background:rgba(255,211,107,.25); } }
   .gnob { flex:none; display:flex; gap:5px; justify-content:center; padding:4px 7px; }
-  .gnoble { width:46px; height:44px; border-radius:9px; background:linear-gradient(160deg,#f7e3b4,#c79a54); color:#3a2206; position:relative; padding:3px; box-shadow:0 2px 6px rgba(0,0,0,.5); display:flex; flex-direction:column; }
-  .gnoble .p { font-weight:900; font-size:14px; line-height:1; } .gnoble .face { position:absolute; right:3px; top:2px; font-size:16px; }
-  .gnoble .nd { margin-top:auto; display:flex; gap:2px; } .gnoble .nd .gem { width:14px; height:16px; font-size:9px; }
-  .gnoble.close { box-shadow:0 0 0 2px #8fe3a0, 0 2px 6px rgba(0,0,0,.5); }
+  .vip { width:68px; height:46px; border-radius:7px; position:relative; padding:3px 5px; display:flex; flex-direction:column; color:#f6dc8e; background:linear-gradient(135deg,#2a2018 0%,#0d0a08 60%,#2a2018 100%); box-shadow:inset 0 0 0 1px #c9a44c, 0 2px 6px rgba(0,0,0,.6); overflow:hidden; cursor:pointer; }
+  .vip::after { content:''; position:absolute; inset:0; background:linear-gradient(115deg, transparent 40%, rgba(255,230,160,.35) 50%, transparent 60%); background-size:250% 100%; animation:gsweep 4.5s ease-in-out infinite; }
+  .vip .vh { display:flex; justify-content:space-between; align-items:baseline; font-weight:900; } .vip .vh b { font-size:12px; letter-spacing:1px; font-style:italic; background:linear-gradient(180deg,#fff3c4,#c9962c); -webkit-background-clip:text; background-clip:text; color:transparent; } .vip .vh span { font-size:11px; color:#ffd36b; }
+  .vip .nd { margin-top:auto; display:flex; gap:5px; } .vip .nd .gemi { --gs:13px; } .vip .nd .gemi .n { font-size:8px; min-width:10px; height:10px; line-height:10px; right:-6px; bottom:-3px; }
+  .vip.close { box-shadow:inset 0 0 0 1px #c9a44c, 0 0 0 2px #8fe3a0, 0 2px 6px rgba(0,0,0,.6); }
+  .vip .ok { position:absolute; right:3px; bottom:2px; font-size:9px; color:#8fe3a0; font-weight:900; }
   .gmkt { flex:1; min-height:0; display:grid; grid-template-rows:repeat(3,minmax(0,1fr)); align-content:center; gap:5px; padding:4px 7px; }
-  .gtier { display:grid; grid-template-columns:.62fr repeat(4,1fr); gap:5px; min-height:0; max-height:31vw; }
-  .gdeck { border-radius:9px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:12px; border:1px solid rgba(255,255,255,.25); cursor:pointer; }
+  .gtier { display:grid; grid-template-columns:.55fr repeat(4,1fr); gap:5px; min-height:0; max-height:33vw; }
+  .gdeck { border-radius:9px; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:11px; border:1px solid rgba(255,255,255,.25); cursor:pointer; text-align:center; line-height:1.2; }
   .gdeck.t1 { background:linear-gradient(160deg,#3d8a52,#1d4a2b); } .gdeck.t2 { background:linear-gradient(160deg,#c79a2c,#6e4d10); } .gdeck.t3 { background:linear-gradient(160deg,#3c6fd1,#1b2f6e); }
-  .gdeck small { font-weight:400; opacity:.8; font-size:10px; } .gdeck.sel { box-shadow:0 0 0 3px #fff; }
-  .gmc { position:relative; height:100%; min-height:0; border-radius:9px; padding:3px 4px; display:flex; flex-direction:column; cursor:pointer; background:linear-gradient(170deg, rgba(255,255,255,.95) 0 30%, #f4efe4 30%); color:#2b2213; box-shadow:0 2px 0 rgba(0,0,0,.4); transition:transform .15s, box-shadow .15s; overflow:hidden; }
-  .gmc .band { position:absolute; left:0; right:0; top:0; height:30%; background:linear-gradient(160deg, rgba(255,255,255,.35), var(--c) 55%); }
-  .gmc .hd { position:relative; display:flex; align-items:center; justify-content:space-between; } .gmc .hd .p { font-size:clamp(15px,4.6vw,20px); font-weight:900; color:#fff; text-shadow:0 1px 2px rgba(0,0,0,.8); }
-  .gmc.cw .hd .p { color:#333; text-shadow:none; }
-  .gmc .hd .gem { width:clamp(16px,4.6vw,20px); height:clamp(16px,4.6vw,20px); }
-  .gmc .cost { margin-top:auto; display:grid; grid-template-columns:repeat(2,max-content); gap:1px 2px; } .gmc .cost .gem { width:clamp(14px,2.8vh,22px); height:clamp(14px,2.8vh,22px); font-size:clamp(9px,1.7vh,13px); }
-  .gmc .gtag { position:absolute; right:2px; bottom:2px; font-size:9px; font-weight:900; padding:0 4px; border-radius:6px; }
-  .gmc.can { box-shadow:0 0 0 2px #ffd36b, 0 0 12px rgba(255,211,107,.55); } .gmc.can .gtag { background:#ffd36b; color:#3a2206; }
-  .gmc.near .gtag { background:rgba(0,0,0,.6); color:#fff; }
+  .gdeck small { font-weight:400; opacity:.8; font-size:9px; } .gdeck.sel { box-shadow:0 0 0 3px #fff; }
+  .gmc { position:relative; height:100%; min-height:0; border-radius:9px; padding:3px; display:flex; flex-direction:column; align-items:center; cursor:pointer; overflow:hidden; color:#f2ead6;
+    background:radial-gradient(ellipse at 50% 35%, rgba(255,255,255,.16), transparent 60%), linear-gradient(180deg,#2c2140,#17112a); border:1px solid rgba(255,255,255,.16); transition:transform .15s, box-shadow .15s; }
+  .gmc .gemi { --gs:clamp(24px,5vh,44px); margin-top:auto; }
+  .gmc .pts { position:absolute; left:3px; top:3px; font-size:clamp(10px,1.7vh,13px); font-weight:900; color:#3a2206; background:linear-gradient(180deg,#ffe58f,#e0a83a); border-radius:6px; padding:0 4px; line-height:1.35; box-shadow:0 1px 2px rgba(0,0,0,.5); z-index:1; }
+  .gmc .eff { font-size:clamp(8px,1.35vh,10px); opacity:.85; white-space:nowrap; margin:1px 0 2px; }
+  .gmc .tagp { margin-top:auto; width:100%; position:relative; background:#f7f1e1; color:#3a2a10; border-radius:5px 5px 7px 7px; padding:6px 2px 2px; display:flex; flex-wrap:wrap; gap:2px; justify-content:center; }
+  .gmc .tagp::before { content:'标价'; position:absolute; top:-6px; left:50%; transform:translateX(-50%); font-size:8px; font-weight:900; background:#b8863b; color:#fff; padding:0 4px; border-radius:4px; line-height:1.3; }
+  .gmc .tagp .bill { --bh:clamp(12px,2.1vh,16px); min-width:0; padding:0 3px; }
+  .gmc .gtag { position:absolute; right:3px; top:3px; font-size:9px; font-weight:900; padding:0 4px; border-radius:6px; z-index:1; }
+  .gmc.can { border-color:#ffd36b; box-shadow:0 0 0 1.5px #ffd36b, 0 0 14px rgba(255,211,107,.55); } .gmc.can .gtag { background:#ffd36b; color:#3a2206; }
+  .gmc.near .gtag { background:rgba(255,255,255,.18); color:#fff; }
   .gmc.sel { transform:translateY(-5px) scale(1.04); box-shadow:0 0 0 3px #fff, 0 10px 20px rgba(0,0,0,.5); z-index:2; }
   .gmc.new { animation:gflip .6s ease both; } @keyframes gflip { from { transform:rotateY(90deg) scale(.8); opacity:0; } }
   .gmc.empty { background:rgba(255,255,255,.04); border:1px dashed rgba(255,255,255,.15); box-shadow:none; cursor:default; }
-  .gbank { flex:none; display:flex; justify-content:center; gap:7px; padding:5px 7px 3px; }
-  .gbank .chip { position:relative; display:flex; flex-direction:column; align-items:center; cursor:pointer; }
-  .gbank .chip .gem { width:clamp(34px,10vw,44px); height:clamp(34px,10vw,44px); font-size:16px; border:2px dashed rgba(255,255,255,.35); transition:transform .15s; }
-  .gbank .chip.off { opacity:.3; cursor:default; } .gbank .chip.gold { cursor:default; }
-  .gbank .chip.sel .gem { transform:translateY(-6px); box-shadow:0 0 0 3px #fff, 0 8px 14px rgba(0,0,0,.5); }
-  .gbank .chip .cnt { position:absolute; top:-6px; right:-6px; font-size:12px; font-weight:900; background:#fff; color:#222; border-radius:9px; padding:0 5px; }
-  .gbank .chip.pulse .gem { animation:gpulse .8s ease 2; } @keyframes gpulse { 50% { transform:scale(1.18); } }
+  .gbank { flex:none; display:flex; justify-content:center; gap:5px; padding:6px 7px 3px; }
+  .gbank .chip { position:relative; cursor:pointer; transition:transform .15s; }
+  .gbank .chip.off { opacity:.3; cursor:default; } .gbank .chip.gold { cursor:help; }
+  .gbank .chip.sel { transform:translateY(-6px); } .gbank .chip.sel .bill { box-shadow:0 0 0 2.5px #fff, 0 8px 14px rgba(0,0,0,.5); }
+  .gbank .chip .cnt { position:absolute; top:-7px; right:-5px; font-size:11px; font-weight:900; background:#fff; color:#222; border-radius:9px; padding:0 5px; line-height:15px; box-shadow:0 1px 2px rgba(0,0,0,.5); }
+  .gbank .chip .pick { position:absolute; bottom:-6px; left:50%; transform:translateX(-50%); font-size:10px; font-weight:900; background:#ffd36b; color:#3a2206; border-radius:8px; padding:0 5px; line-height:14px; }
+  .gbank .chip.pulse { animation:gpulse .8s ease 2; } @keyframes gpulse { 50% { transform:scale(1.15); } }
   .gme { flex:none; display:flex; align-items:center; gap:6px; padding:5px 8px; margin:0 7px 4px; border-radius:11px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.14); }
   .gme.cur { border-color:#ffd36b; }
   .gme .pt { font-size:22px; font-weight:900; color:#ffd36b; line-height:1; text-align:center; } .gme .pt small { display:block; font-size:10px; font-weight:400; color:#f2ead6; opacity:.7; }
-  .gme .cols { flex:1; display:flex; gap:4px; justify-content:space-around; }
-  .gme .col { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; } .gme .col .gem { width:22px; height:22px; font-size:12px; }
-  .gme .col.drop .gem.tk { cursor:pointer; animation:bpulse 1s infinite; box-shadow:0 0 0 2px #ff8a7a; }
-  .gme .col .sum { font-size:10px; opacity:.75; }
-  .gme .res { display:flex; gap:3px; } .gme .res .gmc { width:34px; height:48px; padding:2px; } .gme .res .gmc .cost .gem { width:11px; height:11px; font-size:8px; } .gme .res .gmc .hd .p { font-size:12px; } .gme .res .gmc .hd .gem { width:12px; height:12px; }
+  .gme .cols { flex:1; display:flex; gap:3px; justify-content:space-around; }
+  .gme .col { display:flex; flex-direction:column; align-items:center; gap:3px; font-size:10px; } .gme .col .gemi { --gs:20px; } .gme .col .bill { --bh:15px; }
+  .gme .col .gemi.zero { opacity:.3; }
+  .gme .col.drop .bill { cursor:pointer; animation:bpulse 1s infinite; box-shadow:0 0 0 2px #ff8a7a; }
+  .gme .col .sum { font-size:9px; opacity:.75; white-space:nowrap; }
+  .gme .res { display:flex; gap:3px; } .gme .res .gmc { width:38px; height:54px; padding:2px; } .gme .res .gmc .eff, .gme .res .gmc .tagp::before { display:none; } .gme .res .gmc .gemi { --gs:18px; margin-top:6px; } .gme .res .gmc .tagp { padding:1px; } .gme .res .gmc .tagp .bill { --bh:10px; }
   .gx2 .sgo { background:linear-gradient(180deg,#ffe18a,#d79b2b); color:#3a2206; } .gx2 .sgo.alt { background:rgba(255,255,255,.12); color:#f2ead6; border:1px solid rgba(255,255,255,.3); }
-  .gpay { display:inline-flex; gap:2px; vertical-align:middle; } .gpay .gem { width:16px; height:16px; font-size:10px; }
+  .gpay { display:inline-flex; gap:3px; vertical-align:middle; } .gpay .bill { --bh:17px; }
+  .gzoom { text-align:center; } .gzoom .gemi { --gs:110px; margin:10px auto; } .gzoom .bill { --bh:22px; margin:2px; }
   @media (prefers-reduced-motion: reduce) { .sx *, .sfx { animation:none !important; transition:none !important; } }
   `;
   document.head.appendChild(h('style', { text: css }));
@@ -267,19 +289,53 @@
   // =====================================================================
   const GM = NMC.games.gems;
   const COL = ['w', 'u', 'g', 'r', 'k'], ALL = COL.concat(['y']);
-  const CN = GM.CN;
-  const gem = (c, n, sq) => h('span', { class: 'gem c-' + c + (sq ? ' sq' : ''), text: n === undefined || n === null ? '' : String(n) });
+  const BILL = GM.BILL, GEMN = GM.GEMN;
+  // 大宝石：多切面 SVG，带扫光和闪星。纯静态标记，不含任何玩家文字。
+  const GEMSVG = '<svg viewBox="0 0 40 36"><polygon points="8,1 32,1 39,12 20,35 1,12" style="fill:var(--c2)"/>'
+    + '<polygon points="1,12 10,12 20,35" style="fill:var(--c2)"/><polygon points="10,12 30,12 20,35" style="fill:var(--c1);opacity:.55"/><polygon points="30,12 39,12 20,35" style="fill:var(--c3)"/>'
+    + '<polygon points="12,1 28,1 30,12 10,12" style="fill:var(--c1)"/><polygon points="1,12 8,1 12,1 10,12" style="fill:var(--c1);opacity:.75"/><polygon points="28,1 32,1 39,12 30,12" style="fill:var(--c3);opacity:.6"/>'
+    + '<polygon points="8,1 32,1 39,12 20,35 1,12" style="fill:none;stroke:rgba(255,255,255,.7);stroke-width:.8"/><polygon points="14,3 20,3 17,8" style="fill:#fff;opacity:.8"/></svg>';
+  const GMASK = 'url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 40 36\'><polygon points=\'8,1 32,1 39,12 20,35 1,12\'/></svg>")';
+  let twk = 0;
+  function gemI(c, o) {
+    o = o || {};
+    const el = h('span', { class: 'gemi c-' + c + (o.shine ? ' shine' : '') + (o.zero ? ' zero' : '') });
+    el.innerHTML = GEMSVG;
+    el.style.setProperty('--gm', GMASK);
+    if (o.shine) {
+      el.style.setProperty('--sd', ((twk * 0.37) % 3).toFixed(2) + 's');
+      [[18, 8], [70, 22], [45, 60]].forEach(([x, y], i) => { const t = h('span', { class: 'tw', text: '✦' }); t.style.left = x + '%'; t.style.top = y + '%'; t.style.setProperty('--td', (((twk + i) * 0.53) % 2.4).toFixed(2) + 's'); el.appendChild(t); });
+      twk++;
+    }
+    if (o.n !== undefined) el.appendChild(h('span', { class: 'n', text: String(o.n) }));
+    return el;
+  }
+  // 纸钞：颜色 + 名字（红钞、金钞……）+ 张数
+  const bill = (c, n, o) => {
+    o = o || {};
+    if (o.big) return h('span', { class: 'bill big c-' + c }, h('span', { class: 'bn', text: BILL[c] }), h('span', { class: 'bv', text: c === 'y' ? '万能' : '¥' }));
+    return h('span', { class: 'bill c-' + c, text: (o.short ? BILL[c][0] : BILL[c]) + (n === undefined || n === null ? '' : '×' + n) });
+  };
   function needOf(seat, card) { let gold = 0; const pay = {}; COL.forEach(c => { const n = Math.max(0, (card.cost[c] || 0) - seat.bon[c]); const use = Math.min(n, seat.tok[c]); if (use) pay[c] = use; gold += n - use; }); if (gold) pay.y = gold; return { pay, short: Math.max(0, gold - seat.tok.y) }; }
+  function cardZoom(card) {
+    const ov = h('div', { class: 'overlay', onclick: () => ov.remove() }, h('div', { class: 'ovin gzoom' },
+      h('h2', { text: GEMN[card.b] + (card.p ? '　+' + card.p + '分' : '') }), gemI(card.b, { shine: true }),
+      h('div', null, '标价：', COL.filter(c => card.cost[c]).map(c => bill(c, card.cost[c]))),
+      h('p', { text: '买下后它归你收藏' + (card.p ? '，马上 +' + card.p + ' 分' : '') + '。以后每次买东西，' + BILL[card.b] + '都少付 1 张（收藏几颗' + GEMN[card.b] + '就少付几张）。' }),
+      h('p', { class: 'dim', text: 'VIP 贵宾看的也是你收藏的宝石。点任意处关闭。' })));
+    document.body.appendChild(ov);
+  }
   function gmc(card, o) {
     o = o || {};
     if (!card) return h('div', { class: 'gmc empty' });
-    const el = h('div', { class: 'gmc c' + card.b + (o.cls ? ' ' + o.cls : ''), style: '--c:var(--g' + card.b + ')' },
-      h('div', { class: 'band c-' + card.b }),
-      h('div', { class: 'hd' }, h('span', { class: 'p', text: card.p ? String(card.p) : '' }), gem(card.b)),
-      h('div', { class: 'cost' }, COL.filter(c => card.cost[c]).map(c => gem(c, card.cost[c]))),
-      o.tag ? h('span', { class: 'gtag', text: o.tag }) : null);
+    const el = h('div', { class: 'gmc' + (o.cls ? ' ' + o.cls : '') },
+      card.p ? h('span', { class: 'pts', text: '+' + card.p + '分' }) : null,
+      o.tag ? h('span', { class: 'gtag', text: o.tag }) : null,
+      gemI(card.b, { shine: true }),
+      h('div', { class: 'eff', text: '省1张' + BILL[card.b] }),
+      h('div', { class: 'tagp' }, COL.filter(c => card.cost[c]).map(c => bill(c, card.cost[c], { short: true }))));
     if (o.onTap) el.addEventListener('click', o.onTap);
-    U.longPress(el, () => toast(CN[card.b] + '宝石卡：价格 ' + COL.filter(c => card.cost[c]).map(c => CN[c] + card.cost[c]).join('、') + '，买下后永久给你 1 颗' + CN[card.b] + '折扣' + (card.p ? '，得 ' + card.p + ' 分' : '')));
+    U.longPress(el, () => cardZoom(card));
     return el;
   }
   function gemsScreen(p) {
@@ -287,6 +343,7 @@
     const opts = v.options || [];
     const myTurn = v.canAct && X.cur === me;
     S.deadline = p.deadline;
+    twk = 0;
     const turnKey = p.phase.phaseId;
     if (ui.gKey !== turnKey) { ui.gKey = turnKey; ui.gSel = { tok: [], card: null }; ui.gq = null; ui.gPend = false; }
     const sel = ui.gSel;
@@ -295,50 +352,54 @@
     const seq = (first, then) => { ui.gq = { want: first, ids: then }; ui.gPend = false; send([first]); };
     if (ui.gq && myTurn && X.step === ui.gq.want) { const q = ui.gq; ui.gq = null; setTimeout(() => { ui.gPend = false; send(q.ids); }, 0); }
     else if (ui.gq && myTurn && X.step === null && !ui.gPend) ui.gq = null;
+    const who = s => (s === me ? '你' : (s + 1) + '号');
 
     // 新事件动画
     const E = X.ev;
     const evNew = E && ui.gEv !== E.id;
     if (evNew) {
       ui.gEv = E.id;
-      if (E.noble !== undefined) fxBanner('👑 贵客来访！' + (E.s === me ? '你' : (E.s + 1) + '号') + ' +3分', 'linear-gradient(180deg,#f7e3b4,#c79a54)', '#3a2206');
-      else if (E.kind === 'buy' && E.card.p >= 3) fxBanner('💎 ' + (E.s === me ? '你' : (E.s + 1) + '号') + ' 买下 ' + E.card.p + ' 分大卡', 'linear-gradient(180deg,#6e44b8,#2a1846)');
+      if (E.noble !== undefined) fxBanner('👑 VIP 贵宾到访！' + who(E.s) + ' +3分', 'linear-gradient(135deg,#2a2018,#0d0a08)', '#ffd36b');
+      else if (E.kind === 'buy') fxBanner('💎 ' + who(E.s) + ' 买下' + GEMN[E.card.b] + (E.card.p ? ' +' + E.card.p + '分' : ''), 'linear-gradient(180deg,#6e44b8,#2a1846)');
     }
     const pulseCols = evNew && E && E.g ? Object.keys(E.g) : [];
 
-    // 对手
+    // 对手：收藏的宝石 + 手上的钞票
     const opps = [...Array(X.n).keys()].filter(s => s !== me);
     const seatTile = s => {
       const st = X.seats[s];
+      const gemsOwned = COL.filter(c => st.bon[c]), bills = ALL.filter(c => st.tok[c]);
       return h('div', { class: 'gseat' + (X.cur === s && X.phase === 'turn' ? ' cur' : '') + (evNew && E && E.s === s ? ' act' : '') },
-        h('div', { class: 'top' }, h('span', { text: ava(p, s) }), h('span', { text: nameOf(p, s) }), st.res ? h('span', { text: '📌' + st.res }) : null, h('span', { class: 'pt', text: String(st.pts) })),
-        h('div', { class: 'pw' }, ALL.filter(c => c === 'y' ? st.tok.y : st.bon[c] || st.tok[c]).map(c => h('span', { class: 'pair' }, c === 'y' ? null : gem(c, st.bon[c] || '', true), gem(c, st.tok[c] || (c === 'y' ? 0 : ''))))));
+        h('div', { class: 'top' }, h('span', { text: ava(p, s) }), h('span', { text: nameOf(p, s) }), st.res ? h('span', { text: '📌' + st.res }) : null, h('span', { class: 'pt' }, String(st.pts), h('small', { text: '分' }))),
+        h('div', { class: 'pw' }, gemsOwned.length ? gemsOwned.map(c => gemI(c, { n: st.bon[c] })) : h('small', { class: 'dim', text: '还没宝石' })),
+        h('div', { class: 'pw' }, bills.length ? bills.map(c => bill(c, st.tok[c], { short: true })) : h('small', { class: 'dim', text: '没钞票' })));
     };
     const top = h('div', { class: 'gopp c' + Math.min(3, opps.length) }, opps.map(seatTile));
 
-    // 贵客
+    // VIP 贵宾卡
     const nobles = h('div', { class: 'gnob' }, X.nobles.map(nb => {
       const miss = COL.reduce((a, c) => a + Math.max(0, (nb.need[c] || 0) - my.bon[c]), 0);
-      const el = h('div', { class: 'gnoble' + (miss <= 2 ? ' close' : '') }, h('span', { class: 'p', text: '+' + nb.p }), h('span', { class: 'face', text: '👑' }),
-        h('div', { class: 'nd' }, COL.filter(c => nb.need[c]).map(c => gem(c, nb.need[c], true))));
-      el.addEventListener('click', () => toast('贵客：你买的卡里' + COL.filter(c => nb.need[c]).map(c => CN[c] + nb.need[c] + '张').join('、') + '时自动来访 +3分。你还差 ' + miss + ' 张。'));
+      const el = h('div', { class: 'vip' + (miss <= 2 ? ' close' : '') }, h('div', { class: 'vh' }, h('b', { text: 'VIP' }), h('span', { text: '+' + nb.p + '分' })),
+        h('div', { class: 'nd' }, COL.filter(c => nb.need[c]).map(c => gemI(c, { n: nb.need[c] }))),
+        miss <= 2 ? h('span', { class: 'ok', text: miss ? '差' + miss : '✓' }) : null);
+      el.addEventListener('click', () => toast('VIP 贵宾：你收藏了 ' + COL.filter(c => nb.need[c]).map(c => GEMN[c] + '×' + nb.need[c]).join('、') + ' 时，他自动到访 +3分。你还差 ' + miss + ' 颗。'));
       return el;
     }));
 
-    // 市场
+    // 珠宝柜台
     const isSel = (from, l, i) => sel.card && sel.card.from === from && sel.card.l === l && sel.card.i === i;
     const tapCard = (from, l, i) => { if (!myTurn || X.step) return; sel.tok = []; sel.card = isSel(from, l, i) ? null : { from, l, i }; p.rerender(); };
     const market = h('div', { class: 'gmkt' }, [2, 1, 0].map(l => h('div', { class: 'gtier' },
-      h('div', { class: 'gdeck t' + (l + 1) + (isSel('d', l, -1) ? ' sel' : ''), onclick: X.decks[l] ? () => tapCard('d', l, -1) : null }, h('span', { text: '●'.repeat(l + 1) }), h('small', { text: '余' + X.decks[l] })),
+      h('div', { class: 'gdeck t' + (l + 1) + (isSel('d', l, -1) ? ' sel' : ''), onclick: X.decks[l] ? () => tapCard('d', l, -1) : null }, h('span', { text: ['普通', '精品', '珍藏'][l] }), h('span', { text: '●'.repeat(l + 1) }), h('small', { text: '余' + X.decks[l] })),
       [0, 1, 2, 3].map(i => {
         const c = X.market[l][i];
         if (!c) return gmc(null);
         const nd = needOf(my, c);
         const fresh = evNew && E && (E.kind === 'buy' || E.kind === 'res') && E.from === 'm' && E.at[0] === l && E.at[1] === i;
-        return gmc(c, { cls: (nd.short === 0 ? 'can' : nd.short <= 2 ? 'near' : '') + (isSel('m', l, i) ? ' sel' : '') + (fresh ? ' new' : ''), tag: nd.short === 0 ? '可买' : nd.short <= 2 ? '差' + nd.short : '', onTap: () => tapCard('m', l, i) });
+        return gmc(c, { cls: (nd.short === 0 ? 'can' : nd.short <= 2 ? 'near' : '') + (isSel('m', l, i) ? ' sel' : '') + (fresh ? ' new' : ''), tag: nd.short === 0 ? '买得起' : nd.short <= 2 ? '差' + nd.short + '张' : '', onTap: () => tapCard('m', l, i) });
       }))));
 
-    // 宝石库
+    // 银行：纸钞
     const availCols = COL.filter(c => X.bank[c] > 0);
     const need3 = Math.min(3, availCols.length);
     const tapTok = c => {
@@ -350,23 +411,23 @@
       else if (has) sel.tok = t.filter(x => x !== c);
       else if (t.length === 2 && t[0] === t[1]) sel.tok = [c];
       else if (t.length < 3) sel.tok = t.concat([c]);
-      else return toast('最多拿3种不同颜色');
+      else return toast('最多拿3种不同的钞票');
       p.rerender();
     };
     const bank = h('div', { class: 'gbank' }, ALL.map(c => {
       const k = sel.tok.filter(x => x === c).length;
-      return h('div', { class: 'chip' + (c === 'y' ? ' gold' : X.bank[c] ? '' : ' off') + (k ? ' sel' : '') + (pulseCols.includes(c) ? ' pulse' : ''), onclick: c === 'y' || !X.bank[c] ? () => c === 'y' && toast('金色万能宝石只能通过“预留”拿到，买卡时可以当任何颜色用') : () => tapTok(c) },
-        gem(c, k ? '✓' + (k > 1 ? k : '') : ''), h('span', { class: 'cnt', text: String(X.bank[c]) }));
+      return h('div', { class: 'chip' + (c === 'y' ? ' gold' : X.bank[c] ? '' : ' off') + (k ? ' sel' : '') + (pulseCols.includes(c) ? ' pulse' : ''), onclick: c === 'y' || !X.bank[c] ? () => c === 'y' && toast('金钞是万能钞票，能顶任何颜色。只有“预留”一颗宝石时才送 1 张。') : () => tapTok(c) },
+        bill(c, null, { big: true }), h('span', { class: 'cnt', text: '×' + X.bank[c] }), k ? h('span', { class: 'pick', text: '拿' + k }) : null);
     }));
 
-    // 我的柜台
+    // 我的柜台：收藏的宝石（永久折扣）+ 手上的钞票
     const drop = myTurn && X.step === 'drop';
     const meTile = h('div', { class: 'gme' + (X.cur === me ? ' cur' : '') },
       h('div', { class: 'pt' }, String(my.pts), h('small', { text: '/' + X.goal + '分' })),
       h('div', { class: 'cols' }, ALL.map(c => h('div', { class: 'col' + (drop && my.tok[c] ? ' drop' : '') },
-        c === 'y' ? h('span', { class: 'sum', text: '金' }) : gem(c, my.bon[c], true),
-        h('span', { class: 'gem tk c-' + c, text: String(my.tok[c]), onclick: drop && my.tok[c] ? () => send(['x' + c]) : null }),
-        c === 'y' ? null : h('span', { class: 'sum', text: '=' + (my.bon[c] + my.tok[c]) })))),
+        c === 'y' ? h('span', { class: 'sum', text: '万能' }) : gemI(c, { n: my.bon[c], zero: !my.bon[c] }),
+        h('span', { onclick: drop && my.tok[c] ? () => send(['x' + c]) : null }, bill(c, my.tok[c], { short: true })),
+        c === 'y' ? null : h('span', { class: 'sum', text: '能付' + (my.bon[c] + my.tok[c]) })))),
       X.myRes.length ? h('div', { class: 'res' }, X.myRes.map((c, i) => { const nd = needOf(my, c); return gmc(c, { cls: (nd.short === 0 ? 'can' : '') + (isSel('r', 0, i) ? ' sel' : ''), onTap: () => tapCard('r', 0, i) }); })) : null);
 
     // 底部操作
@@ -374,28 +435,28 @@
     const total = ALL.reduce((a, c) => a + my.tok[c], 0);
     if (X.phase === 'over') prompt = '对局结束';
     else if (!myTurn) prompt = '等 ' + (X.cur + 1) + '号 ' + nameOf(p, X.cur) + ' 行动…' + (X.last ? '　{r:最后一圈}' : '');
-    else if (drop) prompt = '{r:手上超过10颗}：点你柜台上闪动的宝石还回去（还要还 ' + (total - 10) + ' 颗）';
+    else if (drop) prompt = '{r:钞票最多10张}：点你柜台上闪动的钞票还给银行（还要还 ' + (total - 10) + ' 张）';
     else if (X.step) { prompt = '处理中…'; btns.push(h('button', { class: 'sgo alt', text: '↩ 重新选', onclick: () => { ui.gq = null; send(['back']); } })); }
     else if (sel.tok.length) {
       const dbl = sel.tok.length === 2 && sel.tok[0] === sel.tok[1];
       const ok = dbl || (sel.tok.length === need3);
-      prompt = dbl ? '拿 2 颗' + CN[sel.tok[0]] + '宝石' : ok ? '拿这 ' + sel.tok.length + ' 种颜色各 1 颗' : '再选 ' + (need3 - sel.tok.length) + ' 种不同颜色（或再点一次同色拿2颗，库里要≥4）';
-      if (total + sel.tok.length > 10 && ok) prompt += '　{y:拿完要还回 ' + (total + sel.tok.length - 10) + ' 颗}';
+      prompt = dbl ? '拿 2 张' + BILL[sel.tok[0]] : ok ? '拿这 ' + sel.tok.length + ' 种钞票各 1 张' : '再点 ' + (need3 - sel.tok.length) + ' 种不同的钞票（或同一种再点一次拿2张，银行要有≥4张）';
+      if (total + sel.tok.length > 10 && ok) prompt += '　{y:拿完要还回 ' + (total + sel.tok.length - 10) + ' 张}';
       btns.push(h('button', { class: 'sgo alt', text: '清空', onclick: () => { sel.tok = []; p.rerender(); } }));
-      btns.push(h('button', { class: 'sgo', disabled: !ok, onclick: () => (dbl ? seq('take2', ['d' + sel.tok[0]]) : seq('take3', sel.tok.map(c => 'g' + c))) }, '拿取 ', h('span', { class: 'gpay' }, sel.tok.map(c => gem(c)))));
+      btns.push(h('button', { class: 'sgo', disabled: !ok, onclick: () => (dbl ? seq('take2', ['d' + sel.tok[0]]) : seq('take3', sel.tok.map(c => 'g' + c))) }, '拿取 ', h('span', { class: 'gpay' }, sel.tok.map(c => bill(c, null, { short: true })))));
     } else if (sel.card) {
       const sc = sel.card;
       const card = sc.from === 'm' ? X.market[sc.l][sc.i] : sc.from === 'r' ? X.myRes[sc.i] : null;
       const canRes = my.res < 3 && sc.from !== 'r';
       if (card) {
         const nd = needOf(my, card);
-        prompt = nd.short ? '还差 ' + nd.short + ' 颗宝石才能买' + (canRes ? '，可以先预留' : '') : '付出后得到 1 颗永久' + CN[card.b] + '折扣' + (card.p ? '和 ' + card.p + ' 分' : '');
-        if (!nd.short) btns.push(h('button', { class: 'sgo', onclick: () => seq('buy', [sc.from === 'm' ? 'bm' + sc.l + '_' + sc.i : 'br' + sc.i]) }, '买下 ', h('span', { class: 'gpay' }, Object.keys(nd.pay).map(c => gem(c, nd.pay[c]))), Object.keys(nd.pay).length ? null : '（免费）'));
-      } else prompt = '盲抽 ' + '●'.repeat(sc.l + 1) + ' 级牌堆顶的一张作为预留';
-      if (canRes) btns.push(h('button', { class: 'sgo' + (card && !needOf(my, card).short ? ' alt' : ''), onclick: () => seq('res', [sc.from === 'm' ? 'rm' + sc.l + '_' + sc.i : 'rd' + sc.l]) }, '预留' + (X.bank.y ? ' +' : ''), X.bank.y ? gem('y') : null));
-      else if (sc.from !== 'r') prompt += '（预留已满3张）';
+        prompt = nd.short ? '钱不够，还差 ' + nd.short + ' 张钞票' + (canRes ? '。可以先预留，送 1 张金钞' : '') : '买下' + GEMN[card.b] + (card.p ? '，+' + card.p + '分' : '') + '，以后买东西少付 1 张' + BILL[card.b];
+        if (!nd.short) btns.push(h('button', { class: 'sgo', onclick: () => seq('buy', [sc.from === 'm' ? 'bm' + sc.l + '_' + sc.i : 'br' + sc.i]) }, '付 ', h('span', { class: 'gpay' }, Object.keys(nd.pay).map(c => bill(c, nd.pay[c], { short: true }))), Object.keys(nd.pay).length ? ' 买下' : '免费买下'));
+      } else prompt = '盲抽「' + ['普通', '精品', '珍藏'][sc.l] + '」柜台最上面一颗宝石，先预留着';
+      if (canRes) btns.push(h('button', { class: 'sgo' + (card && !needOf(my, card).short ? ' alt' : ''), onclick: () => seq('res', [sc.from === 'm' ? 'rm' + sc.l + '_' + sc.i : 'rd' + sc.l]) }, '预留' + (X.bank.y ? ' 送' : ''), X.bank.y ? h('span', { class: 'gpay' }, bill('y', 1, { short: true })) : null));
+      else if (sc.from !== 'r') prompt += '（预留已满3颗）';
     } else {
-      prompt = '{y:你的回合}：点宝石拿取，或点一张卡买下/预留' + (X.last ? '　{r:最后一圈！}' : '');
+      prompt = '{y:你的回合}：点上面的钞票拿钱，或点一颗宝石买下/预留（长按看说明）' + (X.last ? '　{r:最后一圈！}' : '');
       if (opts.some(o => o.id === 'pass')) btns.push(h('button', { class: 'sgo alt', text: '没事可做，跳过', onclick: () => send(['pass']) }));
     }
     const dock = h('div', { class: 'sdock' }, h('div', { class: 'sprompt' }, rt(prompt)), btns.length ? h('div', { class: 'sbtns' }, btns) : null);

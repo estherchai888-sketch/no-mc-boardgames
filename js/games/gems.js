@@ -6,9 +6,12 @@
   const COL = ['w', 'u', 'g', 'r', 'k'];
   const CN = { w: '白', u: '蓝', g: '绿', r: '红', k: '黑', y: '金' };
   const EM = { w: '⚪', u: '🔵', g: '🟢', r: '🔴', k: '⚫', y: '🟡' };
+  // 界面叫法：钱是有名字的纸钞，卡是明码标价的宝石，贵客是 VIP 卡
+  const BILL = { w: '白钞', u: '蓝钞', g: '绿钞', r: '红钞', k: '黑钞', y: '金钞' };
+  const GEMN = { w: '钻石', u: '蓝宝石', g: '祖母绿', r: '红宝石', k: '黑曜石' };
   const TOK = { 2: 4, 3: 5, 4: 7 };
   const GOAL = 15;
-  const G = { id: 'gems', name: '宝石商会', min: 2, max: 4, desc: '拿宝石、买发展卡。每张卡永久给你一颗宝石折扣，越买越便宜；集齐折扣还会有贵客来访。先到15分的那一圈打完，分最高的人胜。约25分钟。', CN, EM };
+  const G = { id: 'gems', name: '宝石商会', min: 2, max: 4, desc: '拿钞票、买宝石。每收藏一颗宝石，以后买东西就少付一张同色钞票，越买越便宜；收藏凑齐了还有 VIP 贵宾到访。先到15分的那一圈打完，分最高的人胜。约25分钟。', CN, EM, BILL, GEMN };
 
   function genCards() {
     const out = [];
@@ -45,7 +48,7 @@
       pts: Array(n).fill(0), owned: Array(n).fill(0), res: [...Array(n).keys()].map(() => []), cur: R.int(n), first: 0, step: null, last: false, ev: null, evn: 0 };
     st.first = st.cur;
     [0, 1, 2].forEach(l => { for (let i = 0; i < 4; i++) st.market[l].push(st.decks[l].pop()); });
-    NMC.pub(st, '每色宝石 ' + TOK[n] + ' 颗，金色万能宝石 5 颗，贵客 ' + (n + 1) + ' 位。' + NMC.seatShort(st.cur) + ' 先手。');
+    NMC.pub(st, '银行每种钞票 ' + TOK[n] + ' 张，万能金钞 5 张，VIP 贵宾 ' + (n + 1) + ' 位。' + NMC.seatShort(st.cur) + ' 先手。');
     startTurn(st);
     return st;
   }
@@ -119,7 +122,7 @@
     const s = st.cur;
     if (total(st.tok[s]) > 10) { st.step = 'drop'; return null; }
     const nb = st.nobles.find(x => COL.every(c => st.bon[s][c] >= (x.need[c] || 0)));
-    if (nb) { st.nobles.splice(st.nobles.indexOf(nb), 1); st.pts[s] += 3; NMC.pub(st, '{glow:贵客来访} ' + NMC.seatShort(s) + ' +3分'); st.ev = Object.assign({}, st.ev || { id: ++st.evn, s }, { noble: nb.id }); }
+    if (nb) { st.nobles.splice(st.nobles.indexOf(nb), 1); st.pts[s] += 3; NMC.pub(st, '{glow:VIP 贵宾到访} ' + NMC.seatShort(s) + ' +3分'); st.ev = Object.assign({}, st.ev || { id: ++st.evn, s }, { noble: nb.id }); }
     st.phase.acts[s] = ['done'];
     if (st.pts[s] >= GOAL && !st.last) { st.last = true; NMC.pub(st, '{y:' + NMC.seatShort(s) + ' 达到15分}，打完这一圈结束。'); }
     st.cur = (st.cur + 1) % st.n;
@@ -140,7 +143,7 @@
     const pay = need(st, s, card);
     COL.concat(['y']).forEach(c => { st.tok[s][c] -= pay[c] || 0; st.bank[c] += pay[c] || 0; });
     st.bon[s][card.b]++; st.pts[s] += card.p; st.owned[s]++;
-    NMC.pub(st, NMC.seatShort(s) + ' 买下' + CN[card.b] + '卡' + (card.p ? '（+' + card.p + '分）' : ''));
+    NMC.pub(st, NMC.seatShort(s) + ' 买下' + GEMN[card.b] + (card.p ? '（+' + card.p + '分）' : ''));
     const paid = {}; COL.concat(['y']).forEach(c => { if (pay[c]) paid[c] = pay[c]; });
     return paid;
   }
@@ -149,8 +152,8 @@
     const id = ids[0];
     if (id === 'back') { st.step = null; return null; }
     if (!st.step) { if (id === 'pass') { NMC.pub(st, NMC.seatShort(s) + ' 跳过'); return endTurn(st); } st.step = id; return null; }
-    if (st.step === 'take3') { const g = {}; ids.forEach(x => { const c = x.slice(1); st.bank[c]--; st.tok[s][c]++; g[c] = 1; }); ev(st, { s, kind: 'take', g }); NMC.pub(st, NMC.seatShort(s) + ' 拿了 ' + ids.map(x => EM[x.slice(1)]).join('')); st.step = null; return endTurn(st); }
-    if (st.step === 'take2') { const c = id.slice(1); st.bank[c] -= 2; st.tok[s][c] += 2; ev(st, { s, kind: 'take', g: { [c]: 2 } }); NMC.pub(st, NMC.seatShort(s) + ' 拿了 ' + EM[c] + EM[c]); st.step = null; return endTurn(st); }
+    if (st.step === 'take3') { const g = {}; ids.forEach(x => { const c = x.slice(1); st.bank[c]--; st.tok[s][c]++; g[c] = 1; }); ev(st, { s, kind: 'take', g }); NMC.pub(st, NMC.seatShort(s) + ' 拿了 ' + ids.map(x => BILL[x.slice(1)]).join('、')); st.step = null; return endTurn(st); }
+    if (st.step === 'take2') { const c = id.slice(1); st.bank[c] -= 2; st.tok[s][c] += 2; ev(st, { s, kind: 'take', g: { [c]: 2 } }); NMC.pub(st, NMC.seatShort(s) + ' 拿了 2 张' + BILL[c]); st.step = null; return endTurn(st); }
     if (st.step === 'buy') {
       if (id.startsWith('bm')) { const [l, i] = id.slice(2).split('_').map(Number); const c = st.market[l][i]; const paid = buy(st, s, c); refill(st, l, i); ev(st, { s, kind: 'buy', card: { b: c.b, p: c.p, lv: c.lv }, paid, from: 'm', at: [l, i] }); }
       else { const i = +id.slice(2); const c = st.res[s].splice(i, 1)[0]; const paid = buy(st, s, c); ev(st, { s, kind: 'buy', card: { b: c.b, p: c.p, lv: c.lv }, paid, from: 'r' }); }
@@ -164,7 +167,7 @@
       const gold = st.bank.y > 0;
       if (gold) { st.bank.y--; st.tok[s].y++; }
       ev(st, { s, kind: 'res', g: gold ? { y: 1 } : {}, from: id.startsWith('rm') ? 'm' : 'd', at: id.startsWith('rm') ? id.slice(2).split('_').map(Number) : [+id.slice(2), -1], card: id.startsWith('rm') ? { b: c.b, p: c.p, lv: c.lv } : { lv: c.lv } });
-      NMC.pub(st, NMC.seatShort(s) + ' 预留了一张' + (id.startsWith('rd') ? '盲抽的' : CN[c.b]) + '卡');
+      NMC.pub(st, NMC.seatShort(s) + ' 预留了一颗' + (id.startsWith('rd') ? '盲抽的宝石' : GEMN[c.b]));
       st.step = null; return endTurn(st);
     }
     if (st.step === 'drop') { const c = ids[0][1]; st.tok[s][c]--; st.bank[c]++; ev(st, { s, kind: 'drop', g: { [c]: 1 } }); if (total(st.tok[s]) > 10) return null; st.step = null; return endTurn(st); }
