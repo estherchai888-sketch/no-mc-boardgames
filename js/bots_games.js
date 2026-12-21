@@ -601,5 +601,33 @@
     },
   });
 
+  // =====================================================================
+  // 中国象棋、国际象棋、飞行棋：轮到自己才动，棋类用搜索算一步再拆成几次点击
+  // =====================================================================
+  function boardBrain() {
+    return Object.assign({}, BR.any, {
+      act(C) {
+        const { st, g, v } = C;
+        if (!v.canAct || !g.aiMove) return null;
+        if (st.promo) return ['qQ'];
+        const m = g.aiMove(st, 3);
+        if (!m) return null;
+        const clicks = g.aiClicks(st, m);
+        C.mem.q = clicks.slice(1);
+        return [clicks[0]];
+      },
+    });
+  }
+  BR.xiangqi = boardBrain(); BR.chess = boardBrain();
+  BR.ludo = Object.assign({}, BR.any, {
+    act(C) {
+      const { st, g, v, s } = C;
+      if (!v.canAct) return null;
+      if ((v.options || []).some(o => o.id === 'roll')) return ['roll'];
+      const k = g.aiPick(st, s, C.P.aggr);
+      return k === null ? null : ['m' + k];
+    },
+  });
+
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);

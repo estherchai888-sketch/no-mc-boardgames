@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['双人', ['go', 'gomoku', 'sgomoku', 'reversi', 'planes']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -188,7 +188,7 @@
     const codeIn = h('input', { placeholder: '房间码', value: roomFromLink || '', maxlength: 4, style: 'text-transform:uppercase' });
     const needName = () => { const n = nameIn.value.trim().slice(0, 10); if (!n) { toast('先填一个昵称'); return null; } LS.set('nmc_name', n); return n; };
     const saved = LS.get('nmc_hostroom', null);
-    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI'];
     const cats = CATS.filter(c => c[1].length);
     let tab = Math.min(LS.get('nmc_tab', 0), cats.length - 1);
     const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
@@ -342,8 +342,9 @@
       h('div', { class: 'bd ' + (bd.style || 'go'), style: 'grid-template-columns:repeat(' + bd.w + ',1fr);aspect-ratio:' + bd.w + '/' + bd.h }, /\bwq\b/.test(bd.style || '') ? wqGrid(bd) : null, bd.cells.map((c, i) => {
         const o = (v.options || []).find(x => x.at === 'bd' + k + '_' + i);
         const sel = o && (v.locked ? (v.selected || []) : ui.sel).includes(o.id);
-        const el = h('div', { class: 'bc ' + (c || '') + (o && !o.disabled && v.canAct && !v.locked ? ' tap' : '') + (sel ? ' sel' : '') });
-        if (o && !o.disabled && v.canAct && !v.locked) el.onclick = () => { if (need === 1 && ui.sel[0] === o.id) return p.onAct([o.id]); pickOpt(o); };
+        const el = h('div', { class: 'bc ' + (c || '') + (o && !o.disabled && v.canAct && !v.locked ? ' tap' : '') + (sel ? ' sel' : '') }, bd.text && bd.text[i] ? h('span', { class: 'bt', text: bd.text[i] }) : null);
+        // o.now：点一下立刻生效（比如象棋里先拿起一颗棋子）；其余点一下选中、再点一次确认
+        if (o && !o.disabled && v.canAct && !v.locked) el.onclick = () => { if (o.now || (need === 1 && ui.sel[0] === o.id)) return p.onAct([o.id]); pickOpt(o); };
         else if (!v.canAct && v.waitMsg) el.onclick = () => toast(v.waitMsg); // 不是你的回合：点了只提示，不会落子
         return el;
       })))) : null;
@@ -376,7 +377,7 @@
     const optBtns = (v.options || []).filter(o => !o.card && !o.at).map(o => {
       const chosen = v.locked ? (v.selected || []).includes(o.id) : ui.sel.includes(o.id);
       const b = h('button', { class: (v.grid ? 'gbtn' : 'wide') + (chosen ? ' sel' : ''), disabled: o.disabled || v.locked || !v.canAct }, rt(o.label));
-      b.onclick = () => pickOpt(o);
+      b.onclick = () => (o.now ? p.onAct([o.id]) : pickOpt(o));
       return b;
     });
     let txtBox = null;
@@ -385,7 +386,7 @@
       const ins = [...Array(v.text.n).keys()].map(i => { const x = h('input', { class: 'txin', placeholder: (v.text.ph && v.text.ph[i]) || '第' + (i + 1) + '项', maxlength: v.text.max || 12, value: ui.txt[i] || '' }); x.addEventListener('input', () => { ui.txt[i] = x.value; }); return x; });
       txtBox = h('div', { class: 'card' }, ins, h('button', { class: 'pri', style: 'width:100%;margin-top:6px', text: v.text.btn || '发送', onclick: () => p.onAct(['__txt'].concat(ins.map(x => x.value.trim()))) }));
     }
-    const confirm = v.canAct && !v.locked && (v.options || []).length
+    const confirm = v.canAct && !v.locked && (v.options || []).some(o => !o.now)
       ? h('button', { class: 'pri', style: 'width:100%;margin-top:8px', text: '确认', disabled: ui.sel.length !== need, onclick: () => p.onAct(ui.sel.slice()) })
       : null;
 

@@ -130,6 +130,60 @@
 .bd.sea .bc.kill { background:#c0392b; } .bd.sea .bc.kill::after { inset:22%; background:#ffd166; border-radius:50%; }
 .bd.sea .bc.sel { background:#ffd166; }
 .bd.pl { max-width:250px; }
+/* 棋子文字（象棋、国际象棋、飞行棋） */
+.bd.xq, .bd.ch, .bd.aero { container-type:inline-size; }
+.bc .bt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:2; pointer-events:none; font-weight:800; line-height:1; }
+.bc.pk, .bc.lt, .bc.lf, .bc.chk { z-index:1; }
+.bc.dst::before { content:''; position:absolute; left:36%; top:36%; width:28%; height:28%; border-radius:50%; background:#2e9d5acc; z-index:3; pointer-events:none; }
+.bc.cap::before { content:''; position:absolute; inset:3%; border-radius:50%; border:3px solid #e74c3c; z-index:3; pointer-events:none; }
+/* 中国象棋：线画在每个交叉点格子里，楚河汉界处竖线断开，九宫画斜线 */
+.bd.xq { gap:0; background:#e8c48a; border:12px solid #e8c48a; border-radius:8px; box-shadow:0 0 0 2px #8a5a2b, inset 0 0 0 1px #8a5a2b; max-width:min(100%, 400px); }
+.bd.xq .bc { --ln:#6b4520; --hl:linear-gradient(var(--ln),var(--ln)) center/100% 1.5px no-repeat; --vl:linear-gradient(var(--ln),var(--ln)) center/1.5px 100% no-repeat; --d1:linear-gradient(transparent,transparent); --d2:linear-gradient(transparent,transparent); background:var(--d1),var(--d2),var(--hl),var(--vl); }
+.bd.xq .bc.el { --hl:linear-gradient(var(--ln),var(--ln)) right center/50% 1.5px no-repeat; }
+.bd.xq .bc.er { --hl:linear-gradient(var(--ln),var(--ln)) left center/50% 1.5px no-repeat; }
+.bd.xq .bc.et { --vl:linear-gradient(var(--ln),var(--ln)) center bottom/1.5px 50% no-repeat; }
+.bd.xq .bc.eb { --vl:linear-gradient(var(--ln),var(--ln)) center top/1.5px 50% no-repeat; }
+.bd.xq .bc.dx { --d1:linear-gradient(to top right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)); --d2:linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)); }
+.bd.xq .bc.dbr { --d1:linear-gradient(to top right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)) right bottom/50% 50% no-repeat; }
+.bd.xq .bc.dtl { --d1:linear-gradient(to top right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)) left top/50% 50% no-repeat; }
+.bd.xq .bc.dbl { --d1:linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)) left bottom/50% 50% no-repeat; }
+.bd.xq .bc.dtr { --d1:linear-gradient(to bottom right, transparent calc(50% - .7px), var(--ln) calc(50% - .7px) calc(50% + .7px), transparent calc(50% + .7px)) right top/50% 50% no-repeat; }
+.bd.xq .bc.xr::after, .bd.xq .bc.xb::after { inset:5%; background:radial-gradient(circle at 40% 35%, #fff8e6, #ecd3a4 75%); border:2px solid currentColor; box-shadow:0 2px 3px #0007; }
+.bd.xq .bc.xr { color:#c0392b; } .bd.xq .bc.xb { color:#1d1d1d; }
+.bd.xq .bt { font-size:15px; font-size:5.6cqw; font-family:"STKaiti","KaiTi","Kaiti SC",serif; }
+.bd.xq .bc.pk::after { transform:translateY(-8%) scale(1.08); box-shadow:0 0 0 3px #ffd166, 0 5px 8px #0008; } .bd.xq .bc.pk .bt { transform:translateY(-8%) scale(1.08); }
+.bd.xq .bc.lt::after { box-shadow:0 0 0 3px #2e9d5a, 0 2px 3px #0007; }
+.bd.xq .bc.lf { box-shadow:inset 0 0 0 100px #2e9d5a33; border-radius:50%; }
+.bd.xq .bc.chk::after { box-shadow:0 0 0 3px #e74c3c, 0 0 10px #e74c3c; animation:chkp 1s ease-in-out infinite alternate; }
+@keyframes chkp { to { box-shadow:0 0 0 4px #e74c3c, 0 0 16px #e74c3c; } }
+/* 国际象棋 */
+.bd.ch { gap:0; background:#5a3f2a; border:6px solid #5a3f2a; max-width:min(100%, 420px); }
+.bd.ch .bc.L { background:#eed9b6; } .bd.ch .bc.D { background:#a8794f; }
+.bd.ch .bc::after { display:none; }
+.bd.ch .bt { font-size:26px; font-size:10.5cqw; font-family:"Segoe UI Symbol","Noto Sans Symbols2","DejaVu Sans",serif; font-weight:400; }
+.bd.ch .bc.cw .bt { color:#fff; text-shadow:0 0 1px #000, 0 0 1px #000, 0 1px 2px #000, 0 0 2px #000; }
+.bd.ch .bc.cb .bt { color:#1b1b1b; text-shadow:0 0 1px #fff8, 0 1px 1px #fff6; }
+.bd.ch .bc.lf, .bd.ch .bc.lt { box-shadow:inset 0 0 0 100px #f2d14c66; }
+.bd.ch .bc.pk { box-shadow:inset 0 0 0 100px #2e9d5a77; }
+.bd.ch .bc.chk { box-shadow:inset 0 0 0 100px #e74c3caa; }
+.bd.ch .bc.cap::before { border-radius:50%; border-width:4px; border-color:#2e9d5acc; }
+/* 飞行棋 */
+.bd.aero { gap:1px; background:#141a28; border:3px solid #141a28; max-width:min(100%, 440px); }
+.bd.aero .bc { background:#1c2436; border-radius:2px; }
+.bd.aero .bc.gl { background:#2a3247; } .bd.aero .bc.gl::before { content:'★'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff9; font-size:12px; font-size:3.4cqw; }
+.bd.aero .bc.k0 { background:#e5484d; } .bd.aero .bc.k1 { background:#f2c94c; } .bd.aero .bc.k2 { background:#3b82f6; } .bd.aero .bc.k3 { background:#2fb36b; }
+.bd.aero .bc.hm { filter:saturate(.8) brightness(1.15); }
+.bd.aero .bc.y0 { background:#5e2427; } .bd.aero .bc.y1 { background:#64521f; } .bd.aero .bc.y2 { background:#1e3a66; } .bd.aero .bc.y3 { background:#1a4d32; }
+.bd.aero .bc.sp::before, .bd.aero .bc.lp::before { content:''; position:absolute; inset:14%; border-radius:50%; border:1.5px dashed #ffffff88; }
+.bd.aero .bc.lp::before { border-style:solid; border-radius:3px; }
+.bd.aero .bc.fly { outline:2px dashed #fff; outline-offset:-3px; } .bd.aero .bc.flyto { outline:2px dotted #fff; outline-offset:-3px; }
+.bd.aero .bc.pc::after { inset:8%; border:2px solid #fff; box-shadow:0 1px 3px #000a; z-index:1; }
+.bd.aero .bc.pc0::after { background:#b8262b; } .bd.aero .bc.pc1::after { background:#c79a12; } .bd.aero .bc.pc2::after { background:#1d5fc9; } .bd.aero .bc.pc3::after { background:#16874a; }
+.bd.aero .bt { color:#fff; font-size:12px; font-size:3.8cqw; }
+.bd.aero .bc.lt { box-shadow:0 0 0 2px #fff; z-index:2; }
+.bd.aero .bc.tap::after { animation:ldp .8s ease-in-out infinite alternate; } @keyframes ldp { to { transform:scale(1.18); box-shadow:0 0 0 3px #ffd166, 0 1px 3px #000a; } }
+.bd.xq .bc.sel, .bd.ch .bc.sel, .bd.aero .bc.sel { box-shadow:inset 0 0 0 3px #ffd166, inset 0 0 0 100px #ffd16655; z-index:3; }
+@media (prefers-reduced-motion: reduce) { .bd.aero .bc.tap::after, .bd.xq .bc.chk::after { animation:none; } }
 .bdrow { display:flex; gap:6px; align-items:flex-start; } .bdrow > .bdcard { flex:2 1 0; min-width:0; margin:0 0 8px; } .bdrow > .bdcard.sm { flex:1 1 0; } .bdrow .bdlab { font-size:11px; }
 .tgrid.c3 { grid-template-columns:repeat(3,1fr); } .gx .tgrid .trow { min-height:0; padding:2px 0; } .tgrid .tsub2 { font-size:11px; }
 .tgrid .tlabel.pl { flex-direction:row; flex-wrap:wrap; align-items:center; gap:0 6px; } .tgrid .ava { width:18px; height:18px; font-size:11px; border-radius:5px; } .tgrid .tlabel.pl b { font-size:12px; }
@@ -412,13 +466,15 @@
 <script src="js/games/duel.js?v=20261221m"></script>
 <script src="js/games/skillgomoku.js?v=20261221k"></script>
 <script src="js/games/go.js?v=20261221t"></script>
+<script src="js/games/chess.js?v=20261221c"></script>
+<script src="js/games/ludo.js?v=20261221c"></script>
 <script src="js/games/forest.js?v=20261221n"></script>
 <script src="js/games/lockdown_map.js?v=20261220v"></script>
 <script src="js/games/lockdown.js?v=20261220v"></script>
 <script src="js/bots.js?v=20261221m"></script>
-<script src="js/bots_games.js?v=20261221n"></script>
-<script src="js/guide.js?v=20261221n"></script>
-<script src="js/app.js?v=20261221n"></script>
+<script src="js/bots_games.js?v=20261221p"></script>
+<script src="js/guide.js?v=20261221p"></script>
+<script src="js/app.js?v=20261221q"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261220v"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
