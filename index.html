@@ -98,6 +98,15 @@
 .bd { display:grid; width:100%; max-width:min(100%, 420px); margin:0 auto; gap:1px; border-radius:6px; overflow:hidden; touch-action:manipulation; }
 .bd.go { gap:0; background:#d9b26f; border:6px solid #d9b26f; box-shadow:0 0 0 1px #8a6a3a; }
 .bd.go .bc { background:linear-gradient(#6b4f22,#6b4f22) center/1px 100% no-repeat, linear-gradient(#6b4f22,#6b4f22) center/100% 1px no-repeat; }
+.bd.wq { position:relative; } .bd.wq .bc { background:none; z-index:1; }
+.bd.wq .wqg { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:0; }
+.bd.wq .wqg path { stroke:#6b4f22; stroke-width:1px; vector-effect:non-scaling-stroke; fill:none; } .bd.wq .wqg circle { fill:#6b4f22; }
+.bd.wq .bc::after { inset:4%; } .bd.wq.n13 .bc::after, .bd.wq.n19 .bc::after { inset:2%; }
+.bd.wq .bc.dead::after { opacity:.38; }
+.bd.wq .bc.tb::before, .bd.wq .bc.tw::before { content:''; position:absolute; inset:36%; z-index:2; border-radius:1px; }
+.bd.wq .bc.tb::before { background:#111; } .bd.wq .bc.tw::before { background:#fff; box-shadow:0 0 0 1px #0006; }
+.bd.wq .bc.last::before { left:35%; top:35%; width:30%; height:30%; }
+.bd.wait { filter:saturate(.55) brightness(.82); transition:filter .2s; }
 .bd.rev { background:#0d3b24; border:2px solid #0d3b24; } .bd.rev .bc { background:#1f7a4a; }
 .bd.sea { gap:0; background:#16324f; border:2px solid #16324f; } .bd.sea .bc { background:#2a5d8f; box-shadow:inset 0 0 0 .5px #16324f; }
 .bc { position:relative; aspect-ratio:1; min-width:0; }
@@ -400,15 +409,16 @@
 <script src="js/games/gems.js?v=20261220v"></script>
 <script src="js/games/scout.js?v=20261220v"></script>
 <script src="js/games/skull.js?v=20261220v"></script>
-<script src="js/games/duel.js?v=20261220v"></script>
+<script src="js/games/duel.js?v=20261221m"></script>
 <script src="js/games/skillgomoku.js?v=20261221k"></script>
+<script src="js/games/go.js?v=20261221t"></script>
 <script src="js/games/forest.js?v=20261220v"></script>
 <script src="js/games/lockdown_map.js?v=20261220v"></script>
 <script src="js/games/lockdown.js?v=20261220v"></script>
-<script src="js/bots.js?v=20261221b"></script>
-<script src="js/bots_games.js?v=20261221k"></script>
-<script src="js/guide.js?v=20261221k"></script>
-<script src="js/app.js?v=20261221k"></script>
+<script src="js/bots.js?v=20261221m"></script>
+<script src="js/bots_games.js?v=20261221m"></script>
+<script src="js/guide.js?v=20261221m"></script>
+<script src="js/app.js?v=20261221m"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261220v"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>

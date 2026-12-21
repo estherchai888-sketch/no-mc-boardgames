@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['双人', ['gomoku', 'sgomoku', 'reversi', 'planes']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['双人', ['go', 'gomoku', 'sgomoku', 'reversi', 'planes']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -339,11 +339,12 @@
       }))) : null;
     // 棋盘：v.boards = [{ label, w, h, style, cells: ['b last', 'w', '', ...] }]；选项 at: 'bd<k>_<格子序号>' 让那一格可点，再点一次同一格直接确认
     const boardEls = v.boards && v.boards.length ? v.boards.map((bd, k) => h('div', { class: 'card bdcard' + (/\bsm\b/.test(bd.style || '') ? ' sm' : '') }, bd.label ? h('div', { class: 'bdlab' }, rt(bd.label)) : null,
-      h('div', { class: 'bd ' + (bd.style || 'go'), style: 'grid-template-columns:repeat(' + bd.w + ',1fr);aspect-ratio:' + bd.w + '/' + bd.h }, bd.cells.map((c, i) => {
+      h('div', { class: 'bd ' + (bd.style || 'go'), style: 'grid-template-columns:repeat(' + bd.w + ',1fr);aspect-ratio:' + bd.w + '/' + bd.h }, /\bwq\b/.test(bd.style || '') ? wqGrid(bd) : null, bd.cells.map((c, i) => {
         const o = (v.options || []).find(x => x.at === 'bd' + k + '_' + i);
         const sel = o && (v.locked ? (v.selected || []) : ui.sel).includes(o.id);
         const el = h('div', { class: 'bc ' + (c || '') + (o && !o.disabled && v.canAct && !v.locked ? ' tap' : '') + (sel ? ' sel' : '') });
         if (o && !o.disabled && v.canAct && !v.locked) el.onclick = () => { if (need === 1 && ui.sel[0] === o.id) return p.onAct([o.id]); pickOpt(o); };
+        else if (!v.canAct && v.waitMsg) el.onclick = () => toast(v.waitMsg); // 不是你的回合：点了只提示，不会落子
         return el;
       })))) : null;
     const boards = boardEls && boardEls.length > 1 ? h('div', { class: 'bdrow' }, boardEls) : boardEls;
@@ -415,6 +416,16 @@
         p.extra || null],
     });
     tickTimer();
+  }
+  // 围棋盘的线和星位用一张 SVG 画，19路也不会因为格子宽度不是整数而出现粗细不一的线
+  function wqGrid(bd) {
+    const N = bd.w, ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + N + ' ' + bd.h); svg.setAttribute('class', 'wqg'); svg.setAttribute('preserveAspectRatio', 'none');
+    let d = '';
+    for (let k = 0; k < N; k++) d += 'M' + (k + 0.5) + ' 0.5V' + (bd.h - 0.5) + 'M0.5 ' + (k + 0.5) + 'H' + (N - 0.5);
+    const path = document.createElementNS(ns, 'path'); path.setAttribute('d', d); svg.appendChild(path);
+    bd.cells.forEach((c, i) => { if (/\bstar\b/.test(c)) { const e = document.createElementNS(ns, 'circle'); e.setAttribute('cx', i % N + 0.5); e.setAttribute('cy', Math.floor(i / N) + 0.5); e.setAttribute('r', N >= 19 ? 0.14 : 0.1); svg.appendChild(e); } });
+    return svg;
   }
   function logOverlay(log) {
     document.querySelectorAll('.overlay').forEach(e => e.remove());
@@ -608,9 +619,11 @@
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hello') {
       const name = String(d.name || '').slice(0, 10) || '玩家';
-      const token = String(d.token || '').slice(0, 40);
+      let token = String(d.token || '').slice(0, 40);
       const ava = AVAS.includes(d.ava) ? d.ava : AVAS[0];
       let s = H.seats.findIndex(x => x.token === token);
+      // 同一个浏览器另开一页加入自己开的房间时，token 和房主一样：不能让它接管房主的座位（否则两边操作同一个座位），当成另一位玩家
+      if (s === 0) { token = 'dup:' + token; s = H.seats.findIndex(x => x.token === token); }
       if (s < 0) {
         if (!H.st && H.seats.length >= H.g.max) { const b = H.seats.map((x, i) => x.bot ? i : -1).filter(i => i > 0).pop(); if (b !== undefined) H.seats.splice(b, 1); } // 满员时真人顶掉一个机器人
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }

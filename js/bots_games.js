@@ -587,5 +587,18 @@
   // 技能五子棋：引擎里自带的棋力（只看公开棋盘）
   BR.sgomoku = Object.assign({}, BR.any, { act(C) { const id = C.g.ai && C.g.ai(C.st, C.s); return id ? [id] : undefined; } });
 
+  // =====================================================================
+  // 围棋：选9路、按 go.js 里的简单棋力落子、点目时同意
+  // =====================================================================
+  BR.go = Object.assign({}, BR.any, {
+    act(C) {
+      const st = C.st, k = st.phase.key;
+      if (k === 'size') return ['z9'];
+      if (k === 'score') return ['agree'];
+      if (k === 'turn') return [C.g.botMove(st, C.s)];
+      return undefined;
+    },
+  });
+
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);
