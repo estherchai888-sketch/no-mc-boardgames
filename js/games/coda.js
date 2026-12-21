@@ -39,6 +39,11 @@
     (st.priv[s] || []).slice(-2).forEach(x => v.info.push(x));
     v.table = [{ parts: [{ label: '牌池', pile: st.pool.length }].concat(s === st.cur && st.drawn && !st.over ? [{ label: '你摸到的', hl: true, cards: [tileCard(st.drawn, true)] }] : []) }]
       .concat([...Array(st.n).keys()].map(t => ({ player: t, out: st.out[t], cur: ph.key === 'turn' && st.cur === t, label: st.out[t] ? '出局' : hidden(st, t) + '张暗', cards: st.hands[t].map(x => tileCard(x, t === s)) })));
+    // 第一视角牌桌（js/codaui.js）用的数据：别人的暗牌只给颜色不给数字，刚摸的牌只有摸牌的人看得到数字
+    v.lx = { me: s, n: st.n, cur: st.cur, over: st.over, pool: st.pool.length, out: st.out.slice(),
+      hands: st.hands.map((hd, t) => hd.map(x => ({ c: x.c, n: x.up || t === s ? x.n : null, up: x.up }))),
+      drawn: st.drawn && !st.over ? { c: st.drawn.c, n: s === st.cur ? st.drawn.n : null } : null,
+      step: st.step && !st.over ? Object.assign({}, st.step) : null, lg: st.lg || null, last: st.log.length ? st.log[st.log.length - 1] : '' };
     if (st.over) return v;
     if (s !== st.cur) { v.hint = st.out[s] ? '你已出局，看大家猜。' : '等待 ' + NMC.seatName(st, st.cur) + ' 猜牌。'; return v; }
     v.canAct = true;
@@ -92,6 +97,7 @@
     if (step && step.k === 'g') {
       if (id === 'back') { st.step = null; return null; }
       const g = +id.slice(1), x = st.hands[step.t][step.i];
+      st.lg = { id: (st.lg ? st.lg.id : 0) + 1, s, t: step.t, i: step.i, c: x.c, g, ok: x.n === g };
       if (x.n === g) {
         x.up = true;
         NMC.pub(st, NMC.seatShort(s) + ' 猜 ' + NMC.seatShort(step.t) + ' 第' + (step.i + 1) + '张是 ' + g + '，{g:猜中}！翻开 ' + cn(x));
