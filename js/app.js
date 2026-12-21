@@ -97,6 +97,7 @@
   // 长按卡牌看功能：按住约0.45秒弹出说明，松手后不会再触发点击
   function longPress(el, fn) {
     let t = null, x0 = 0, y0 = 0;
+    el.dataset.lp = '1'; // 告诉全站“长按看全文”这里已有自己的长按
     const stop = () => { clearTimeout(t); t = null; };
     el.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; el._lp = false; stop(); t = setTimeout(() => { t = null; el._lp = true; fn(); }, 450); });
     el.addEventListener('pointermove', e => { if (t && Math.hypot(e.clientX - x0, e.clientY - y0) > 10) stop(); });

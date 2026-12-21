@@ -192,6 +192,11 @@
   .cardpop { display:flex; align-items:center; justify-content:center; z-index:40; }
   .cpin { text-align:center; padding:22px 18px; max-width:320px; background:#1f232c; border:2px solid #d9b45a; border-radius:16px; margin:16px; animation:pop .25s ease both; }
   .cpname { font-size:24px; font-weight:900; margin:8px 0 6px; color:#ffe7a8; } .cpd { font-size:17px; line-height:1.5; margin-bottom:10px; }
+  /* 被截断的文字长按看全文 */
+  .ftpress { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+  .fullpop { display:flex; align-items:center; justify-content:center; z-index:70; }
+  .fpin { max-width:340px; max-height:80vh; overflow:auto; padding:18px 18px 12px; margin:16px; background:#1f232c; border:2px solid #d9b45a; border-radius:16px; text-align:center; animation:pop .25s ease both; }
+  .fptxt { font-size:17px; line-height:1.55; white-space:pre-wrap; word-break:break-word; text-align:left; margin-bottom:10px; color:#f3ead2; }
   /* 头像选择 */
   .avapick { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .avapick button { font-size:22px; padding:4px 8px; line-height:1.2; }
   /* ===== 密信一屏：深色宫廷风 ===== */
@@ -397,7 +402,8 @@
 <script src="js/bots.js?v=20261221b"></script>
 <script src="js/bots_games.js?v=20261221b"></script>
 <script src="js/guide.js?v=20261220v"></script>
-<script src="js/app.js?v=20261221b"></script>
+<script src="js/app.js?v=20261221g"></script>
+<script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261220v"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
 </body>
