@@ -62,6 +62,14 @@
   .bhand .bcard { cursor:pointer; transition:transform .15s, box-shadow .15s; aspect-ratio:auto; height:clamp(46px,11vw,62px); }
   .bhand .bcard .n { font-size:clamp(18px,5.6vw,26px); }
   .bhand .bcard.sel { transform:translateY(-7px); box-shadow:0 0 0 3px #ffd77a, 0 8px 16px rgba(0,0,0,.5); }
+  .bghost { position:fixed; z-index:40; pointer-events:none; margin:0; }
+  .bghost.drag { box-shadow:0 14px 30px rgba(0,0,0,.6), 0 0 0 3px #ffd77a; transition:box-shadow .15s; } .bghost.drag.armed { box-shadow:0 14px 30px rgba(0,0,0,.6), 0 0 0 3px #8fe3a0, 0 0 22px rgba(143,227,160,.7); }
+  .bhand .bcard.lifted { opacity:.25; }
+  .bboard.dropzone { position:relative; } .bboard.dropzone::before { content:attr(data-tip); position:absolute; left:8px; right:8px; top:2px; text-align:center; font-size:12px; font-weight:900; color:#10231a; background:#ffd77a; border-radius:8px; padding:2px 6px; z-index:3; }
+  .bboard.dropzone .blane { border-style:dashed; }
+  .bchip .bback { position:absolute; left:4px; top:-6px; width:16px; height:22px; border-radius:3px; background:repeating-linear-gradient(45deg,#7a1f2e 0 3px,#a8323f 3px 6px); box-shadow:0 0 0 1.5px #f4ecd8, 0 2px 3px rgba(0,0,0,.5); font-size:9px; font-weight:900; color:#2b2213; display:flex; align-items:center; justify-content:center; }
+  .bchip .bback.mine { background:#f4ecd8; }
+  .bchip .bback.thrown { animation:bthrow .45s cubic-bezier(.2,1.3,.4,1) both; } @keyframes bthrow { from { transform:translate(10px,40px) rotate(-30deg) scale(1.6); opacity:0; } }
   .bhand .bcard.played { box-shadow:0 0 0 3px #8fe3a0; transform:translateY(-4px); } .bhand .bcard.dimc { opacity:.35; }
   .bx .sgo { background:linear-gradient(180deg,#ffe08a,#e0a83a); color:#3a2206; } .bx .sgo.danger { background:linear-gradient(180deg,#ff8a7a,#d13b3b); color:#fff; }
   .bx .sgo.timer { position:relative; overflow:hidden; } .bx .sgo.timer::before { content:''; position:absolute; left:0; top:0; bottom:0; width:100%; background:rgba(255,255,255,.28); transform-origin:left; animation:bcount var(--t,7s) linear forwards; } @keyframes bcount { to { transform:scaleX(0); } }
@@ -182,6 +190,95 @@
     if (o.onTap) el.addEventListener('click', o.onTap);
     return el;
   }
+  const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const rectOf = el => el && el.getBoundingClientRect();
+  // 浮在最上层的临时牌，用来演示“从谁手里飞到哪一排”“整排被谁吃走”
+  function ghostCard(c, r) {
+    const g = bcard(c, { cls: 'bghost' });
+    Object.assign(g.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+    document.body.appendChild(g);
+    return g;
+  }
+  function flyCards(evs, from) {
+    if (reduced() || !document.querySelector('.bx')) return;
+    const chip = s => rectOf(document.querySelector('.bchip[data-seat="' + s + '"]'));
+    const slotR = (row, k) => { const ln = document.querySelector('.blane[data-row="' + row + '"] .slots'); return ln && ln.children[k] ? rectOf(ln.children[k]) : null; };
+    const hide = new Set();
+    evs.slice(from).forEach((e, k) => {
+      const t0 = k * 650, src = chip(e.s);
+      if (!src) return;
+      let tIn = t0;
+      if (e.ate && e.cards) { // 整排先飞向吃牛的人
+        e.cards.forEach((c, j) => {
+          const r = slotR(e.row, j); if (!r) return;
+          const g = ghostCard(c, r); g.style.opacity = '0';
+          const dx = src.left + src.width / 2 - (r.left + r.width / 2), dy = src.top + src.height / 2 - (r.top + r.height / 2);
+          g.animate([{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'translate(0,-6px) rotate(' + (j % 2 ? 6 : -6) + 'deg)', offset: .25 }, { opacity: 0, transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.35) rotate(20deg)' }], { duration: 520, delay: t0 + j * 40, easing: 'ease-in', fill: 'both' });
+          setTimeout(() => g.remove(), t0 + j * 40 + 600);
+        });
+        tIn = t0 + 380;
+      }
+      const target = document.querySelector('.blane[data-row="' + e.row + '"] .bcard[data-c="' + e.c + '"]');
+      if (target) {
+        const r = rectOf(target);
+        const dx = src.left + src.width / 2 - (r.left + r.width / 2), dy = src.top + src.height / 2 - (r.top + r.height / 2);
+        hide.add(target);
+        target.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5) rotateY(180deg)', filter: 'brightness(.4)' }, { transform: 'translate(' + dx * .4 + 'px,' + (dy * .4 - 30) + 'px) scale(1.15) rotateY(90deg)', offset: .5 }, { transform: 'none', filter: 'none' }],
+          { duration: 560, delay: tIn, easing: 'cubic-bezier(.3,.8,.3,1.1)', fill: 'backwards' });
+      }
+    });
+  }
+  // 按住手牌拖到牌桌上松手 = 暗出。拖动时落点那一排亮起，吃牛的排变红。
+  function dragPlay(el, c, landRow, rows, play) {
+    el.style.touchAction = 'none';
+    let st = null;
+    // 监听挂在 window 上：拖动途中别人出牌导致画面重画，也不会把拖着的牌弄丢
+    const on = () => { window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end); };
+    const off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); };
+    el.addEventListener('pointerdown', e => { st = { x: e.clientX, y: e.clientY, id: e.pointerId, g: null }; on(); });
+    const move = e => {
+      if (!st || e.pointerId !== st.id) return;
+      const dx = e.clientX - st.x, dy = e.clientY - st.y;
+      if (!st.g) {
+        if (Math.hypot(dx, dy) < 8) return;
+        const r = rectOf(el);
+        st.r = r; st.g = ghostCard(c, r); st.g.classList.add('drag');
+        el.classList.add('lifted');
+        document.querySelectorAll('.blane').forEach(l => l.classList.remove('land'));
+        const ln = document.querySelector('.blane[data-row="' + landRow + '"]');
+        if (ln) ln.classList.add('land');
+        const bd = document.querySelector('.bboard'); if (bd) { bd.classList.add('dropzone'); bd.dataset.tip = landRow < 0 ? c + ' 比每排末尾都小，松手后结算时可能要吃一排' : rows[landRow].length >= 5 ? '危险：' + c + ' 会是第' + (landRow + 1) + '排第6张，吃 ' + rows[landRow].reduce((a, x) => a + heads(x), 0) + ' 头' : '松手暗出 ' + c + '，现在会接在第' + (landRow + 1) + '排'; }
+      }
+      st.g.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(1.15) rotate(' + Math.max(-12, Math.min(12, dx / 12)) + 'deg)';
+      const dock = document.querySelector('.bx .sdock');
+      const over = dock && e.clientY < rectOf(dock).top - 6;
+      st.g.classList.toggle('armed', !!over);
+    };
+    const end = e => {
+      if (!st || e.pointerId !== st.id) return;
+      const s0 = st; st = null; off();
+      if (!s0.g) return;
+      el._dragged = true; setTimeout(() => { el._dragged = false; }, 50);
+      const bd = document.querySelector('.bboard'); if (bd) bd.classList.remove('dropzone');
+      const dock = document.querySelector('.bx .sdock');
+      const ok = e.type === 'pointerup' && dock && e.clientY < rectOf(dock).top - 6;
+      el.classList.remove('lifted');
+      if (ok) {
+        const me = rectOf(document.querySelector('.bchip.me')) || s0.r;
+        const g = s0.g, gr = rectOf(g);
+        g.classList.add('toback');
+        g.animate([{ transform: g.style.transform }, { transform: 'translate(' + (me.left + me.width / 2 - s0.r.left - s0.r.width / 2) + 'px,' + (me.top + me.height / 2 - s0.r.top - s0.r.height / 2) + 'px) scale(.4) rotateY(180deg)', opacity: .2 }], { duration: 380, easing: 'ease-in', fill: 'forwards' });
+        setTimeout(() => g.remove(), 400);
+        void gr;
+        play();
+      } else {
+        const g = s0.g;
+        g.animate([{ transform: g.style.transform }, { transform: 'none' }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+        setTimeout(() => g.remove(), 230);
+        document.querySelectorAll('.blane').forEach(l => l.classList.remove('land'));
+      }
+    };
+  }
   function bullScreen(p) {
     const ui = S.ui, v = p.view, X = v.lx, me = X.me;
     const opts = v.options || [];
@@ -199,8 +296,14 @@
     const evNew = (isShow || isPick) && ui.bEvn !== X.evn + '|' + X.phase;
     if (evNew) ui.bEvn = X.evn + '|' + X.phase;
     const ateBy = {}; X.ev.forEach(e => { if (e.ate) ateBy[e.s] = (ateBy[e.s] || 0) + e.ate; });
-    if (evNew && isShow && ateBy[me]) { fxBanner('😱 你吃了 ' + ateBy[me] + ' 头牛', 'linear-gradient(180deg,#d13b3b,#7a1520)'); if (navigator.vibrate) try { navigator.vibrate([60, 40, 90]); } catch (e) { /* 不支持 */ } }
-    else if (evNew && isShow && X.played && !Object.keys(ateBy).length) fxBanner('🌿 这轮没人吃牛', 'linear-gradient(180deg,#4caf6a,#1d5a32)');
+    // 本次要播放的落牌动画：同一轮里（先停在“选一排吃”，再到结果）已经播过的不重播
+    const animFrom = evNew ? (ui.bAnim && ui.bAnim.evn === X.evn ? ui.bAnim.done : 0) : X.ev.length;
+    if (evNew) ui.bAnim = { evn: X.evn, done: X.ev.length };
+    const animMs = Math.max(0, X.ev.length - animFrom) * 650 + 300;
+    if (evNew && isShow) setTimeout(() => {
+      if (ateBy[me]) { fxBanner('😱 你吃了 ' + ateBy[me] + ' 头牛', 'linear-gradient(180deg,#d13b3b,#7a1520)'); if (navigator.vibrate) try { navigator.vibrate([60, 40, 90]); } catch (e) { /* 不支持 */ } }
+      else if (X.played && !Object.keys(ateBy).length) fxBanner('🌿 这轮没人吃牛', 'linear-gradient(180deg,#4caf6a,#1d5a32)');
+    }, animMs);
 
     // 计分条
     const seats = [...Array(X.N).keys()];
@@ -208,7 +311,9 @@
       const ghost = s >= X.n;
       const acted = !ghost && X.acted[s];
       const stt = isPlay && !ghost ? h('span', { class: 'stt' + (acted ? '' : ' wait'), text: acted ? '✓' : '💭' }) : isShow && !ghost && acted ? h('span', { class: 'stt', text: '👌' }) : null;
-      return h('div', { class: 'bchip' + (s === me ? ' me' : '') + ((isShow || isPick) && ateBy[s] ? ' ate' : '') },
+      const thrown = isPlay && acted && !(ui.bActed || []).includes(s);
+      const back = isPlay && acted ? h('span', { class: 'bback' + (thrown ? ' thrown' : '') + (s === me && X.mine !== null ? ' mine' : ''), text: s === me && X.mine !== null ? String(X.mine) : '' }) : null;
+      return h('div', { class: 'bchip' + (s === me ? ' me' : '') + ((isShow || isPick) && ateBy[s] ? ' ate' : ''), 'data-seat': s }, back,
         h('div', { class: 'av', text: ghost ? '👻' : ava(p, s) }),
         h('div', { class: 'nm', text: ghost ? '幽灵' : s === me ? '你' : nameOf(p, s) }),
         h('div', { class: 'hd' }, String(X.bulls[s]), h('small', { text: '/' + X.limit })),
@@ -216,6 +321,8 @@
         stt, (isShow || isPick) && X.played ? h('span', { class: 'pl', text: String(X.played[s]) }) : null,
         evNew && ateBy[s] ? h('span', { class: 'plus', text: '+' + ateBy[s] + '🐮' }) : null);
     }));
+
+    ui.bActed = isPlay ? seats.filter(s => s < X.n && X.acted[s]) : [];
 
     // 牌桌四排
     const sel = ui.bSel;
@@ -228,18 +335,18 @@
     const lanes = X.rows.map((r, i) => {
       const hh = rowHeads(r), full = r.length >= 5;
       const evAte = X.ev.filter(e => e.row === i && e.ate);
-      const lane = h('div', { class: 'blane' + (full ? ' full' : '') + (landRow === i ? ' land' : '') + (myPick ? ' pickable' + (hh === minH ? ' best' : '') : ''), onclick: myPick ? () => send(['r' + i]) : null },
+      const lane = h('div', { 'data-row': i, class: 'blane' + (full ? ' full' : '') + (landRow === i ? ' land' : '') + (myPick ? ' pickable' + (hh === minH ? ' best' : '') : ''), onclick: myPick ? () => send(['r' + i]) : null },
         h('div', { class: 'rng' }, h('b', { text: '#' + (i + 1) }), ranges[i][0] <= ranges[i][1] ? ranges[i][0] + '~' + ranges[i][1] : '—'),
         h('div', { class: 'slots' }, [0, 1, 2, 3, 4, 5].map(k => {
           const c = r[k];
           if (c !== undefined) {
             const isNew = (isShow || isPick) && placedNow.has(c);
-            return bcard(c, { cls: isNew && evNew ? 'new' : '', style: isNew && evNew ? '--d:' + delayOf(c) + 's' : null, who: isNew ? nmS(placedNow.get(c)) : null });
+            const el = bcard(c, { who: isNew ? nmS(placedNow.get(c)) : null }); el.dataset.c = c; return el;
           }
           return h('div', { class: 'slot' + (k === 5 ? ' skull' : ''), text: k === 5 ? '💀' : '' });
         })),
         h('div', { class: 'tot' }, String(hh), h('small', { text: '头' })),
-        evAte.map(e => h('span', { class: 'eaten', style: '--d:' + (evNew ? delayOf(e.c) : 0) + 's', text: nmS(e.s) + ' 吃' + e.ate + '🐮' })));
+        evAte.map(e => h('span', { class: 'eaten', style: '--d:' + (evNew ? 0.65 * X.ev.indexOf(e) + 0.5 : 0) + 's', text: nmS(e.s) + ' 吃' + e.ate + '🐮' })));
       return lane;
     });
     const board = h('div', { class: 'bboard' }, lanes);
@@ -252,10 +359,15 @@
     if (X.phase === 'over') prompt = '本局结束';
     else if (isPlay) {
       const mine = X.mine;
-      if (mine === null && v.canAct && sel === null) prompt = '点一张牌，看它会落到哪一排';
-      hand = h('div', { class: 'bhand' }, X.hand.map(c => bcard(c, {
-        cls: mine === c ? 'played' : mine !== null ? 'dimc' : sel === c ? 'sel' : '',
-        onTap: mine !== null || !v.canAct ? null : () => { ui.bSel = sel === c ? null : c; p.rerender(); } })));
+      if (mine === null && v.canAct && sel === null) prompt = '{y:按住一张牌拖到牌桌上}暗出，或点一下先看落点';
+      const canPlay = mine === null && v.canAct;
+      hand = h('div', { class: 'bhand' }, X.hand.map(c => {
+        const el = bcard(c, {
+          cls: mine === c ? 'played' : mine !== null ? 'dimc' : sel === c ? 'sel' : '',
+          onTap: !canPlay ? null : () => { if (el._dragged) { el._dragged = false; return; } ui.bSel = sel === c ? null : c; p.rerender(); } });
+        if (canPlay) dragPlay(el, c, land(c), X.rows, () => send(['c' + c]));
+        return el;
+      }));
       const waitN = X.acted.filter(x => !x).length;
       if (mine !== null) prompt = '已暗出 {b:' + mine + '}，等 ' + waitN + ' 人出牌…';
       else if (sel !== null) {
@@ -282,6 +394,7 @@
     const dock = h('div', { class: 'sdock' }, hand, h('div', { class: 'sprompt' }, rt(prompt)), action);
     finish('bx', [bar(p, '🐮 第' + X.deal + '手 · ' + X.round + '/10', (X.ghost ? '👻幽灵一起出牌 · ' : '') + '吃到' + X.limit + '头结束'), score, board, reveal, dock]);
     U.tickTimer();
+    if (animFrom < X.ev.length) flyCards(X.ev, animFrom);
   }
 
   // =====================================================================
