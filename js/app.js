@@ -287,6 +287,7 @@
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
+    if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
@@ -390,6 +391,7 @@
     fitShow({
       top: [h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, timerEl,
           p.log.length ? h('button', { class: 'qbtn', text: '📜', title: '公开记录', onclick: () => logOverlay(p.log) }) : null,
+          NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
           p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
         p.log.length ? h('div', { class: 'news' + (fresh ? ' new' : '') }, rt(p.log[p.log.length - 1])) : null],
       mid: [

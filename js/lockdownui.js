@@ -150,6 +150,7 @@
       h('span', { class: 'ph', text: p.phase.label.replace(/^第\d+轮 · /, '') }),
       h('span', { class: 'timer', id: 'timer' }),
       lx.report ? h('button', { class: 'qbtn', text: '📋', title: '上一轮结算', onclick: () => repPop(lx) }) : null,
+      NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
       h('button', { class: 'qbtn', text: '📜', onclick: () => notesPop(lx, p.log) }),
       h('button', { class: 'qbtn', text: '📖', onclick: () => U.rulesOverlay('lockdown') }));
     const meBar = my ? h('div', { class: 'ldme' },
