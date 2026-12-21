@@ -6,7 +6,17 @@
   const R = NMC.rng;
   const IDS = ['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ', 'JO'];
   const SUIT = { S: '💧水', H: '🔥火', C: '🌳木' }; // 原版属性 ♠>♥>♣>♠ 换成更好记的 水灭火、火烧木、木吸水
-  const idName = x => (x === 'JO' ? '🃏Joker' : SUIT[x[0]] + '·' + x[1]);
+  // 牌面上的 K/Q/J/Joker 换成具体的动物：🐘象 踩 🐯虎，🐯虎 吃 🐭鼠，🐭鼠 钻象鼻（K>Q>J>K）；Joker 是 🦊狐狸，偷袭必胜、被抓必败
+  const ANI = { K: ['象', '🐘'], Q: ['虎', '🐯'], J: ['鼠', '🐭'] };
+  const idName = x => (x === 'JO' ? '🦊狐狸' : SUIT[x[0]] + '·' + ANI[x[1]][1] + ANI[x[1]][0]);
+  const idShort = x => (x === 'JO' ? '狐狸' : SUIT[x[0]].slice(-1) + ANI[x[1]][0]); // 卡面下方的短名：火虎、水象…
+  const ID_DESC = {
+    K: '🐘大象：捕食🐯老虎必胜，被🐭老鼠捕食必败（老鼠钻象鼻）。',
+    Q: '🐯老虎：捕食🐭老鼠必胜，被🐘大象捕食必败。',
+    J: '🐭老鼠：捕食🐘大象必胜（钻象鼻），被🐯老虎捕食必败。',
+  };
+  const idDesc = x => (x === 'JO' ? '🦊狐狸（原版的 Joker）：全场只有一只。你去捕食别人必胜，别人捕食你必败。' :
+    ID_DESC[x[1]] + '遇到同种动物比属性：💧水灭🔥火，🔥火烧🌳木，🌳木吸💧水。你是' + SUIT[x[0]] + '。');
   const STAKES = [null, [2], [3], [4, 5], [6, 7]];
   const SK = {
     eye: ['鹰眼', '任意时候用一次：秘密得知一名玩家的身份，全场会知道鹰眼被用了。'],
@@ -31,7 +41,7 @@
     natural: ['天敌血统', '捕食时不用消耗捕食卡。'],
   };
   const PER_ROUND = 5; // 进化卡出现的轮次和种类都随机：20张洗乱，每轮拍5张
-  const G = { id: 'forest', name: '森林之战', min: 9, max: 10, netOnly: true, SK, desc: '每人一张秘密身份（K/Q/J 互相克制，还有 Joker），互相捕食抢血，竞拍进化技能，迁徙换号码。4轮后血量最高的人胜。网页当主持人。约60分钟。' };
+  const G = { id: 'forest', name: '森林之战', min: 9, max: 10, netOnly: true, SK, ANI, idName, idDesc, desc: '每人一张秘密动物身份（🐘象、🐯虎、🐭鼠互相克制，还有一只🦊狐狸），互相捕食抢血，竞拍进化技能，迁徙换号码。4轮后血量最高的人胜。网页当主持人。约60分钟。' };
 
   const has = (st, s, k) => st.alive[s] && st.skills[s].includes(k);
   const nm = (st, s) => st.names[s] + '(' + st.pos[s] + '号)';
@@ -56,7 +66,7 @@
   function attackerWins(st, a, d) {
     const A = st.id[a], D = st.id[d];
     if (A === 'JO' || D === 'JO') return true;
-    if (A[1] !== D[1]) return (LET[D[1]] - LET[A[1]] + 3) % 3 === 1; // K>Q>J>K
+    if (A[1] !== D[1]) return (LET[D[1]] - LET[A[1]] + 3) % 3 === 1; // K>Q>J>K：象>虎>鼠>象
     const amA = has(st, a, 'amphi') && !has(st, d, 'immune'), amD = has(st, d, 'amphi') && !has(st, a, 'immune');
     if (amA) return true;
     if (amD) return false;
@@ -308,7 +318,9 @@
     v.table = byPos(st, [...Array(st.n).keys()]).map(t => ({ player: t, out: !st.alive[t], cur: (k === 'turn' && st.pred.cur === t) || (k === 'mig' && st.mig.cur === t),
       badge: st.pos[t], label: (st.alive[t] ? '{y:' + st.hp[t] + '血}' : '{r:出局}') + (st.protect && st.protect.includes(t) && st.round <= 2 ? '🛡' : '') + (st.hib && st.hib.includes(t) ? '💤' : '') + (st.skills[t].length ? ' ' + skShort(st.skills[t]) : '') }));
     if (s < 0 || s >= st.n) return v;
-    v.info.push('你的身份 {b:' + idName(st.id[s]) + '}　捕食卡：' + (st.cards[s].length ? st.cards[s].join(' ') : '无'));
+    const myId = st.id[s];
+    v.cards = [{ k: 'fo_' + myId, name: idShort(myId), info: { k: 'fo_' + myId, name: idName(myId), d: idDesc(myId) } }];
+    v.info.push('捕食卡：' + (st.cards[s].length ? st.cards[s].join(' ') : '无'));
     if (st.skills[s].length) v.info.push('你的技能：' + st.skills[s].map(x => SK[x][0]).join('、'));
     st.eyeNotes[s].forEach(x => v.info.push('🦅 ' + x));
     if (st.over || !st.alive[s]) { if (!st.alive[s]) v.hint = '你已出局，可以继续看。'; return v; }

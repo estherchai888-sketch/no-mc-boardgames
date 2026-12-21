@@ -339,7 +339,8 @@
   const fWeak = (st, me) => fAlive(st).filter(t => t !== me).sort((a, b) => st.hp[a] - st.hp[b])[0];
   const fnm = (st, t) => st.pos[t] + '号' + st.names[t];
   const SUITN = { S: '水', H: '火', C: '木' };
-  const idTxt = x => (x === 'JO' ? 'Joker' : SUITN[x[0]] + x[1]);
+  const ANIN = { K: '象', Q: '虎', J: '鼠' };
+  const idTxt = x => (x === 'JO' ? '狐狸' : SUITN[x[0]] + ANIN[x[1]]);
   const fakeId = real => pick(['SK', 'SQ', 'SJ', 'HK', 'HQ', 'HJ', 'CK', 'CQ', 'CJ'].filter(x => x !== real));
 
   // 鹰眼看到的身份
@@ -371,7 +372,7 @@
     const key = mem.obs.length + '|' + (st.eyeNotes[me] || []).length;
     if (mem.cKey === key && mem.cand) return mem.cand;
     const kn = {};
-    (st.eyeNotes[me] || []).forEach(line => { const m = line.match(/^(.*)\(\d+号\) 的身份是 (.+)$/); if (!m) return; const t = st.names.indexOf(m[1]); if (t < 0) return; const x = m[2]; const id = /Joker/.test(x) ? 'JO' : (/水/.test(x) ? 'S' : /火/.test(x) ? 'H' : /木/.test(x) ? 'C' : '') + (x.match(/·([KQJ])/) || [])[1]; if (ALLID.includes(id)) kn[t] = id; });
+    (st.eyeNotes[me] || []).forEach(line => { const m = line.match(/^(.*)\(\d+号\) 的身份是 (.+)$/); if (!m) return; const t = st.names.indexOf(m[1]); if (t < 0) return; const x = m[2]; const id = /狐狸/.test(x) ? 'JO' : (/水/.test(x) ? 'S' : /火/.test(x) ? 'H' : /木/.test(x) ? 'C' : '') + ({ 象: 'K', 虎: 'Q', 鼠: 'J' }[(x.match(/[象虎鼠]/) || [])[0]] || ''); if (ALLID.includes(id)) kn[t] = id; });
     const cand = [...Array(st.n).keys()].map(t => (t === me ? [st.id[me]] : kn[t] ? [kn[t]] : ALLID.filter(x => x !== st.id[me])));
     for (let it = 0; it < 12; it++) {
       let ch = false;
