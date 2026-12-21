@@ -582,5 +582,8 @@
   const PERSONAS = () => BOT.PERSONAS;
   BR.forest = FO;
 
+  // 技能五子棋：引擎里自带的棋力（只看公开棋盘）
+  BR.sgomoku = Object.assign({}, BR.any, { act(C) { const id = C.g.ai && C.g.ai(C.st, C.s); return id ? [id] : undefined; } });
+
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);
