@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['land', 'bid', 'bull', 'coup', 'gems', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -590,7 +590,7 @@
   }
   function hostResume(saved) {
     const g = NMC.games[saved.gameId];
-    H = { g, code: saved.code, opts: saved.opts || {}, seats: saved.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null, conn: null })), st: saved.st, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
+    H = { g, code: saved.code, opts: saved.opts || {}, seats: saved.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null, conn: null })), st: saved.st, chat: saved.chat || [], chatSeq: (saved.chat || []).reduce((a, m) => Math.max(a, m.id), 0), conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
     S.mode = 'host';
     hostOpenPeer();
   }
@@ -614,7 +614,7 @@
   }
   function hostSave() {
     if (!H || H.solo) return;
-    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null })), opts: H.opts, st: H.st && !H.st.over ? H.st : null, matchId: H.matchId, savedAt: Date.now() });
+    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null })), opts: H.opts, st: H.st && !H.st.over ? H.st : null, chat: H.st && !H.st.over ? (H.chat || []).slice(-3000) : [], matchId: H.matchId, savedAt: Date.now() });
   }
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
@@ -630,6 +630,7 @@
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }
         H.seats.push({ name, ava, token, conn }); s = H.seats.length - 1;
       } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
+      if (H.chatSent) H.chatSent[s] = 0; // 重新连上：把整局聊天记录重发一遍
       H.ver++; hostSave(); hostRefresh(true);
       return;
     }
@@ -676,11 +677,20 @@
     if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 : Infinity; }
     hostBroadcast(lobbyChanged);
   }
-  function packFor(s) {
+  // 聊天记录整局保留：本机直接给全部；发给别的手机只发对方还没收到的（重连时重发全部）
+  function chatFor(s, remote) {
+    const vis = (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s);
+    H.chatSent = H.chatSent || {};
+    const since = remote ? (H.chatSent[s] || 0) : 0;
+    const out = vis.filter(m => m.id > since).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t }));
+    if (remote && H.chat && H.chat.length) H.chatSent[s] = H.chat[H.chat.length - 1].id;
+    return out;
+  }
+  function packFor(s, remote) {
     const st = H.st, ph = st.phase, act = H.g.activeSeats(st);
     return {
       t: 'view', you: s, avatars: H.seats.map(x => x.ava), online: H.seats.map((x, i) => i === 0 || !!H.solo || !!x.bot || !!(x.conn && x.conn.open)), isHost: s === 0,
-      chat: (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t })), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), bots: H.seats.map((x, i) => i).filter(i => (H.solo ? i !== s || H.auto : !!H.seats[i].bot)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
+      chat: chatFor(s, remote), chatAll: !remote || !(H.chatSent && H.chatSent[s]), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), bots: H.seats.map((x, i) => i).filter(i => (H.solo ? i !== s || H.auto : !!H.seats[i].bot)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
       view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
       phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, hideTimer: !!ph.hideTimer, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
@@ -690,7 +700,7 @@
     H.sentVer = H.ver;
     if (H.st.over && !H.solo) recordMatch(H.g.id, H.seats.map(x => x.name), H.st.result, H.matchId);
     hostSave();
-    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) try { x.conn.send(packFor(s)); } catch (e) { /* 发送失败等重连 */ } });
+    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) try { x.conn.send(packFor(s, true)); } catch (e) { /* 发送失败等重连 */ } });
     renderPack(packFor(H.solo ? H.me : 0), true);
     if (H.solo) soloPill();
   }
@@ -782,7 +792,7 @@
     to = Number.isInteger(to) && to >= 0 && to < H.seats.length && to !== s ? to : null;
     H.chat = H.chat || []; H.chatSeq = (H.chatSeq || 0) + 1;
     H.chat.push({ id: H.chatSeq, s, to, text, t: Date.now(), meta: meta || null });
-    if (H.chat.length > 500) H.chat.shift();
+    if (H.chat.length > 5000) H.chat.shift();
     H.ver++;
   }
   function runBots() {
@@ -895,6 +905,23 @@
         { l: '😠 我要吃你', a: 'threat', t: () => '我要吃你，等着。', priv: true },
       ];
     }
+    if (d.gameId === 'land' && v.lx) { // 星城大亨：买地、卖地、换地、借钱、结盟
+      const L = NMC.games.land, X = v.lx;
+      const lot = i => L.lotName(i) + '（¥' + L.SQ[i].p + '）';
+      const theirs = L.LOTS.filter(i => X.own[i] !== null && X.own[i] !== me && !X.out[X.own[i]] && L.tradable(X, i)).map(i => [String(i), (X.own[i] + 1) + '号的' + lot(i)]);
+      const mine = L.LOTS.filter(i => X.own[i] === me && L.tradable(X, i)).map(i => [String(i), lot(i)]);
+      const price = [50, 100, 150, 200, 250, 300, 400, 500, 700, 900].map(k => [k / 10, '¥' + k]);
+      const nmL = i => L.lotName(+i);
+      return [
+        { l: '💰 买你的…', a: 'trade', p: [['want', '想买哪块地', theirs], ['n', '出价', price]], t: x => '我出¥' + x.n * 10 + '买' + nmL(x.want) + '，卖不卖？', need: theirs.length ? null : '别人还没有能卖的地' },
+        { l: '🏷️ 卖你…', a: 'trade', p: [['give', '卖哪块', mine], ['n', '开价', price]], t: x => '我的' + nmL(x.give) + '卖¥' + x.n * 10 + '，要不要？', need: mine.length ? null : '你没有能卖的地' },
+        { l: '🔁 我的…换你的…', a: 'trade', p: [['give', '拿出哪块', mine], ['want', '换哪块', theirs]], t: x => '我的' + nmL(x.give) + '换' + nmL(x.want) + '，换不换？', need: mine.length && theirs.length ? null : '没有能换的地' },
+        { l: '🙏 借我…', a: 'trade', p: [['n', '借多少', [10, 20, 30, 50].map(k => [k, '¥' + k * 10])]], t: x => '能借我¥' + x.n * 10 + '吗？下回还你。' },
+        { l: '❓ 你想要哪块地', a: 'where', t: () => '你想要哪块地？' },
+        { l: '🤝 结盟', a: 'ally', t: () => '我们结盟吧，互相别坑。' },
+        { l: '😠 威胁', a: 'threat', t: () => '再坑我，我抽到举报卡第一个举报你。' },
+      ];
+    }
     if (['wolf', 'dual', 'onenight'].includes(d.gameId)) return [
       { l: '🙋 我是好人', a: 'good', t: () => '我是好人。' },
       { l: '👉 我怀疑…', a: 'suspect', p: [['t', '怀疑谁', seatCh()]], t: x => '我怀疑' + (x.t + 1) + '号，今天投他。' },
@@ -919,8 +946,12 @@
   function chatSync(d, send) {
     const CS = S.chat || (S.chat = { seen: 0, bub: 0, open: false, to: null });
     if (d.over || !Array.isArray(d.chat)) { chatHide(); return; }
+    // 新的一局：清空；否则把收到的消息并进整局记录（别的手机只收增量）
+    if (CS.match !== d.matchId) { CS.match = d.matchId; CS.seen = 0; CS.bub = 0; CS.to = null; CS.all = []; CS.listKey = null; }
+    if (d.chatAll) CS.all = d.chat.slice();
+    else if (d.chat.length) { const have = new Set(CS.all.map(m => m.id)); d.chat.forEach(m => { if (!have.has(m.id)) CS.all.push(m); }); CS.all.sort((a, b) => a.id - b.id); }
+    d = Object.assign({}, d, { chat: CS.all });
     const msgs = d.chat, last = msgs.length ? msgs[msgs.length - 1].id : 0;
-    if (CS.match !== d.matchId || last < CS.bub) { CS.match = d.matchId; CS.seen = 0; CS.bub = 0; CS.to = null; } // 新的一局
     Object.assign(CS, { send, d, me: d.you });
     if (CS.open) CS.seen = last;
     // 新消息冒泡（聊天框关着的时候）
@@ -958,7 +989,8 @@
         h('div', { class: 'chatquick' }),
         h('div', { class: 'chatrow' }, inp, h('button', { class: 'pri', text: '发送', onclick: go })));
       document.body.appendChild(p);
-      CS.stick = true;
+      CS.stick = true; CS.listKey = null; CS.qk = null; CS.toKey = null; // 新开的聊天框：整局记录全部重画
+
     }
     chatSync(CS.d, CS.send);
   }

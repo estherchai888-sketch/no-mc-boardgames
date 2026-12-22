@@ -129,7 +129,7 @@
     const v = p.view, ph = p.phase || {};
     const nSeats = (p.names || []).length;
     const turnBased = ph.activeCount !== undefined && nSeats > 1 && ph.activeCount < nSeats;
-    const myTurn = v.canAct && !v.locked && turnBased;
+    const myTurn = (v.myTurn !== undefined ? v.myTurn : v.canAct && !v.locked) && turnBased; // 星城大亨谁都能随时交易，canAct 一直为真，用 myTurn 判断
     const bkey = key + '|' + ph.phaseId + '|' + p.mySeat;
     if (myTurn && seen.bell !== bkey) { seen.bell = bkey; bell(); }
     else if (!myTurn && seen.bell === bkey) { /* 同一阶段内不重复响 */ }

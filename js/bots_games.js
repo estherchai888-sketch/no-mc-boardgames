@@ -79,6 +79,7 @@
       const f = fOf(r); if (!free.includes(f)) return;
       if (mem.ally && mem.ally[t] && C.pk !== 'opp') { w[f] -= 3; return; }
       let x = 1;
+      const RR = BOT.rel(C, t); x += RR.lied + (RR.betrayed ? 2 : 0) - (RR.kept > 0 && C.pk === 'peace' ? 1 : 0);
       if (t === lead) x += C.pk === 'opp' && st.pubHp[lead] > st.pubHp[s] ? -1 : 2; // 大家都想压领先的人；墙头草不敢
       if (t === wk && C.pk === 'opp') x += 3; // 墙头草落井下石
       if (human(t) && C.pk === 'aggro') x += 2 * BOT.PERSONAS.aggro.wary;
@@ -128,7 +129,34 @@
     const mem = C.mem; mem.claims = mem.claims || {};
     const M = LG().M;
     const r = (m.meta && m.meta.claim) || (/去|在/.test(m.text) ? (m.text.match(/\b(B?\d{3})\b/i) || [])[1] : null);
-    if (r && M.ROOMS[r.toUpperCase()]) mem.claims[m.s] = r.toUpperCase();
+    if (r && M.ROOMS[r.toUpperCase()] && !/不去|别去|不要去|没去/.test(m.text)) {
+      mem.claims[m.s] = r.toUpperCase();
+      const h = mem.claimHist || (mem.claimHist = {}); (h[m.s] = h[m.s] || {})[C.st.round] = r.toUpperCase();
+    }
+  };
+  // 每轮自由阶段开始：拿上一轮的结果对照大家说过的话
+  // 同一件事只让一个机器人当众揭穿，其他机器人只记在心里
+  const firstCall = (C, key) => { const c = C.W.called || (C.W.called = {}); if (c[key]) return false; c[key] = 1; return true; };
+  LD.review = function (C) {
+    const st = C.st, s = C.s, mem = C.mem, pk = C.pk;
+    if (st.round < 2 || mem.reviewed === st.round) return [];
+    mem.reviewed = st.round;
+    const lx = myLx(C); if (!lx || !lx.my || lx.my.shadow) return [];
+    const prev = st.round - 1, room = lx.my.pos, rep = st.report;
+    const fought = !!(rep && rep.round === prev && rep.fights.includes(room));
+    const out = [];
+    Object.entries(mem.claimHist || {}).forEach(([t0, h]) => {
+      const t = +t0; if (t === s || h[prev] !== room) return;
+      const r = BOT.rel(C, t);
+      if (fought) { r.kept++; r.trust += 1; if (mem.ally && mem.ally[t] && pk === 'peace') out.push({ text: (t + 1) + '号上轮真的来了 ' + room + '，说到做到。', to: t }); return; }
+      r.lied++; r.trust -= 2;
+      const txt = (t + 1) + '号上轮说去 ' + room + '，我就在 ' + room + '，根本没见到你。';
+      if ((pk === 'aggro' || pk === 'opp') && firstCall(C, 'lie' + t + '|' + prev)) out.push({ text: txt + '骗子，大家别信他。' });
+      else if (pk === 'peace') out.push({ text: txt + '为什么骗我？', to: t });
+      // 种田派不吭声，但记在心里
+    });
+    Object.entries(mem.rel || {}).forEach(([t0, r]) => { const t = +t0; if (r.owed > 0 && r.owedRound === prev && (pk === 'opp' || pk === 'farm' || pk === 'aggro')) out.push({ text: '上轮送你的' + IN(r.owedItem) + '，这轮该还了吧？', to: t }); });
+    return out.slice(0, 2);
   };
   // 机器人之间的结构化请求：求换水粮
   LD.meta = function (C, m) {
@@ -203,6 +231,8 @@
     }
     const idx = my.items.indexOf(want);
     if (idx < 0) return pick(['我没有' + IN(want) + '。', '我手上没' + IN(want) + '，问问别人吧。']);
+    const R1 = BOT.rel(C, m.s);
+    if (!give && R1.owed > 0) return '上次送你的' + IN(R1.owedItem) + '还没还呢，先还了再说。';
     const cost = val(C, want), gain = give ? val(C, give) : 0;
     const ally = mem.ally && mem.ally[m.s];
     let ok;
@@ -214,7 +244,8 @@
     const wantStr = give ? give + '*1' : '';
     const enough = !give || true;
     if (!enough) return null;
-    reply(C, '行，' + IN(want) + (give ? '换你的' + IN(give) : '送你了') + '，交易发过去了，点接受就行。', m.s, null, { fn: () => { C.mem.q = (C.mem.q || []).concat(['offer|' + m.s + '|' + idx + '|' + wantStr + '|0']); } });
+    if (!give) { R1.owed++; R1.owedItem = want; R1.owedRound = st.round; }
+    reply(C, '行，' + IN(want) + (give ? '换你的' + IN(give) : '送你了，记得还我人情') + '，交易发过去了，点接受就行。', m.s, null, { fn: () => { C.mem.q = (C.mem.q || []).concat(['offer|' + m.s + '|' + idx + '|' + wantStr + '|0']); } });
     return '';
   }
 
@@ -237,7 +268,10 @@
         const human = !C.W.mind(o.from), ally = C.mem.ally && C.mem.ally[o.from];
         const room = my.items.length + o.give.length - wl.length <= my.cap || my.items.includes('bag');
         let th = { aggro: human ? 3 : 1, peace: ally ? -1 : 0, farm: 2, opp: strongest(st, s) === o.from && st.pubHp[o.from] > st.pubHp[s] + 2 ? -1 : 1 }[C.pk];
+        const R2 = BOT.rel(C, o.from);
+        if (R2.betrayed || R2.lied >= 2) th += 3; // 骗过我的人，交易要更划算才换
         const yes = can && room && gain >= th;
+        if (yes && gain > 0 && R2.owed > 0) { R2.owed--; R2.trust++; }
         const who = o.from;
         C.mem.said = C.mem.said || {};
         if (!C.mem.said['o' + o.id]) { C.mem.said['o' + o.id] = 1; C.W.say(s, yes ? pick(['成交！', '可以，换了。', '行，就这么换。']) : !can ? '我没有你要的东西，换不了。' : pick(lines(C.pk, { aggro: ['不换。'], peace: ['这笔我实在亏太多了，抱歉。'], farm: ['不划算。'], opp: ['再加点。'] })), who); }
@@ -421,14 +455,41 @@
   };
   FO.note = function (C, m, tg) {
     // 有人公开说要吃我 → 记仇
-    if (tg.includes(C.s) && /吃|捕食|弄|搞|打/.test(m.text) && !/不吃|别吃|不会/.test(m.text)) { C.mem.hostile = C.mem.hostile || {}; C.mem.hostile[m.s] = true; }
+    if ((tg.includes(C.s) || m.to === C.s) && /吃|捕食|弄|搞|打/.test(m.text) && !/不吃|别吃|不会/.test(m.text)) { C.mem.hostile = C.mem.hostile || {}; C.mem.hostile[m.s] = true; BOT.rel(C, m.s).threat = C.st.round; }
+    // 有人宣称自己的身份 → 记下来，之后对照公开战果
+    let id = m.meta && m.meta.a === 'claimid' ? m.meta.id : null;
+    if (!id) { const x = m.text.match(/我是\s*(狐狸|[水火木][象虎鼠])/); if (x) id = x[1] === '狐狸' ? 'JO' : { 水: 'S', 火: 'H', 木: 'C' }[x[1][0]] + { 象: 'K', 虎: 'Q', 鼠: 'J' }[x[1][1]]; }
+    if (id && ALLID.includes(id)) { const r = BOT.rel(C, m.s); r.claimId = id; r.claimCaught = false; }
+  };
+  // 每轮自由阶段开始：翻旧账（背约、说到做到、身份谎言）
+  FO.review = function (C) {
+    const st = C.st, s = C.s, mem = C.mem, pk = C.pk;
+    if (st.round < 2 || mem.reviewed === st.round || !st.alive[s]) return [];
+    mem.reviewed = st.round;
+    observe(C);
+    const out = [];
+    const from = mem.revObs || 0; mem.revObs = mem.obs.length;
+    const hitMe = new Set(mem.obs.slice(from).filter(o => o.d === s).map(o => o.a));
+    mem.pact = mem.pact || {};
+    hitMe.forEach(t => {
+      const r = BOT.rel(C, t);
+      if (mem.pact[t] || r.pactEver) {
+        r.betrayed = true; r.betrayWhy = '你签了互不捕食还吃我'; r.trust -= 5; mem.pact[t] = false; mem.hostile = mem.hostile || {}; mem.hostile[t] = true;
+        const txt = fnm(st, t) + '签了互不捕食，结果吃我！';
+        out.push(pk === 'farm' ? { text: txt.replace('！', '。') + '我记住了。', to: t } : { text: txt + '大家别信他。' });
+      } else if (r.threat) out.push({ text: pick(['说要吃我，还真动手了是吧，' + fnm(st, t) + '，等着。', fnm(st, t) + '，这笔账我记下了。']) });
+    });
+    Object.keys(mem.pact).forEach(t0 => { const t = +t0; if (mem.pact[t] && !hitMe.has(t) && st.alive[t]) { const r = BOT.rel(C, t); r.kept++; r.trust++; r.pactEver = true; if (pk === 'peace' && out.length < 2) out.push({ text: fnm(st, t) + '守约了，这轮继续互不捕食。', to: t }); } });
+    const c = cands(C);
+    Object.entries(mem.rel || {}).forEach(([t0, r]) => { const t = +t0; if (r.claimId && !r.claimCaught && st.alive[t] && !c[t].includes(r.claimId)) { r.claimCaught = true; r.lied++; r.trust -= 2; if (pk !== 'farm' && firstCall(C, 'id' + t + r.claimId)) out.push({ text: fnm(st, t) + '说自己是' + idTxt(r.claimId) + '，打出来根本不是，骗子。' }); } });
+    return out.slice(0, 3);
   };
   FO.meta = function (C, m) {
     if (m.meta.pact === C.s) {
       const st = C.st; C.mem.pact = C.mem.pact || {};
       const human = !C.W.mind(m.s);
       const yes = C.pk === 'peace' ? true : C.pk === 'farm' ? chance(0.7) : C.pk === 'opp' ? st.hp[m.s] >= st.hp[C.s] - 2 : (human ? chance(0.2) : chance(0.35));
-      if (yes) C.mem.pact[m.s] = true;
+      if (yes) { C.mem.pact[m.s] = true; BOT.rel(C, m.s).pactEver = true; }
       reply(C, yes ? pick(['可以，互不捕食。', '成交，说话算话。']) : pick(lines(C.pk, { aggro: ['不签，我想吃谁就吃谁。'], farm: ['再说吧。'], opp: ['你太弱了，签了对我没好处。'], peace: ['好'] })), null);
       return true;
     }
@@ -441,7 +502,7 @@
     const parts = [];
     if (it.includes('ally')) {
       const yes = pk === 'peace' ? true : pk === 'farm' ? chance(0.7) : pk === 'opp' ? st.hp[m.s] >= st.hp[s] - 2 : (human ? chance(1 - C.P.wary) : chance(0.35));
-      if (yes) { mem.pact[m.s] = true; parts.push(pick(lines(pk, { aggro: ['行，暂时不吃你。暂时。'], peace: ['好呀，我们互不捕食，说到做到。'], farm: ['可以，互不打扰。'], opp: ['跟着大哥有肉吃！不吃你。'] }))); }
+      if (yes) { mem.pact[m.s] = true; BOT.rel(C, m.s).pactEver = true; parts.push(pick(lines(pk, { aggro: ['行，暂时不吃你。暂时。'], peace: ['好呀，我们互不捕食，说到做到。'], farm: ['可以，互不打扰。'], opp: ['跟着大哥有肉吃！不吃你。'] }))); }
       else parts.push(pick(lines(pk, { aggro: [human ? '跟真人签协议？我信你个鬼。' : '不签。'], farm: ['再看看吧。'], opp: ['你血太少了，签了对我没好处。'], peace: ['好'] })));
     }
     if (it.includes('ident')) {

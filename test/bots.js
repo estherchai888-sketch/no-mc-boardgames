@@ -82,6 +82,42 @@ for (const [id, n] of [['wolf', 3], ['wolf', 8], ['onenight', 3], ['bid', 4], ['
   assert.strictEqual(B.cleanAct({ a: 'hack' }), null);
   console.log('选项发言回复：' + rep.map(m => m.text).join(' / '));
 }
+// 3c) 局内记忆：森林之战签了互不捕食又去吃机器人，下一轮自由阶段会被当众揭穿；之后不肯再跟他结盟
+{
+  let ok = 0;
+  for (let i = 0; i < 6 && !ok; i++) {
+    let said = false, hit = false, after = 0;
+    const W = world('forest', 9, [0], (W) => {
+      const st = W.st;
+      if (!said && st.phase.key === 'free') { said = true; W.chat.push({ id: ++W.seq, s: 0, to: null, text: '大家都别吃我，我们互不捕食吧？', t: W.now, meta: B.cleanAct({ a: 'ally' }) }); }
+      if (st.phase.key === 'turn' && st.pred.cur === 0 && !hit) {
+        const v = W.g.view(st, 0); const pacted = v.options.find(o => /^t\d/.test(o.id) && W.mind(+o.id.slice(1)) && W.mind(+o.id.slice(1)).mem.pact && W.mind(+o.id.slice(1)).mem.pact[0]);
+        if (pacted) { hit = +pacted.id.slice(1); W.act(0, [pacted.id]); }
+      }
+      if (hit !== false && !after && st.round === 2 && st.phase.key === 'free') { after = W.seq; }
+      if (after && st.round === 2 && st.phase.key === 'free' && W.now % 9000 === 0 && !W._asked) { W._asked = 1; W.chat.push({ id: ++W.seq, s: 0, to: hit, text: '我们结盟吧？', t: W.now, meta: B.cleanAct({ a: 'ally' }) }); }
+    });
+    const call = W.chat.find(m => /签了互不捕食，结果吃我/.test(m.text));
+    const refuse = W.chat.find(m => m.s === hit && m.to === 0 && /背叛|没法再信|免谈|滚|诚意/.test(m.text));
+    if (call) { ok = 1; console.log('记忆：' + call.text + (refuse ? ' / ' + refuse.text : '')); }
+  }
+  assert(ok, '背约应该被揭穿');
+}
+// 3d) 禁闭逃杀：上一轮说去我在的房间却没来 → 被揭穿
+{
+  const g = NMC.games.lockdown;
+  const st = g.setup(['我', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']);
+  for (let s = 0; s < 9; s++) NMC.doAct(g, st, s, ['setup|3|4|3|' + ['B101', 'B201', 'B301', 'B401', 'B502', 'B603', 'B306', 'B404', 'B107'][s]]);
+  g.endPhase(st); // 第1轮自由阶段
+  const mind = B.newMind('aggro');
+  const W = { g, st, now: 0, pace: 500, chat: [], mind: s => (s === 1 ? mind : null), say() {}, act: () => null };
+  st.round = 2; st.report = { round: 1, fights: [], lines: [] };
+  mind.mem.claimHist = { 0: { 1: st.pos[1] } };
+  const out = B.BR.lockdown.review({ W, st, g, s: 1, v: g.view(st, 1), M: mind, mem: mind.mem, P: B.PERSONAS.aggro, pk: 'aggro', brain: B.BR.lockdown, now: 0 });
+  assert(out.length && /根本没见到你/.test(out[0].text), '应该揭穿说谎');
+  assert.strictEqual(B.rel({ mem: mind.mem }, 0).lied, 1);
+  console.log('记忆：' + out[0].text);
+}
 // 4) 森林之战：真人和合作派签协议，合作派之后不会捕食他
 {
   let n = 0, bad = 0;
@@ -95,15 +131,18 @@ for (const [id, n] of [['wolf', 3], ['wolf', 8], ['onenight', 3], ['bid', 4], ['
       try {
         return world('forest', 9, [0], (W) => {
           if (!said && W.st.phase.key === 'free') { said = true; W.chat.push({ id: ++W.seq, s: 0, to: null, text: '大家都别吃我，我们和平共处', t: W.now }); }
+          if (W.st.phase.key === 'turn' && W.st.pred.cur === 0) W.act(0, ['skip']); // 真人自己守约，从不捕食
         });
       } finally { B.assign = orig; }
     })();
     // 森林之战没有 1号 被捕食记录就算守约（合作派只有被逼“再问一次”扣血时才可能动手）
     const hits = W.st.log.filter(x => /发起捕食 →/.test(x) && x.split('→')[1].includes(W.st.names[0] + '(')).length;
-    n++; if (hits) bad++;
+    const struck = W.st.log.some(x => /发起捕食 →/.test(x) && x.startsWith(W.st.names[0] + '(')); // 真人先动手的局：合作派会还手，不算违约
+    if (!struck) { n++; if (hits) bad++; }
     void g; void W0;
   }
-  console.log('合作派守约：' + (n - bad) + '/' + n + ' 局没有捕食签了协议的真人');
+  console.log('合作派守约：真人没先动手的 ' + n + ' 局里，' + (n - bad) + ' 局没有被合作派捕食');
+  assert(bad <= 1, '合作派不该先背约');
 }
 console.log('bots ok');
 
