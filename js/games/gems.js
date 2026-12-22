@@ -45,22 +45,46 @@
       bank: Object.assign(Object.fromEntries(COL.map(c => [c, TOK[n]])), { y: 5 }),
       decks: [1, 2, 3].map(lv => cards.filter(c => c.lv === lv)), market: [[], [], []], nobles: genNobles(n + 1),
       tok: [...Array(n).keys()].map(() => ({ w: 0, u: 0, g: 0, r: 0, k: 0, y: 0 })), bon: [...Array(n).keys()].map(() => ({ w: 0, u: 0, g: 0, r: 0, k: 0 })),
-      pts: Array(n).fill(0), owned: Array(n).fill(0), res: [...Array(n).keys()].map(() => []), cur: R.int(n), first: 0, step: null, last: false, ev: null, evn: 0 };
-    st.first = st.cur;
+      pts: Array(n).fill(0), owned: Array(n).fill(0), res: [...Array(n).keys()].map(() => []), cur: 0, step: null, last: false, ev: null, evn: 0, round: 0, order: [], oi: 0, scep: null };
     [0, 1, 2].forEach(l => { for (let i = 0; i < 4; i++) st.market[l].push(st.decks[l].pop()); });
-    NMC.pub(st, '银行每种钞票 ' + TOK[n] + ' 张，万能金钞 5 张，VIP 贵宾 ' + (n + 1) + ' 位。' + NMC.seatShort(st.cur) + ' 先手。');
-    startTurn(st);
+    NMC.pub(st, '银行每种钞票 ' + TOK[n] + ' 张，万能金钞 5 张，VIP 贵宾 ' + (n + 1) + ' 位。第1圈顺序随机，之后每圈由分最少的人拿{y:顺位权杖}，安排这一圈的行动顺序。');
+    startRound(st);
     return st;
   }
   // 最近一次行动，给界面播动画：{ id, s, kind:'take'|'buy'|'res'|'noble'|'drop', g:{颜色:数量}, card, noble, from:'m'|'r'|'d', at:[级,位] }
   function ev(st, o) { st.ev = Object.assign({ id: ++st.evn }, o); }
+  // 顺位权杖：每圈开始，分最少的人安排这一圈所有人的行动顺序。
+  // 同分看收藏的宝石最少；还一样，就给上一圈行动最晚的人。第一圈没人拿权杖，顺序随机。
+  function scepHolder(st) {
+    const all = [...Array(st.n).keys()];
+    let best = all;
+    const m1 = Math.min(...best.map(t => st.pts[t])); best = best.filter(t => st.pts[t] === m1);
+    const m2 = Math.min(...best.map(t => st.owned[t])); best = best.filter(t => st.owned[t] === m2);
+    if (best.length === 1) return best[0];
+    return best.slice().sort((a, b) => st.order.indexOf(b) - st.order.indexOf(a))[0];
+  }
+  function startRound(st) {
+    if (st.last) return finish(st);
+    st.round++; st.step = null;
+    if (st.round === 1) { st.scep = null; NMC.pub(st, '—— 第1圈 —— 顺序随机，第2圈起由分最少的人拿顺位权杖'); setOrder(st, R.shuffle([...Array(st.n).keys()])); return null; }
+    const h = scepHolder(st);
+    st.scep = h; st.cur = h; st.order = []; st.oi = 0;
+    NMC.pub(st, '—— 第' + st.round + '圈 —— ' + NMC.seatShort(h) + ' 分最少，拿到{y:顺位权杖}');
+    NMC.newPhase(st, 'scep', { label: '顺位权杖：' + NMC.seatName(st, h) + ' 排顺序', seconds: 120, hideTimer: true, endEarly: 'all', lapSeats: [h] });
+    return null;
+  }
+  function setOrder(st, order) {
+    st.order = order; st.oi = 0; st.cur = order[0];
+    NMC.pub(st, '第' + st.round + '圈顺序：' + order.map(t => NMC.seatShort(t)).join(' → '));
+    startTurn(st);
+  }
   function startTurn(st) { st.step = null; NMC.newPhase(st, 'turn', { label: '轮到 ' + NMC.seatName(st, st.cur), seconds: 300, hideTimer: true, endEarly: 'all', lapSeats: [st.cur] }); }
   const total = t => Object.values(t).reduce((a, b) => a + b, 0);
   const costStr = c => COL.filter(x => c[x]).map(x => EM[x] + c[x]).join('');
   const need = (st, s, card) => { let gold = 0; const pay = {}; COL.forEach(c => { const n = Math.max(0, (card.cost[c] || 0) - st.bon[s][c]); const use = Math.min(n, st.tok[s][c]); pay[c] = use; gold += n - use; }); pay.y = gold; return pay; };
   const canBuy = (st, s, card) => need(st, s, card).y <= st.tok[s].y;
   const cardView = (c, extra) => Object.assign({ k: 'gem' + c.b, big: c.p ? String(c.p) : '', name: costStr(c.cost), info: { k: 'gem' + c.b, big: c.p ? String(c.p) : '', name: CN[c.b] + '宝石卡', d: '价格：' + COL.filter(x => c.cost[x]).map(x => CN[x] + c.cost[x]).join('、') + '。买下后永久给你 1 颗' + CN[c.b] + '宝石折扣' + (c.p ? '，并得 ' + c.p + ' 分' : '') + '。' } }, extra || {});
-  G.activeSeats = st => (st.phase.key === 'turn' ? [st.cur] : []);
+  G.activeSeats = st => (st.phase.key === 'turn' ? [st.cur] : st.phase.key === 'scep' ? [st.scep] : []);
   G.board = st => [...Array(st.n).keys()].map(s => ({ seat: s, name: NMC.seatName(st, s), alive: true, tags: [st.pts[s] + '分'] }));
 
   G.view = function (st, s) {
@@ -74,11 +98,18 @@
     const rowOf = l => 1 + (2 - l);
     if (st.res[s] && st.res[s].length) v.cards = st.res[s].map(c => Object.assign(cardView(c), { open: true }));
     const pub = c => ({ id: c.id, lv: c.lv, b: c.b, cost: c.cost, p: c.p });
-    v.lx = { me: s, n: st.n, cur: st.cur, first: st.first, step: my ? step : null, last: st.last, goal: GOAL, phase: st.over ? 'over' : ph.key,
+    v.lx = { me: s, n: st.n, cur: st.cur, round: st.round, scep: st.scep, order: st.order.slice(), oi: st.oi, step: my ? step : null, last: st.last, goal: GOAL, phase: st.over ? 'over' : ph.key,
       bank: Object.assign({}, st.bank), decks: st.decks.map(d => d.length), market: st.market.map(r => r.map(pub)), nobles: st.nobles.map(nb => ({ id: nb.id, need: nb.need, p: nb.p })),
       seats: [...Array(st.n).keys()].map(t => ({ tok: Object.assign({}, st.tok[t]), bon: Object.assign({}, st.bon[t]), pts: st.pts[t], owned: st.owned[t], res: st.res[t].length })),
       myRes: (st.res[s] || []).map(pub), ev: st.ev, over: st.over };
     if (st.over) return v;
+    if (ph.key === 'scep') {
+      if (s !== st.scep) { v.hint = '等 ' + NMC.seatName(st, st.scep) + ' 用顺位权杖安排这一圈的顺序。'; return v; }
+      v.canAct = true; v.pick = st.n;
+      v.hint = '你分最少，拿到顺位权杖：按顺序点所有玩家，排出这一圈谁先谁后。';
+      v.options = [...Array(st.n).keys()].map(t => ({ id: 'o' + t, label: NMC.seatName(st, t) + '（' + st.pts[t] + '分）' }));
+      return v;
+    }
     if (!my) { v.hint = '等待 ' + NMC.seatName(st, st.cur) + '。'; return v; }
     v.canAct = true;
     if (!step) {
@@ -125,8 +156,9 @@
     if (nb) { st.nobles.splice(st.nobles.indexOf(nb), 1); st.pts[s] += 3; NMC.pub(st, '{glow:VIP 贵宾到访} ' + NMC.seatShort(s) + ' +3分'); st.ev = Object.assign({}, st.ev || { id: ++st.evn, s }, { noble: nb.id }); }
     st.phase.acts[s] = ['done'];
     if (st.pts[s] >= GOAL && !st.last) { st.last = true; NMC.pub(st, '{y:' + NMC.seatShort(s) + ' 达到15分}，打完这一圈结束。'); }
-    st.cur = (st.cur + 1) % st.n;
-    if (st.last && st.cur === st.first) return finish(st);
+    st.oi++;
+    if (st.oi >= st.order.length) return startRound(st);
+    st.cur = st.order[st.oi];
     startTurn(st); return null;
   }
   function finish(st) {
@@ -148,6 +180,12 @@
     return paid;
   }
   G.act = function (st, s, ids) {
+    if (st.phase.key === 'scep') {
+      if (s !== st.scep) return '你没有顺位权杖';
+      const order = ids.map(x => +String(x).slice(1));
+      if (order.length !== st.n || new Set(order).size !== st.n || order.some(t => !(t >= 0 && t < st.n))) return '要把所有玩家都排进去';
+      setOrder(st, order); return null;
+    }
     if (st.phase.key !== 'turn' || s !== st.cur) return '现在不能操作';
     const id = ids[0];
     if (id === 'back') { st.step = null; return null; }
@@ -174,7 +212,12 @@
     return '无效操作';
   };
   G.endPhase = function (st) {
-    if (st.over || st.phase.key !== 'turn') return;
+    if (st.over) return;
+    if (st.phase.key === 'scep') { // 超时：分少的先走
+      NMC.pub(st, NMC.seatShort(st.scep) + ' 没排顺序，按分数从少到多排');
+      return setOrder(st, [...Array(st.n).keys()].sort((a, b) => st.pts[a] - st.pts[b] || a - b));
+    }
+    if (st.phase.key !== 'turn') return;
     const pid = st.phaseId;
     NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，网页替他操作');
     for (let k = 0; k < 8 && st.phaseId === pid && !st.over; k++) {
