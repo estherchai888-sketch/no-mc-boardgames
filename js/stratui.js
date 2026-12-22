@@ -132,7 +132,7 @@
   .gmc.new { animation:gflip .6s ease both; } @keyframes gflip { from { transform:rotateY(90deg) scale(.8); opacity:0; } }
   .gmc.empty { background:rgba(255,255,255,.04); border:1px dashed rgba(255,255,255,.15); box-shadow:none; cursor:default; }
   .gbank { flex:none; display:flex; justify-content:center; gap:5px; padding:6px 7px 3px; }
-  .gbank .chip { position:relative; cursor:pointer; transition:transform .15s; }
+  .gbank .chip { position:relative; cursor:pointer; transition:transform .15s; flex:1 1 0; min-width:0; max-width:62px; } .gbank .chip .bill.big { width:100%; min-width:0; padding:0 2px; }
   .gbank .chip.off { opacity:.3; cursor:default; } .gbank .chip.gold { cursor:help; }
   .gbank .chip.sel { transform:translateY(-6px); } .gbank .chip.sel .bill { box-shadow:0 0 0 2.5px #fff, 0 8px 14px rgba(0,0,0,.5); }
   .gbank .chip .cnt { position:absolute; top:-7px; right:-5px; font-size:11px; font-weight:900; background:#fff; color:#222; border-radius:9px; padding:0 5px; line-height:15px; box-shadow:0 1px 2px rgba(0,0,0,.5); }
@@ -149,6 +149,14 @@
   .gme .res { display:flex; gap:3px; } .gme .res .gmc { width:38px; height:54px; padding:2px; } .gme .res .gmc .eff, .gme .res .gmc .tagp::before { display:none; } .gme .res .gmc .gemi { --gs:18px; margin-top:6px; } .gme .res .gmc .tagp { padding:1px; } .gme .res .gmc .tagp .bill { --bh:10px; }
   .gx2 .sgo { background:linear-gradient(180deg,#ffe18a,#d79b2b); color:#3a2206; } .gx2 .sgo.alt { background:rgba(255,255,255,.12); color:#f2ead6; border:1px solid rgba(255,255,255,.3); }
   .gpay { display:inline-flex; gap:3px; vertical-align:middle; } .gpay .bill { --bh:17px; }
+  .gord { flex:none; display:flex; align-items:center; gap:4px; padding:3px 8px 0; font-size:12px; overflow:hidden; white-space:nowrap; }
+  .gord b { color:#ffd36b; margin-right:2px; } .gord .go { padding:1px 7px; border-radius:9px; background:rgba(255,255,255,.08); } .gord .go + .go::before { content:'→ '; opacity:.5; }
+  .gord .go.now { background:#ffd36b; color:#3a2206; font-weight:900; } .gord .go.done { opacity:.45; }
+  .gob { font-size:11px; color:#ffd36b; } .gob.done { opacity:.45; } .gob.scep { text-shadow:0 0 6px rgba(255,211,107,.8); }
+  .gordpick { display:grid; grid-template-columns:repeat(auto-fit,minmax(70px,1fr)); gap:6px; margin-bottom:6px; }
+  .gordpick button { position:relative; display:flex; flex-direction:column; align-items:center; padding:6px 2px; border-radius:11px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.25); color:#f2ead6; }
+  .gordpick button span { font-size:20px; } .gordpick button b { font-size:12px; } .gordpick button small { font-size:10px; opacity:.7; }
+  .gordpick button.on { background:rgba(255,211,107,.2); border-color:#ffd36b; } .gordpick button i { position:absolute; top:-6px; left:-4px; font-style:normal; font-size:16px; color:#ffd36b; text-shadow:0 1px 2px #000; }
   .gzoom { text-align:center; } .gzoom .gemi { --gs:110px; margin:10px auto; } .gzoom .bill { --bh:22px; margin:2px; }
   @media (prefers-reduced-motion: reduce) { .sx *, .sfx { animation:none !important; transition:none !important; } }
   `;
@@ -454,9 +462,12 @@
   function gemsScreen(p) {
     const ui = S.ui, v = p.view, X = v.lx, me = X.me, my = X.seats[me];
     const opts = v.options || [];
-    const myTurn = v.canAct && X.cur === me;
+    const isScep = X.phase === 'scep';
+    const myTurn = v.canAct && X.phase === 'turn' && X.cur === me;
+    const myScep = isScep && v.canAct && X.scep === me;
     S.deadline = p.deadline;
     twk = 0;
+    if (isScep && ui.gScepFx !== X.round) { ui.gScepFx = X.round; ui.gOrd = []; fxBanner('🪄 ' + (X.scep === me ? '你' : (X.scep + 1) + '号') + ' 拿到顺位权杖', 'linear-gradient(135deg,#6b3fa0,#2a1846)', '#ffe58f'); }
     const turnKey = p.phase.phaseId;
     if (ui.gKey !== turnKey) { ui.gKey = turnKey; ui.gSel = { tok: [], card: null }; ui.gq = null; ui.gPend = false; }
     const sel = ui.gSel;
@@ -479,11 +490,19 @@
 
     // 对手：收藏的宝石 + 手上的钞票
     const opps = [...Array(X.n).keys()].filter(s => s !== me);
+    // 本圈顺序：权杖持有人、第几个行动
+    const ordBadge = s => {
+      const k = X.order.indexOf(s);
+      return h('span', { class: 'gob' + (X.scep === s ? ' scep' : '') + (k >= 0 && k < X.oi ? ' done' : '') }, (X.scep === s ? '🪄' : '') + (k >= 0 ? '①②③④'[k] : ''));
+    };
+    const orderBar = h('div', { class: 'gord' }, h('b', { text: '第' + X.round + '圈' }),
+      isScep ? h('span', { text: '🪄 ' + (X.scep === me ? '你' : (X.scep + 1) + '号 ' + nameOf(p, X.scep)) + ' 正在安排顺序…' })
+        : X.order.map((t, k) => h('span', { class: 'go' + (k === X.oi ? ' now' : k < X.oi ? ' done' : '') }, (t === X.scep ? '🪄' : '') + (t === me ? '你' : (t + 1) + '号'))));
     const seatTile = s => {
       const st = X.seats[s];
       const gemsOwned = COL.filter(c => st.bon[c]), bills = ALL.filter(c => st.tok[c]);
       return h('div', { class: 'gseat' + (X.cur === s && X.phase === 'turn' ? ' cur' : '') + (evNew && E && E.s === s ? ' act' : '') },
-        h('div', { class: 'top' }, h('span', { text: ava(p, s) }), h('span', { text: nameOf(p, s) }), st.res ? h('span', { text: '📌' + st.res }) : null, h('span', { class: 'pt' }, String(st.pts), h('small', { text: '分' }))),
+        h('div', { class: 'top' }, ordBadge(s), h('span', { text: ava(p, s) }), h('span', { text: nameOf(p, s) }), st.res ? h('span', { text: '📌' + st.res }) : null, h('span', { class: 'pt' }, String(st.pts), h('small', { text: '分' }))),
         h('div', { class: 'pw' }, gemsOwned.length ? gemsOwned.map(c => gemI(c, { n: st.bon[c] })) : h('small', { class: 'dim', text: '还没宝石' })),
         h('div', { class: 'pw' }, bills.length ? bills.map(c => bill(c, st.tok[c], { short: true })) : h('small', { class: 'dim', text: '没钞票' })));
     };
@@ -547,6 +566,17 @@
     let prompt = '', btns = [];
     const total = ALL.reduce((a, c) => a + my.tok[c], 0);
     if (X.phase === 'over') prompt = '对局结束';
+    else if (myScep) {
+      const ord = ui.gOrd = (ui.gOrd || []).filter(t => t < X.n);
+      prompt = '🪄 {y:你分最少，拿到顺位权杖}：按顺序点玩家，排出这一圈谁先谁后' + (ord.length ? '（已排 ' + ord.length + '/' + X.n + '）' : '');
+      btns.push(h('div', { class: 'gordpick' }, [...Array(X.n).keys()].map(t => {
+        const k = ord.indexOf(t);
+        return h('button', { class: k >= 0 ? 'on' : '', onclick: () => { if (k >= 0) ui.gOrd = ord.filter(x => x !== t); else ui.gOrd = ord.concat([t]); p.rerender(); } },
+          k >= 0 ? h('i', { text: '①②③④'[k] }) : null, h('span', { text: ava(p, t) }), h('b', { text: t === me ? '你' : nameOf(p, t) }), h('small', { text: X.seats[t].pts + '分' }));
+      })));
+      btns.push(h('div', { class: 'sbtns' }, h('button', { class: 'sgo alt', text: '重排', onclick: () => { ui.gOrd = []; p.rerender(); } }),
+        h('button', { class: 'sgo', disabled: ord.length !== X.n, text: ord.length === X.n ? '确认顺序' : '还差 ' + (X.n - ord.length) + ' 人', onclick: () => send(ord.map(t => 'o' + t)) })));
+    } else if (isScep) prompt = '等 ' + (X.scep + 1) + '号 ' + nameOf(p, X.scep) + ' 用顺位权杖排这一圈的顺序…';
     else if (!myTurn) prompt = '等 ' + (X.cur + 1) + '号 ' + nameOf(p, X.cur) + ' 行动…' + (X.last ? '　{r:最后一圈}' : '');
     else if (drop) prompt = '{r:钞票最多10张}：点你柜台上闪动的钞票还给银行（还要还 ' + (total - 10) + ' 张）';
     else if (X.step) { prompt = '处理中…'; btns.push(h('button', { class: 'sgo alt', text: '↩ 重新选', onclick: () => { ui.gq = null; send(['back']); } })); }
@@ -572,8 +602,8 @@
       prompt = '{y:你的回合}：点上面的钞票拿钱，或点一颗宝石买下/预留（长按看说明）' + (X.last ? '　{r:最后一圈！}' : '');
       if (opts.some(o => o.id === 'pass')) btns.push(h('button', { class: 'sgo alt', text: '没事可做，跳过', onclick: () => send(['pass']) }));
     }
-    const dock = h('div', { class: 'sdock' }, h('div', { class: 'sprompt' }, rt(prompt)), btns.length ? h('div', { class: 'sbtns' }, btns) : null);
-    finish('gx2', [bar(p, '💎 ' + (myTurn ? '你的回合' : '轮到 ' + (X.cur + 1) + '号'), '先到' + X.goal + '分，打完这圈结束' + (X.last ? ' · {r:最后一圈}' : '')), top, nobles, market, bank, meTile, dock]);
+    const dock = h('div', { class: 'sdock' }, h('div', { class: 'sprompt' }, rt(prompt)), btns.length ? (myScep ? btns : h('div', { class: 'sbtns' }, btns)) : null);
+    finish('gx2', [bar(p, '💎 ' + (isScep ? '顺位权杖' : myTurn ? '你的回合' : '轮到 ' + (X.cur + 1) + '号'), '先到' + X.goal + '分，打完这圈结束' + (X.last ? ' · {r:最后一圈}' : '')), top, orderBar, nobles, market, bank, meTile, dock]);
     U.tickTimer();
   }
 
