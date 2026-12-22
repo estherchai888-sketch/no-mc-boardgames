@@ -90,7 +90,7 @@
     if (mem.pid !== st.phaseId) { mem.pid = st.phaseId; mem.phStart = W.now; mem.phSaid = 0; mem.opened = false; mem.q = []; }
     return { W, st, g, s, v, M, mem, P: PERSONAS[M.p], pk: M.p, brain, now: W.now, talkPhase: isTalk(g, st) };
   }
-  const TALK = { forest: ['free'], lockdown: ['free'], wolf: ['day'], dual: ['day'], onenight: ['day'] };
+  const TALK = { forest: ['free'], lockdown: ['free'], land: ['turn'], wolf: ['day'], dual: ['day'], onenight: ['day'] };
   const isTalk = (g, st) => !!(TALK[g.id] && TALK[g.id].includes(st.phase.key)) && !st.over;
 
   function decide(C) {
