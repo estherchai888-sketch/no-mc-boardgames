@@ -590,7 +590,7 @@
   }
   function hostResume(saved) {
     const g = NMC.games[saved.gameId];
-    H = { g, code: saved.code, opts: saved.opts || {}, seats: saved.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null, conn: null })), st: saved.st, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
+    H = { g, code: saved.code, opts: saved.opts || {}, seats: saved.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null, conn: null })), st: saved.st, chat: saved.chat || [], chatSeq: (saved.chat || []).reduce((a, m) => Math.max(a, m.id), 0), conns: new Map(), deadline: Infinity, phaseId: -1, ver: 1, sentVer: -1, matchId: saved.matchId };
     S.mode = 'host';
     hostOpenPeer();
   }
@@ -614,7 +614,7 @@
   }
   function hostSave() {
     if (!H || H.solo) return;
-    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null })), opts: H.opts, st: H.st && !H.st.over ? H.st : null, matchId: H.matchId, savedAt: Date.now() });
+    LS.set('nmc_hostroom', { code: H.code, gameId: H.g.id, seats: H.seats.map(x => ({ name: x.name, ava: x.ava, token: x.token, bot: x.bot || null })), opts: H.opts, st: H.st && !H.st.over ? H.st : null, chat: H.st && !H.st.over ? (H.chat || []).slice(-3000) : [], matchId: H.matchId, savedAt: Date.now() });
   }
   function hostOnData(conn, d) {
     if (!d || typeof d !== 'object') return;
@@ -630,6 +630,7 @@
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }
         H.seats.push({ name, ava, token, conn }); s = H.seats.length - 1;
       } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
+      if (H.chatSent) H.chatSent[s] = 0; // 重新连上：把整局聊天记录重发一遍
       H.ver++; hostSave(); hostRefresh(true);
       return;
     }
@@ -676,11 +677,20 @@
     if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 : Infinity; }
     hostBroadcast(lobbyChanged);
   }
-  function packFor(s) {
+  // 聊天记录整局保留：本机直接给全部；发给别的手机只发对方还没收到的（重连时重发全部）
+  function chatFor(s, remote) {
+    const vis = (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s);
+    H.chatSent = H.chatSent || {};
+    const since = remote ? (H.chatSent[s] || 0) : 0;
+    const out = vis.filter(m => m.id > since).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t }));
+    if (remote && H.chat && H.chat.length) H.chatSent[s] = H.chat[H.chat.length - 1].id;
+    return out;
+  }
+  function packFor(s, remote) {
     const st = H.st, ph = st.phase, act = H.g.activeSeats(st);
     return {
       t: 'view', you: s, avatars: H.seats.map(x => x.ava), online: H.seats.map((x, i) => i === 0 || !!H.solo || !!x.bot || !!(x.conn && x.conn.open)), isHost: s === 0,
-      chat: (H.chat || []).filter(m => m.to === null || m.to === s || m.s === s).map(m => ({ id: m.id, s: m.s, to: m.to, text: m.text, t: m.t })), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), bots: H.seats.map((x, i) => i).filter(i => (H.solo ? i !== s || H.auto : !!H.seats[i].bot)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
+      chat: chatFor(s, remote), chatAll: !remote || !(H.chatSent && H.chatSent[s]), talk: !!(NMC.bots && NMC.bots.isTalk(H.g, st)), bots: H.seats.map((x, i) => i).filter(i => (H.solo ? i !== s || H.auto : !!H.seats[i].bot)), gameId: H.g.id, names: H.seats.map(x => x.name), over: st.over, result: st.result, matchId: H.matchId,
       view: H.g.view(st, s), board: H.g.board(st), log: st.log.slice(-60), logTotal: st.log.length,
       phase: { label: ph.label, kind: ph.kind, endEarly: ph.endEarly, hideTimer: !!ph.hideTimer, phaseId: st.phaseId, earlyCount: act.filter(x => ph.early[x]).length, activeCount: act.length, earlyMine: !!ph.early[s], canEarly: act.includes(s) },
       remain: H.deadline === Infinity ? null : Math.max(0, H.deadline - Date.now()),
@@ -690,7 +700,7 @@
     H.sentVer = H.ver;
     if (H.st.over && !H.solo) recordMatch(H.g.id, H.seats.map(x => x.name), H.st.result, H.matchId);
     hostSave();
-    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) try { x.conn.send(packFor(s)); } catch (e) { /* 发送失败等重连 */ } });
+    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) try { x.conn.send(packFor(s, true)); } catch (e) { /* 发送失败等重连 */ } });
     renderPack(packFor(H.solo ? H.me : 0), true);
     if (H.solo) soloPill();
   }
@@ -782,7 +792,7 @@
     to = Number.isInteger(to) && to >= 0 && to < H.seats.length && to !== s ? to : null;
     H.chat = H.chat || []; H.chatSeq = (H.chatSeq || 0) + 1;
     H.chat.push({ id: H.chatSeq, s, to, text, t: Date.now(), meta: meta || null });
-    if (H.chat.length > 500) H.chat.shift();
+    if (H.chat.length > 5000) H.chat.shift();
     H.ver++;
   }
   function runBots() {
@@ -919,8 +929,12 @@
   function chatSync(d, send) {
     const CS = S.chat || (S.chat = { seen: 0, bub: 0, open: false, to: null });
     if (d.over || !Array.isArray(d.chat)) { chatHide(); return; }
+    // 新的一局：清空；否则把收到的消息并进整局记录（别的手机只收增量）
+    if (CS.match !== d.matchId) { CS.match = d.matchId; CS.seen = 0; CS.bub = 0; CS.to = null; CS.all = []; CS.listKey = null; }
+    if (d.chatAll) CS.all = d.chat.slice();
+    else if (d.chat.length) { const have = new Set(CS.all.map(m => m.id)); d.chat.forEach(m => { if (!have.has(m.id)) CS.all.push(m); }); CS.all.sort((a, b) => a.id - b.id); }
+    d = Object.assign({}, d, { chat: CS.all });
     const msgs = d.chat, last = msgs.length ? msgs[msgs.length - 1].id : 0;
-    if (CS.match !== d.matchId || last < CS.bub) { CS.match = d.matchId; CS.seen = 0; CS.bub = 0; CS.to = null; } // 新的一局
     Object.assign(CS, { send, d, me: d.you });
     if (CS.open) CS.seen = last;
     // 新消息冒泡（聊天框关着的时候）
@@ -958,7 +972,8 @@
         h('div', { class: 'chatquick' }),
         h('div', { class: 'chatrow' }, inp, h('button', { class: 'pri', text: '发送', onclick: go })));
       document.body.appendChild(p);
-      CS.stick = true;
+      CS.stick = true; CS.listKey = null; CS.qk = null; CS.toKey = null; // 新开的聊天框：整局记录全部重画
+
     }
     chatSync(CS.d, CS.send);
   }
