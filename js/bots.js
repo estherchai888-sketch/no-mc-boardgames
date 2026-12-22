@@ -150,7 +150,21 @@
     // 听：新消息
     const fresh = W.chat.filter(m => m.id > mem.seen);
     if (fresh.length) mem.seen = fresh[fresh.length - 1].id;
-    if (!C.talkPhase) { mem.replies = []; return; }
+    mem.later = mem.later || [];
+    if (!C.talkPhase) {
+      // 现在不能交流（比如禁闭逃杀的行动阶段、狼人杀的夜里）：真人对我说的话先记下，到下一个讨论阶段再回
+      mem.replies = [];
+      for (const m of fresh) if (m.s !== s && !W.mind(m.s) && (m.to === s || refs(C, m.text).includes(s))) mem.later.push(m);
+      if (mem.later.length > 6) mem.later = mem.later.slice(-6);
+      return;
+    }
+    // 讨论阶段一开始：先回顾上一轮（谁守约、谁骗人、谁背叛），再补回之前没回的话
+    if (!mem.opened && C.brain.review) {
+      const pf = W.pace / 1200;
+      let at = W.now + (900 + R.int(2500)) * pf;
+      (C.brain.review(C) || []).forEach(o => { mem.replies.push(Object.assign({ at }, o)); at += (2200 + R.int(3000)) * pf; });
+    }
+    if (mem.later.length) { const old = mem.later; mem.later = []; old.forEach(m => hear(C, m, true)); }
     for (const m of fresh) {
       if (m.s === s) continue;
       if (m.to !== null && m.to !== undefined && m.to !== s) continue;
@@ -181,7 +195,9 @@
     C.mem.replies.push(Object.assign({ at: C.now + (900 + text.length * 70 + R.int(1800)) * pf, text, to, meta }, extra || {}));
   }
 
-  function hear(C, m) {
+  // 对每个人的记忆：信任、守约/骗人/背叛、欠的人情、问过什么我答过什么
+  function rel(C, t) { const R0 = C.mem.rel || (C.mem.rel = {}); return R0[t] || (R0[t] = { trust: 0, told: {}, lied: 0, kept: 0, betrayed: false, owed: 0 }); }
+  function hear(C, m, late) {
     const { st, s, mem } = C;
     const fromBot = !!C.W.mind(m.s);
     const priv = m.to === s;
@@ -207,8 +223,24 @@
       }
       claim[m.id] = (claim[m.id] || 0) + 1;
     }
+    const r = rel(C, m.s);
+    const itKey = it.slice().sort().join('+') + (A ? ':' + JSON.stringify(A) : '');
+    // 被背叛/被骗过：不跟他结盟、不跟他交易
+    if (!fromBot && (r.betrayed || r.lied >= 2) && (it.includes('ally') || it.includes('trade'))) {
+      const why = r.betrayed ? r.betrayWhy || '你背叛过我' : '你骗过我' + r.lied + '次';
+      return reply(C, pick(lines(C.pk, { aggro: [why + '，还想谈？滚。'], peace: [why + '，我没法再信你了。'], farm: [why + '。免谈。'], opp: [why + '，除非你先拿出诚意。'] })), priv ? m.s : null);
+    }
+    // 同一个讨论阶段里问过一样的问题：照上次的回答说（说过的话前后一致）
+    const prev = itKey && r.told[itKey];
+    if (prev && prev.pid === st.phaseId && !late && !it.includes('trade')) return reply(C, pick(['刚才不是说了吗：', '说过了，', '还是那句：']) + prev.text, priv ? m.s : null);
     const out = C.brain.hear ? C.brain.hear(C, m, it, tg, priv) : null;
-    const text = out === null || out === undefined ? (fromBot ? null : genericReply(C, m, it)) : out;
+    let text = out === null || out === undefined ? (fromBot ? null : genericReply(C, m, it)) : out;
+    if (text && late) text = '（刚才你说“' + m.text.slice(0, 14) + (m.text.length > 14 ? '…' : '') + '”）' + text;
+    if (text && !fromBot) {
+      // 带上关系：老盟友、守约过的人语气不同
+      if (r.kept >= 1 && r.trust >= 2 && chance(0.5) && !late) text = pick(['老朋友，', '你上次说到做到，', '信你一次，']) + text;
+      if (itKey) r.told[itKey] = { pid: st.phaseId, text };
+    }
     if (text) reply(C, text, priv ? m.s : null);
   }
   function genericReply(C, m, it) {
@@ -251,7 +283,20 @@
         }
         return { text: pick(lines(C.pk, { aggro: ['别磨叽了，赶紧投。', '谁跟我投，谁就是好人。'], peace: ['大家冷静，别投错好人。', '我相信大部分人都是好人。'], farm: ['……', '嗯。'], opp: ['我跟票。', '你们说投谁就投谁。'] })) };
       },
+      // 新的一天：昨天谁带头怀疑我，今天就盯着他
+      review(C) {
+        const st = C.st, mem = C.mem, day = st.day || 0;
+        if (mem.revDay === day) return [];
+        mem.revDay = day;
+        const acc = mem.accMe || {}; mem.accMe = {};
+        const t = Object.keys(acc).map(Number).sort((a, b) => acc[b] - acc[a])[0];
+        if (t === undefined || !aliveSeats(st).includes(t)) return [];
+        const r = rel(C, t); r.trust -= 2;
+        if (C.pk !== 'peace') mem.suspect = t;
+        return C.pk === 'farm' ? [] : [{ text: pick(['昨天' + (t + 1) + '号带头怀疑我，今天我就盯着他。', (t + 1) + '号，昨天你咬我咬得挺狠啊，今天轮到你解释了。']) }];
+      },
       note(C, m, tg) {
+        if (/投|怀疑|可疑|狼|有问题/.test(m.text) && tg.includes(C.s) && !/不是狼|不怀疑/.test(m.text)) { const a = C.mem.accMe || (C.mem.accMe = {}); a[m.s] = (a[m.s] || 0) + 1; }
         if (/投|怀疑|可疑|狼|有问题/.test(m.text) && tg.length && !tg.includes(C.s)) {
           const cnt = C.mem.acc || (C.mem.acc = {}); cnt[tg[0]] = (cnt[tg[0]] || 0) + 1;
           if (C.pk === 'opp') { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; C.mem.suspect = +top; C.mem.accused = +top; }
@@ -271,5 +316,5 @@
   BR.wolf = talkBrain(); BR.dual = talkBrain(); BR.onenight = talkBrain();
 
   if (typeof module !== 'undefined') module.exports = NMC;
-  NMC.bots = { PERSONAS, KEYS, assign, newMind, step, isTalk, cleanAct, ACTI, BR, refs, intents, reply, pick, chance, lines, wpick };
+  NMC.bots = { PERSONAS, KEYS, assign, newMind, step, isTalk, cleanAct, ACTI, rel, BR, refs, intents, reply, pick, chance, lines, wpick };
 })(typeof window !== 'undefined' ? window : globalThis);
