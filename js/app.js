@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['bid', 'bull', 'coup', 'gems', 'scout', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['land', 'bid', 'bull', 'coup', 'gems', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -903,6 +903,23 @@
         { l: '🃏 给我…号捕食卡', a: 'card', p: [['n', '要哪张卡', [...Array(n).keys()].map(i => [i + 1, (i + 1) + '号卡'])]], t: x => '把' + x.n + '号捕食卡给我。', priv: true },
         { l: '🎭 我是…', a: 'claimid', p: [['id', '宣称自己是', ids]], t: x => '我是' + ids.find(y => y[0] === x.id)[1] + '。' },
         { l: '😠 我要吃你', a: 'threat', t: () => '我要吃你，等着。', priv: true },
+      ];
+    }
+    if (d.gameId === 'land' && v.lx) { // 星城大亨：买地、卖地、换地、借钱、结盟
+      const L = NMC.games.land, X = v.lx;
+      const lot = i => L.lotName(i) + '（¥' + L.SQ[i].p + '）';
+      const theirs = L.LOTS.filter(i => X.own[i] !== null && X.own[i] !== me && !X.out[X.own[i]] && L.tradable(X, i)).map(i => [String(i), (X.own[i] + 1) + '号的' + lot(i)]);
+      const mine = L.LOTS.filter(i => X.own[i] === me && L.tradable(X, i)).map(i => [String(i), lot(i)]);
+      const price = [50, 100, 150, 200, 250, 300, 400, 500, 700, 900].map(k => [k / 10, '¥' + k]);
+      const nmL = i => L.lotName(+i);
+      return [
+        { l: '💰 买你的…', a: 'trade', p: [['want', '想买哪块地', theirs], ['n', '出价', price]], t: x => '我出¥' + x.n * 10 + '买' + nmL(x.want) + '，卖不卖？', need: theirs.length ? null : '别人还没有能卖的地' },
+        { l: '🏷️ 卖你…', a: 'trade', p: [['give', '卖哪块', mine], ['n', '开价', price]], t: x => '我的' + nmL(x.give) + '卖¥' + x.n * 10 + '，要不要？', need: mine.length ? null : '你没有能卖的地' },
+        { l: '🔁 我的…换你的…', a: 'trade', p: [['give', '拿出哪块', mine], ['want', '换哪块', theirs]], t: x => '我的' + nmL(x.give) + '换' + nmL(x.want) + '，换不换？', need: mine.length && theirs.length ? null : '没有能换的地' },
+        { l: '🙏 借我…', a: 'trade', p: [['n', '借多少', [10, 20, 30, 50].map(k => [k, '¥' + k * 10])]], t: x => '能借我¥' + x.n * 10 + '吗？下回还你。' },
+        { l: '❓ 你想要哪块地', a: 'where', t: () => '你想要哪块地？' },
+        { l: '🤝 结盟', a: 'ally', t: () => '我们结盟吧，互相别坑。' },
+        { l: '😠 威胁', a: 'threat', t: () => '再坑我，我抽到举报卡第一个举报你。' },
       ];
     }
     if (['wolf', 'dual', 'onenight'].includes(d.gameId)) return [
