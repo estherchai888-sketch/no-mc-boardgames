@@ -1,5 +1,5 @@
 // 声音：轮到你时“叮咚↗”提示音；主持人公开宣布时用中文女声朗读。
-// 全部用浏览器自带能力（Web Audio 合成音、speechSynthesis 朗读），不下载任何音频文件。
+// 念什么由 narrate.js 决定（把记录改写成口语）；怎么念：下载过自然语音包就用 voice.js，否则用系统自带的 speechSynthesis。
 // 右上角 🔊 按钮循环切换：🔊 铃声+朗读 → 🔔 只要铃声 → 🔇 全部静音，记在这台手机上。
 (function () {
   const NMC = window.NMC;
@@ -56,38 +56,75 @@
     return vs.sort((a, b) => score(b) - score(a))[0];
   }
   if (window.speechSynthesis) { voice = pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { voice = pickVoice(); }); }
-  // 去掉文字效果标记和表情，数字座位读得自然一点
-  function clean(t) {
-    return String(t || '').replace(/\{[a-z]+:/g, '').replace(/[{}]/g, '').replace(/【|】/g, '')
-      .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '').replace(/——/g, '，').replace(/[·•]/g, '，').replace(/\s+/g, ' ').trim();
+  // ---------- 说话队列 ----------
+  // 一句一句说，句间留气口。来了新消息：正在说的那句说完，再接新的；还没说的旧消息丢掉，不会话说一半被掐断，也不会越积越多。
+  let queue = [], busy = false, src = null, gen = 0, timer = null;
+  const useVoice = () => NMC.voice && (NMC.voice.state === 'ready' || NMC.voice.state === 'saved' || NMC.voice.state === 'load');
+  function stop() {
+    gen++; queue = []; busy = false; clearTimeout(timer);
+    if (src) { try { src.stop(); } catch (e) { /* 已经停了 */ } src = null; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
   }
-  function speak(lines) {
-    if (mode !== 'all' || !window.speechSynthesis) return;
-    const text = lines.map(clean).filter(Boolean).join('。');
-    if (!text) return;
+  function say(parts) {
+    if (!parts.length) return;
+    queue = queue.filter(p => /出局|是猎人|恭喜|获胜/.test(p.text)).slice(-3).concat(parts.map(p => Object.assign({}, p))); // 出局、胜负这种大事不丢
+    if (!busy) next();
+  }
+  // 提前合成下一句，句子之间就不会卡顿
+  function prep(p) { if (p && !p.pcm && useVoice()) { p.pcm = ready().then(ok => (ok ? NMC.voice.synth(p.text) : null)).catch(() => null); } return p && p.pcm; }
+  // 语音包刚打开要几秒启动；最多等 8 秒，等不到这句先用系统朗读
+  function ready() { return NMC.voice.state === 'ready' ? Promise.resolve(true) : Promise.race([NMC.voice.load(), new Promise(r => setTimeout(() => r(false), 8000))]); }
+  async function next() {
+    const p = queue.shift(); if (!p) { busy = false; return; }
+    busy = true; const g = gen;
+    const pcm = await prep(p);
+    if (g !== gen) return;
+    if (queue[0]) prep(queue[0]);
+    const done = () => { if (g !== gen) return; src = null; clearTimeout(timer); timer = setTimeout(() => { if (g === gen) next(); }, p.gap || 300); };
+    const ac = pcm && pcm.length ? audio() : null;
+    if (ac) {
+      const buf = ac.createBuffer(1, pcm.length, 16000); buf.getChannelData(0).set(pcm);
+      src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.onended = done; src.start();
+      timer = setTimeout(done, buf.duration * 1000 + 1500); // 万一浏览器没有触发 onended
+    } else sysSay(p.text, done);
+  }
+  function sysSay(text, done) {
+    if (!window.speechSynthesis) return done();
     try {
-      speechSynthesis.cancel(); // 新的宣布直接接上，不排长队
-      const u = new SpeechSynthesisUtterance(text.length > 120 ? text.slice(0, 118) + '…' : text);
+      const u = new SpeechSynthesisUtterance(text);
       if (!voice) voice = pickVoice();
       if (voice) u.voice = voice;
-      u.lang = voice ? voice.lang : 'zh-CN';
-      u.rate = 0.95; u.pitch = 1.12; u.volume = 1;
+      u.lang = voice ? voice.lang.replace('_', '-') : 'zh-CN';
+      u.rate = 1; u.pitch = 1; u.volume = 1; // 系统声音调高音调会更假，保持原样
+      let over = false; const end = () => { if (!over) { over = true; done(); } };
+      u.onend = end; u.onerror = end; sysSay.keep = u; // 留个引用，免得被回收后 onend 不触发
+      timer = setTimeout(end, 2500 + text.length * 400);
       speechSynthesis.speak(u);
-    } catch (e) { /* 不支持就算了 */ }
+    } catch (e) { done(); }
   }
+  function speak(lines, o) { if (mode === 'all') say(NMC.narrate.batch(lines, o || {})); }
+  function preview(text) { stop(); say(NMC.narrate.batch([text], {})); }
 
   // ---------- 接到对局画面上 ----------
   // 每次渲染对局时调用：新出现的公开记录朗读出来；轮到你（且不是大家同时操作）时响一声。
-  const seen = { key: null, n: 0, bell: null };
+  const seen = { key: null, n: 0, bell: null, ph: null };
   function hook(p) {
     if (!p || !p.view) return;
     const total = p.logTotal || (p.log ? p.log.length : 0);
     const key = (p.gameId || '') + '|' + (p.matchKey || '');
-    if (seen.key !== key || total < seen.n) { seen.key = key; seen.n = total; }
-    else if (total > seen.n) {
-      const fresh = Math.min(2, total - seen.n, p.log.length);
-      seen.n = total;
-      speak(p.log.slice(-fresh));
+    const now = p.phase || {}; // 当前阶段
+    const enter = seen.key !== key || total < seen.n;
+    const newPhase = enter ? now.phaseId === 1 : seen.ph !== now.phaseId; // 中途进来不补念；刚开局念开场白
+    const from = enter ? (newPhase ? 0 : total) : seen.n;
+    if (mode === 'all' && enter && useVoice()) NMC.voice.load(); // 一进对局就先把语音启动好
+    if (mode === 'all' && enter && newPhase && NMC.voice && NMC.voice.state === 'none' && NMC.ui && NMC.ui.toast) { // 只提示一次
+      try { if (!localStorage.getItem('nmc_voicetip')) { localStorage.setItem('nmc_voicetip', '1'); NMC.ui.toast('想要更像真人的主持人声音？回首页点右上角「🎙️ 声音」'); } } catch (e) { /* 隐私模式 */ }
+    }
+    seen.key = key; seen.n = total; seen.ph = now.phaseId;
+    if (total > from || newPhase) {
+      const fresh = Math.min(6, total - from, p.log.length);
+      const parts = mode === 'all' ? NMC.narrate.batch(fresh ? p.log.slice(-fresh) : [], { gameId: p.gameId, names: p.names, from: total - fresh, label: newPhase ? now.label : null }) : [];
+      say(parts);
     }
     const v = p.view, ph = p.phase || {};
     const nSeats = (p.names || []).length;
@@ -106,12 +143,12 @@
       mode = MODES[(MODES.indexOf(mode) + 1) % MODES.length];
       try { localStorage.setItem(KEY, mode); } catch (x) { /* 忽略 */ }
       b.textContent = ICON[mode]; b.title = TIP[mode];
-      if (mode !== 'all' && window.speechSynthesis) speechSynthesis.cancel();
+      if (mode !== 'all') stop();
       if (NMC.ui && NMC.ui.toast) NMC.ui.toast(ICON[mode] + ' ' + TIP[mode]);
       if (mode !== 'off') bell();
     });
     return b;
   }
 
-  NMC.sound = { bell, speak, hook, toggleBtn, clean, get mode() { return mode; } };
+  NMC.sound = { bell, speak, preview, stop, hook, toggleBtn, get mode() { return mode; } };
 })();
