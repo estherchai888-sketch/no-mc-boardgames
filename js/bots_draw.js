@@ -79,6 +79,7 @@
     act(C) {
       const x = C.v.lx, m = C.mem, pf = C.W.pace / 1200;
       if (x.key === 'judge') return ['ab']; // 机器人不评真人的字
+      if (x.key === 'ear') return ['ok'];
       if (x.key !== 'write') return null;
       if (m.wpid !== x.pid) { m.wpid = x.pid; m.at = C.now + (4000 + R.int(9000)) * pf; }
       if (C.now < m.at) return null;

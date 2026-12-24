@@ -34,6 +34,8 @@
   .dx .feed { height:92px; overflow-y:auto; font-size:14px; line-height:1.45; padding:4px 8px; border-radius:10px; background:rgba(0,0,0,.28); } .dx .feed .ok { color:#5fd38d; font-weight:700; } .dx .feed .near { color:#ffd166; }
   .dx .midx { flex:1 1 0; min-height:0; overflow-y:auto; padding:4px 10px; }
   .dx .pickw { display:flex; flex-direction:column; gap:10px; padding:10px 0; } .dx .pickw button { padding:14px; font-size:20px; font-weight:800; display:flex; justify-content:space-between; align-items:center; } .dx .pickw small { font-size:12px; font-weight:400; opacity:.75; }
+  .dx .lnk { color:#ffd166; text-decoration:underline; padding:6px; cursor:pointer; } .dx .earn { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; } .dx .earn button { padding:16px 0; font-size:20px; font-weight:800; }
+  .volov { display:flex; align-items:center; justify-content:center; padding:20px; } .volin { max-width:360px; width:100%; background:#232936; border:1.5px solid #ffd166; border-radius:18px; padding:20px; text-align:center; color:#efe9dc; } .volin .em { font-size:48px; } .volin h2 { margin:6px 0 10px; color:#ffd166; } .volin p { margin:0 0 10px; font-size:15px; line-height:1.55; } .volin button { width:100%; margin-top:8px; }
   .dx .waitx { text-align:center; padding:30px 10px; font-size:17px; } .dx .waitx .em { font-size:52px; display:block; margin-bottom:8px; }
   .dx .works { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; } .dx .works.few { grid-template-columns:repeat(2,minmax(0,150px)); justify-content:center; }
   .dx .wk { position:relative; border-radius:12px; padding:5px; background:rgba(255,255,255,.06); border:2px solid transparent; text-align:center; font-size:12px; } .dx .wk.tap { cursor:pointer; } .dx .wk.x { border-color:#ff6b6b; background:rgba(229,99,107,.25); } .dx .wk.good { border-color:#4cc38a; }
@@ -140,6 +142,7 @@
     key = [p.gameId, p.mySeat, p.names.join(), key].join('|');
     if (cur.key !== key || !cur.root || !cur.root.isConnected) {
       if (cur.pad) cur.pad.stop();
+      closeVol();
       cur.key = key; cur.pad = null; cur.p = p;
       const who = h('div', { class: 'who' }), sub = h('span', { class: 'sub' });
       const b = build();
@@ -157,7 +160,7 @@
   function seatChips(p) {
     const x = p.view.lx;
     return p.names.map((n, s) => {
-      const isCur = x.drawer === s || x.cur === s, ok = (x.got || []).includes(s) || (['write', 'judge', 'word', 'guess', 'look', 'vote'].includes(x.key) || (x.key === 'draw' && p.gameId === 'relay')) && x.done.includes(s);
+      const isCur = x.drawer === s || x.cur === s, ok = (x.got || []).includes(s) || (['ear', 'write', 'judge', 'word', 'guess', 'look', 'vote'].includes(x.key) || (x.key === 'draw' && p.gameId === 'relay')) && x.done.includes(s);
       return h('div', { class: 'wp' + (isCur ? ' cur' : '') + (ok ? ' ok' : '') + (p.online && !p.online[s] ? ' off' : '') }, p.gameId === 'ghost' ? h('span', { class: 'dot', style: 'background:' + SEATC[s] }) : h('span', { text: (p.avatars && p.avatars[s]) || '' }),
         h('span', { text: s === p.mySeat ? '你' : n }), isCur ? '✏️' : ok ? '✓' : null, p.gameId === 'ghost' || x.coop ? null : h('i', { text: String(x.score[s]) }));
     });
@@ -238,11 +241,52 @@
   // 听写时屏幕上只有空格子，不出现词，也不出现拼音
   const blanks = q => [h('div', { class: 'blk' }, [...Array(q.len).keys()].map(i => h('span', { class: i === q.at ? 'on' : null, text: i === q.at ? '？' : '' }))),
     h('div', { class: 'dim', text: '听主持人念，写第' + (q.at + 1) + '个字 · ' + LV[q.l] + ' ' + q.l + '分' })];
+  // ---- 听不到就没法玩：静音、浏览器不让出声、音量太小，都弹出来提醒 ----
+  let vol = null, heardAt = 0, muteOk = null;
+  const closeVol = () => { if (vol) { clearInterval(vol.t); vol.el.remove(); vol = null; } };
+  function volPop(title, lines, btns, loop) {
+    closeVol();
+    const el = h('div', { class: 'overlay volov' }, h('div', { class: 'volin' }, h('div', { class: 'em', text: '🔊' }), h('h2', { text: title }), lines.map(t => h('p', null, rt(t))), btns.map(([t, f], i) => h('button', { class: i ? null : 'pri', text: t, onclick: () => { closeVol(); f(); } }))));
+    document.body.appendChild(el); vol = { el, t: loop ? setInterval(() => { if (!el.isConnected || !cur.root.isConnected) return closeVol(); loop(); }, 8500) : 0 };
+    if (loop) loop();
+  }
+  // 音量帮助：一边循环放声音一边让他调，因为安卓只有正在出声时，侧键调的才是媒体音量
+  const volHelp = play => volPop('把音量调大', ['主持人正在反复念，{y:现在按手机侧面的音量＋键}，调到听得清为止。', '还是没声音？看看是不是连着蓝牙耳机或音箱。iPhone 再看一下侧面的静音开关。', '别切出网页，听写时切出去会自动交卷。'], [['听到了', () => {}]], play);
+  // 返回 true 表示弹了提醒
+  function needSound(p, play) {
+    if (NMC.sound.mode !== 'all' && muteOk !== p.matchId) {
+      volPop('你现在是静音', ['这个游戏{y:全靠听主持人念词}，屏幕上不会显示。请打开声音，并把手机音量调大。'], [['🔊 打开声音', () => { NMC.sound.setMode('all'); play(); }], ['保持静音，只听念词', () => { muteOk = p.matchId; play(); }]]);
+      return true;
+    }
+    return false;
+  }
+  function checkBlocked(play) { setTimeout(() => { if (!vol && cur.root && cur.root.isConnected && NMC.sound.blocked()) volPop('手机还没出声', ['浏览器要你先点一下，才允许放声音。请顺手把音量调大。'], [['🔊 点这里听', play]]); }, 900); }
+  // 开局试声音：主持人念一个号码，选对了才算听得到
+  function ear(p) {
+    if (p.view.locked) return frame(p, 'earw', () => ({ nodes: [wait('👂', '听得到，准备好了', '等其他人试完声音就开始')] }));
+    frame(p, 'ear', () => {
+      const ok = () => { heardAt = Date.now(); act(['ok']); };
+      if (NMC.sound.mode === 'all' && !NMC.sound.blocked() && Date.now() - heardAt < 20 * 60000) { setTimeout(ok, 300); return { nodes: [wait('👂', '准备开始…')] }; } // 刚玩过一局，不用再试
+      let n = 0; const next = () => { let k; do k = 1 + Math.floor(Math.random() * 6); while (k === n); n = k; };
+      const play = () => NMC.sound.preview('请听好。' + n + '号。' + n + '号。'); next();
+      const tip = h('div', { class: 'dim', style: 'text-align:center;min-height:22px;margin:10px 0' });
+      const nums = h('div', { class: 'earn' }, [1, 2, 3, 4, 5, 6].map(i => h('button', { text: i + '号', onclick: () => {
+        if (!heard) { tip.textContent = '先点上面的按钮听一遍'; return; }
+        if (i === n) return ok();
+        next(); tip.textContent = '不对，把音量调大一点，再听一遍'; play();
+      } })));
+      let heard = false; const go = () => { heard = true; big.textContent = '🔊 再听一遍'; tip.textContent = '主持人念的是几号？'; play(); };
+      const big = h('button', { class: 'pri', style: 'width:100%;font-size:20px;padding:16px', text: '🔊 点这里听声音', onclick: go });
+      setTimeout(() => { if (cur.root && cur.root.contains(big)) needSound(p, go); }, 60);
+      return { nodes: [h('div', { class: 'ask' }, h('span', { class: 'w', text: '先试试声音' }), h('div', { class: 'dim', text: '这个游戏全靠听主持人念词。请把手机音量调大' })), h('div', { class: 'midx' }, big, tip, nums, h('button', { style: 'width:100%;margin-top:16px', text: '🔇 听不到声音', onclick: () => { heard = true; tip.textContent = '主持人念的是几号？'; volHelp(play); } }))] };
+    });
+  }
   let leave = null; // 听写中切出网页：马上按现在写的样子交卷，回来不能再改
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && leave) { const f = leave; leave = null; f(); } });
   function forget(p) {
     const x = p.view.lx, me = p.mySeat, q = x.q;
     loadHz();
+    if (x.key === 'ear') { leave = null; return ear(p); }
     if (x.key !== 'write' || p.view.locked) leave = null;
     if (x.key === 'write') {
       if (p.view.locked) return frame(p, 'ww' + x.round, () => ({ nodes: [h('div', { class: 'ask' }, blanks(q)), wait(x.mine ? '📨' : '🫥', x.mine ? '已经交了，等其他人写完' : '你交了白卷，等其他人写完')] }));
@@ -250,8 +294,8 @@
         const pad = cur.pad = makePad({ mi: true, wid: 1, onDraft: draft(x.pid) });
         const send = () => act(pad.ink.length ? ['ink', JSON.stringify(pad.ink)] : ['no']);
         leave = () => { pad.stop(); send(); U.toast('你切出了网页，这个字已自动交卷'); };
-        const k = p.matchId + '|' + p.phase.phaseId; if (said !== k) { said = k; setTimeout(() => hear(q), 60); }
-        return { nodes: [h('div', { class: 'ask' }, blanks(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'dim', style: 'text-align:center;font-size:12px', text: '听不清就调大音量再听一遍。切出网页会自动交卷' }), h('div', { class: 'rowx' },
+        const k = p.matchId + '|' + p.phase.phaseId; if (said !== k) { said = k; setTimeout(() => { if (cur.pad !== pad) return; if (!needSound(p, () => hear(q))) { hear(q); checkBlocked(() => hear(q)); } }, 60); }
+        return { nodes: [h('div', { class: 'ask' }, blanks(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, '切出网页会自动交卷。', h('span', { class: 'lnk', text: '🔇 听不到声音？', onclick: () => volHelp(() => hear(q)) })), h('div', { class: 'rowx' },
           h('button', { text: '🔊 再念', onclick: () => hear(q) }), h('button', { text: '我忘了', onclick: () => { if (confirmTwice('no' + x.round)) { pad.stop(); act(['no']); } } }),
           h('button', { class: 'pri', text: '写好了', onclick: once(() => { if (!pad.ink.length) return U.toast('还没写呢'); send(); }) })))] };
       });

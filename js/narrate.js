@@ -269,7 +269,6 @@
   // ---------- 录好的小音频 ----------
   // 网站里放着提前合成好的短句（voice/ 目录），一句话按逗号拆开，每段一个文件；文件名由文字算出来。
   // 改了台词或加了新记录，要重新跑 tools/voice/build.js 补录，否则那一句会退回系统朗读（test/voice.js 会报出来）。
-  const SAMPLES = ['天亮了。昨晚是个平安夜，没有人出局。', '等一下，3号是猎人！3号开枪，带走了5号。', '游戏结束。这一局的赢家是，2号，恭喜！']; // 首页试听
   const clauses = t => t.match(/[^，。！？…]+(?:…+|[，。！？])?/g) || [];
   function clipName(c) {
     let a = 0x811c9dc5, b = 0x1b873593;
@@ -278,6 +277,6 @@
     return k.slice(0, 2) + '/' + k.slice(2) + '.mp3';
   }
 
-  NMC.narrate = { SAMPLES, line, cue, batch, cnInt, clauses, clipName };
+  NMC.narrate = { line, cue, batch, cnInt, clauses, clipName };
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);

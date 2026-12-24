@@ -105,8 +105,8 @@ function collect(ms, ids) {
     map.forEach((v, k) => { if (!all.has(k)) all.set(k, v); });
   }
   for (const label of ['第1夜 · 阶段一', '第1夜 · 阶段二', '第1天 · 讨论', '第1天 · 投票', '查看身份', '查看词语', '猎人开枪']) [0, 1].forEach(i => add(all, N.cue(label, { i })));
+  for (let i = 1; i <= 6; i++) N.batch(['请听好。' + i + '号。' + i + '号。'], { plain: true }).forEach(x => add(all, x.text)); // 提笔忘字开局试声音
   if (NMC.dictation) NMC.HARDCHARS.forEach(q => N.batch([NMC.dictation(q)], { plain: true }).forEach(x => add(all, x.text))); // 提笔忘字的听写
-  N.SAMPLES.forEach(t => add(all, N.line(t, { plain: true }).text));
   return all;
 }
 module.exports = { collect, play, rare: RARE, NAMES, NMC };

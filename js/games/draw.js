@@ -159,7 +159,7 @@
     const pick = (l, k) => R.shuffle(NMC.HARDCHARS.filter(x => x.l === l)).slice(0, k);
     st.qs = pick(1, 2).concat(pick(2, 3), pick(3, 3)); st.round = -1; st.right = Array(st.n).fill(0);
     NMC.pub(st, '提笔忘字开始：一共' + FR + '个字，越往后越难，分也越高。不许查手机！');
-    nextQ(st);
+    NMC.newPhase(st, 'ear', { label: '试声音', seconds: 45, endEarly: 'all' }); // 全靠听，所以先让每个人确认听得到；最多等45秒
     return st;
   };
   const lbl = st => '第' + (st.round + 1) + '/' + FR + '字';
@@ -173,11 +173,13 @@
   F.board = board((st, s) => [st.score[s] + '分'].concat(st.phase.key === 'write' ? [st.phase.acts[s] ? '已交' : '在写'] : []));
   F.view = (st, s) => {
     const k = st.phase.key, w = k === 'write';
+    if (k === 'ear') return view(st, s, { round: 0, rounds: FR }, { canAct: st.phase.acts[s] === undefined, locked: st.phase.acts[s] !== undefined });
     const lx = { round: st.round, rounds: FR, nochat: w, // 听写时关掉聊天框：防止用输入法查字、互相报答案
       q: w ? { l: st.q.l, len: st.q.q.length, at: st.q.q.indexOf('□'), say: NMC.dictation(st.q) } : { q: st.q.q, py: st.q.py, l: st.q.l, full: st.q.full, ch: st.q.ch }, works: w ? null : st.works, bad: st.bad, saw: w ? {} : st.saw, appeal: k === 'judge' ? st.appeal : null, asked: k === 'show' ? Object.keys(st.phase.acts).map(Number) : [], canAsk: k === 'show' && canAsk(st, s), right: st.right.slice(), mine: w ? st.works[s] : null, judged: k === 'judge' ? st.phase.acts[s] || null : null };
     return view(st, s, lx, { canAct: (w || k === 'judge' || (k === 'show' && canAsk(st, s))) && st.phase.acts[s] === undefined, locked: st.phase.acts[s] !== undefined, earlyLabel: '下一个字' });
   };
   F.act = (st, s, ids) => {
+    if (st.phase.key === 'ear') { if (ids[0] !== 'ok') return '无效操作'; st.phase.acts[s] = ['ok']; return null; }
     if (st.phase.key === 'write') {
       if (ids[0] === 'no') st.works[s] = null;
       else if (ids[0] === 'c' && [...String(ids[1])].length === 1) st.works[s] = { c: ids[1] }; // 机器人：直接交一个字
@@ -230,6 +232,7 @@
   F.endPhase = st => {
     const k = st.phase.key, acts = st.phase.acts;
     if (st.over) return;
+    if (k === 'ear') return nextQ(st);
     if (k === 'write') {
       seats(st).forEach(s => { if (acts[s] === undefined && st.draft[s] && st.draft[s].length) st.works[s] = { ink: st.draft[s] }; });
       st.auto = false;

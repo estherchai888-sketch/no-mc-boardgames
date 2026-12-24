@@ -202,7 +202,7 @@
     } });
     const join = () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); };
     fitShow({
-      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '无需主持人的聚会桌游')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, NMC.voice ? NMC.voice.homeBtn() : null, h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
+      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '无需主持人的聚会桌游')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
         h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
         h('div', { class: 'htabs' }, tabBtns),
         saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
