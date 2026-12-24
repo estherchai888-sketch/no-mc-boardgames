@@ -6,7 +6,7 @@
   const PASS_MIN_SEC = 12;          // 传手机模式每人最少持机秒数（所有人一致）
   const PARTY = { moqi: 1, unique: 1 };          // 多人安静区：只有“开房间”一个按钮
   // 首页分类标签：每类最多6款，一屏放得下
-  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['land', 'bid', 'bull', 'coup', 'gems', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']]];
+  const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['land', 'bid', 'bull', 'coup', 'gems', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']], ['团建', ['drawguess', 'forget', 'relay', 'ghost']]];
 
   // ---------- 小工具 ----------
   const LS = {
@@ -27,7 +27,7 @@
     kids.flat(9).forEach(c => { if (c === null || c === undefined || c === false) return; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return el;
   }
-  function show(...nodes) { document.body.classList.remove('fullgame'); document.querySelectorAll('.lfx').forEach(e => e.remove()); $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
+  function show(...nodes) { document.body.classList.remove('fullgame'); document.querySelectorAll('.lfx, .fpill').forEach(e => e.remove()); $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
   // ---------- 文字效果 ----------
   // 引擎文本里可以写 {r:红字} {g:绿} {y:金} {b:蓝} {d:暗淡删除} {big:大字} {shake:抖动} {glow:发光} {wave:波浪}，可嵌套。
   // 只生成文本节点和 span，不用 innerHTML，玩家昵称里写什么都不会变成代码。
@@ -188,7 +188,7 @@
     const codeIn = h('input', { placeholder: '房间码', value: roomFromLink || '', maxlength: 4, style: 'text-transform:uppercase' });
     const needName = () => { const n = nameIn.value.trim().slice(0, 10); if (!n) { toast('先填一个昵称'); return null; } LS.set('nmc_name', n); return n; };
     const saved = LS.get('nmc_hostroom', null);
-    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI'];
+    const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI', 'XXVII', 'XXVIII', 'XXIX', 'XXX', 'XXXI', 'XXXII', 'XXXIII', 'XXXIV', 'XXXV'];
     const cats = CATS.filter(c => c[1].length);
     let tab = Math.min(LS.get('nmc_tab', 0), cats.length - 1);
     const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
@@ -289,6 +289,7 @@
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
     if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
+    if (NMC.fpvScreen && NMC.fpvScreen(p)) return; // 手牌类游戏：第一视角牌桌（可在牌桌上切回平面）
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
@@ -643,6 +644,11 @@
       hostDoAct(s, d.ids);
       return;
     }
+    if (d.t === 'ink') { // 画画游戏的实时笔画 / 草稿：不推进流程，不重发整个画面
+      const s = H.seats.findIndex(x => x.conn === conn);
+      if (s > 0 && H.st) hostInk(s, d.op);
+      return;
+    }
     if (d.t === 'chat') {
       const s = H.seats.findIndex(x => x.conn === conn);
       if (s < 0 || !H.st) return;
@@ -664,10 +670,28 @@
     if (!H.st.over && NMC.shouldEnd(H.g, H.st)) H.g.endPhase(H.st);
     hostRefresh();
   }
+  function hostInk(s, op) {
+    if (!H || !H.st || H.st.over || !H.g.ink) return false;
+    const out = H.g.ink(H.st, s, op);
+    if (!out) return false;
+    H.seats.forEach((x, i) => { if (i > 0 && i !== s && x.conn && x.conn.open) try { x.conn.send({ t: 'ink', op: out, pid: H.st.phaseId }); } catch (e) { /* 等下次整包 */ } });
+    if (s !== (H.solo ? H.me : 0)) NMC.drawui.onInk(H.st.ink);
+    return true;
+  }
+  // 有的阶段要在房主手机上算一会儿（提笔忘字的自动判字）：每个阶段只算一次，算不出来就交 null 给引擎兜底
+  function hostJob() {
+    const g = H.g, st = H.st, id = st.phaseId, me = H;
+    if (g.prep && !H.prep) { H.prep = true; g.prep(); }
+    const run = !st.over && g.job && g.job(st);
+    if (!run || (H.jobAt && H.jobAt.st === st && H.jobAt.id === id)) return;
+    H.jobAt = { st, id };
+    run().catch(e => { console.warn('自动判字失败', e); return null; }).then(r => { if (H === me && H.st === st && st.phaseId === id) { g.jobDone(st, r); H.ver++; hostRefresh(); } });
+  }
   function hostTick() {
     if (!H || !H.st || H.st.over) return;
     if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 : Infinity; H.ver++; }
     if (Date.now() >= H.deadline || NMC.shouldEnd(H.g, H.st)) { H.g.endPhase(H.st); H.ver++; }
+    hostJob();
     if (H.solo || H.seats.some(x => x.bot)) runBots();
     if (H.ver !== H.sentVer) hostRefresh();
   }
@@ -786,7 +810,7 @@
     return H.minds[s] || (H.minds[s] = NMC.bots.newMind(seat && seat.bot ? seat.bot.p : null));
   }
   function chatPost(s, text, to, meta) {
-    if (!H) return;
+    if (!H || (H.st && H.g.noChat && H.g.noChat(H.st))) return;
     text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!text) return;
     to = Number.isInteger(to) && to >= 0 && to < H.seats.length && to !== s ? to : null;
@@ -801,6 +825,7 @@
     const W = H.bw || (H.bw = {});
     Object.assign(W, { g, st, now: Date.now(), pace: soloSpeed(), ver: H.ver, chat: H.chat || (H.chat = []), mind: botMind,
       say: (s, text, to, meta) => chatPost(s, text, to, meta),
+      ink: (s, op) => hostInk(s, op),
       act: (s, ids) => { const e = NMC.doAct(g, st, s, ids); if (!e) { H.ver++; if (!st.over && NMC.shouldEnd(g, st)) g.endPhase(st); } return e; },
       warn: (s, err, ids) => console.warn('机器人' + (s + 1) + '号操作被拒：', err, ids) });
     if (NMC.bots.step(W)) H.ver++;
@@ -865,7 +890,11 @@
         h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }))] });
       return;
     }
-    if (d.t === 'view') { C.last = d; renderPack(d, false); }
+    if (d.t === 'view') { C.last = d; renderPack(d, false); return; }
+    if (d.t === 'ink') { // 画家的新笔画：接到手里这份画上（顺序有保证；换了阶段的旧笔画不要）
+      const lx = C.last && C.last.view && C.last.view.lx;
+      if (lx && lx.ink && lx.pid === d.pid && NMC.Ink.apply(lx.ink, d.op)) NMC.drawui.onInk(lx.ink);
+    }
   }
   function clientLeave() { chatHide(); LS.set('nmc_lastroom', null); if (C) { C.alive = false; try { C.peer.destroy(); } catch (e) { /* 忽略 */ } } C = null; S.mode = null; home(); }
 
@@ -928,6 +957,12 @@
       { l: '❓ 你投谁', a: 'askvote', t: () => '你投谁？' },
       { l: '❓ 你是好人吗', a: 'ident', t: () => '你是好人吗？' },
     ];
+    if (d.gameId === 'ghost') return [
+      { l: '👻 我怀疑…', a: 'suspect', p: [['t', '怀疑谁', seatCh()]], t: x => '我怀疑' + (x.t + 1) + '号是鬼。' },
+      { l: '❓ 你投谁', a: 'askvote', t: () => '你投谁？' },
+      { l: '❓ 你是鬼吗', a: 'ident', t: () => '你是鬼吗？' },
+      { l: '🙋 我不是鬼', a: 'good', t: () => '我不是鬼。' },
+    ];
     return [{ l: '👋 打招呼', a: 'greet', t: () => '你好！' }];
   }
   function chatPick(o) { // 选项：逐个选参数，选完就发
@@ -953,6 +988,7 @@
     d = Object.assign({}, d, { chat: CS.all });
     const msgs = d.chat, last = msgs.length ? msgs[msgs.length - 1].id : 0;
     Object.assign(CS, { send, d, me: d.you });
+    if (d.view && d.view.lx && d.view.lx.nochat) { CS.bub = last; chatHide(); return; } // 听写中：不能打字，免得用输入法查字
     if (CS.open) CS.seen = last;
     // 新消息冒泡（聊天框关着的时候）
     const fresh = msgs.filter(m => m.id > CS.bub && m.s !== d.you);
@@ -1061,6 +1097,8 @@
       gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you, names: d.names, avatars: d.avatars, online: d.online, isHost,
       deadline: d.remain === null || d.phase.hideTimer ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
+      matchId: d.matchId,
+      onInk: isHost ? (op => hostInk(H.solo ? H.me : 0, op)) : (op => { if (C.conn && C.conn.open) C.conn.send({ t: 'ink', op }); }),
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,
     });
   }
@@ -1087,7 +1125,7 @@
     rp.style.left = ((e.clientX || r.left + r.width / 2) - r.left) + 'px'; rp.style.top = ((e.clientY || r.top + r.height / 2) - r.top) + 'px';
     g.appendChild(rp); document.body.appendChild(g); setTimeout(() => g.remove(), 560);
   }, true);
-  NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
+  NMC.ui = { h, rt, show, toast, cardEl, pileEl, cardPop, cardInfo, logOverlay, plain, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
 })();

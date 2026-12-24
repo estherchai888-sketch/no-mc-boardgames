@@ -31,6 +31,11 @@ for (const g of Object.values(NMC.games)) {
 }
 ['第1夜 · 阶段一', '第1夜 · 阶段二', '第1天 · 讨论', '第1天 · 投票', '查看身份', '查看词语', '猎人开枪'].forEach(l => [0, 1].forEach(i => covered(N.cue(l, { i }))));
 N.SAMPLES.forEach(t => covered(N.line(t, { plain: true }).text));
+NMC.HARDCHARS.forEach(q => { // 提笔忘字的听写
+  const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 });
+  const t = N.batch([d], { plain: true }).map(x => x.text); t.forEach(covered);
+  assert.deepStrictEqual(t.join(''), d, '听写念得不对'); assert.strictEqual(t[1], q.full + '。', '词要单独成句，才能用录音');
+});
 const lost = [...seen.miss.values()].reduce((a, b) => a + b, 0), rate = lost / seen.n;
 console.log('录音覆盖', ((1 - rate) * 100).toFixed(3) + '%', lost ? '缺：' + [...seen.miss.keys()].slice(0, 20).join(' ') : '');
 assert(rate < 0.002 && seen.miss.size <= seen.kinds.size * 0.005, '有台词还没录音，会退回系统朗读。请按 tools/voice/build.js 开头的说明补录');
