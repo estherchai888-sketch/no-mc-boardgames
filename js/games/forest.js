@@ -317,7 +317,10 @@
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '', compact: true, pgrid: true };
     v.table = byPos(st, [...Array(st.n).keys()]).map(t => ({ player: t, out: !st.alive[t], cur: (k === 'turn' && st.pred.cur === t) || (k === 'mig' && st.mig.cur === t),
       badge: st.pos[t], label: (st.alive[t] ? '{y:' + st.hp[t] + '血}' : '{r:出局}') + (st.protect && st.protect.includes(t) && st.round <= 2 ? '🛡' : '') + (st.hib && st.hib.includes(t) ? '💤' : '') + (st.skills[t].length ? ' ' + skShort(st.skills[t]) : '') }));
+    v.fp = { k, alive: st.alive.slice(), votes: null, pos: st.pos.slice(), hp: st.hp.slice(), skills: st.skills.map(a => a.map(x => SK[x][0])), prot: st.round <= 2 ? (st.protect || []).slice() : [], hib: (st.hib || []).slice(),
+      cur: k === 'turn' ? st.pred.cur : k === 'mig' ? st.mig.cur : k === 'scep' ? st.pred.scep : null, hunt: st.pend ? { a: st.pend.a, t: st.pend.targets.slice(), id: st.phaseId } : null, auc: st.auc ? { n: SK[st.auc.k][0], d: SK[st.auc.k][1], price: st.auc.price, leader: st.auc.leader } : null };
     if (s < 0 || s >= st.n) return v;
+    v.fp.mine = st.cards[s].slice();
     const myId = st.id[s];
     v.cards = [{ k: 'fo_' + myId, name: idShort(myId), info: { k: 'fo_' + myId, name: idName(myId), d: idDesc(myId) } }];
     v.info.push('捕食卡：' + (st.cards[s].length ? st.cards[s].join(' ') : '无'));

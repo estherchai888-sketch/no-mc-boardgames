@@ -370,6 +370,7 @@
       const ph = st.phase, my = ph.key === 'turn' && s === st.cur && !st.over;
       const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
       const mine = s === 0 || s === 1 ? colorOf(st, s) : 0;
+      v.fp = { side: [st.first, 1 - st.first], cur: st.cur, caps: [st.caps[0].map(cfg.glyph), st.caps[1].map(cfg.glyph)] };
       const flip = mine === 1; // 自己的一方永远在下面
       const d2b = d => (flip ? N - 1 - d : d);
       const b2d = b => (flip ? N - 1 - b : b);

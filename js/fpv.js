@@ -4,7 +4,7 @@
 // 3D 用本地的 three.js（vendor/three-nmc.min.js，MIT），第一次进牌局才加载；加载失败或手机不支持时自动退回原来的平面界面。
 (function () {
   const NMC = window.NMC;
-  const LIB = 'vendor/three-nmc.min.js?v=20261224a';
+  const LIB = 'vendor/three-nmc.min.js?v=20261224b', MODELS = 'vendor/models-cc0.js?v=20261224b'; // 树、帐篷、篝火、宝石、飞船：Kenney / Quaternius 的 CC0 模型
   const CW = 1, CH = 1.42;                 // 一张牌的大小
   const EYE_H = 5.2, EYE_B = 2.4;          // 眼睛：桌面以上、桌沿往后
   const DEG = Math.PI / 180;
@@ -21,10 +21,9 @@
     if (lib === 'loading') return;
     lib = 'loading';
     const done = ok => { if (lib !== 'loading') return; lib = ok ? 'ok' : 'fail'; const w = waiters; waiters = []; w.forEach(f => f(ok)); };
-    const s = document.createElement('script');
-    s.src = LIB; s.onload = () => done(!!window.NMC3); s.onerror = () => done(false);
+    let need = 2; const ok1 = () => { if (--need === 0) done(!!window.NMC3 && !!NMC.MODELS); };
+    [LIB, MODELS].forEach(src => { const s = document.createElement('script'); s.src = src; s.onload = ok1; s.onerror = () => done(false); document.head.appendChild(s); });
     setTimeout(() => done(false), 20000); // 网太慢：先用平面界面
-    document.head.appendChild(s);
   }
 
   // ---------- 牌面贴图 ----------
@@ -44,6 +43,7 @@
   }
   function fitText(g, t, x, y, max, size, weight) { let s = size; do { g.font = (weight || 800) + ' ' + s + 'px system-ui,"PingFang SC","Noto Sans SC",sans-serif'; s -= 2; } while (g.measureText(t).width > max && s > 12); g.fillText(t, x, y); }
   function drawFace(g, c) {
+    if (c.paint) return c.paint(g, TW, TH); // 游戏自己画的牌面（宝石卡等）
     const a = (NMC.ARTDATA && NMC.ARTDATA[c.k]) || { bg: '#5b6475', s: [] };
     if (c.tile) { // 数字密码的牌：黑白两色大数字
       const b = c.tile === 'b';
@@ -110,7 +110,8 @@
     const ink = new X.MeshBasicMaterial({ color: '#2a1c22', side: X.BackSide });
 
     // ---------- 灯、夜空、桌子 ----------
-    scene.add(new X.HemisphereLight('#fff4dc', '#6a6390', 2.0));
+    const hemi = new X.HemisphereLight('#fff4dc', '#6a6390', 2.0); scene.add(hemi);
+    let night = 0, nightTo = 0; const cDay = new X.Color('#ffe9c2'), cNight = new X.Color('#8fa8ff'), hDay = new X.Color('#fff4dc'), hNight = new X.Color('#8d9be0');
     const sun = new X.DirectionalLight('#ffe9c2', 2.1); sun.position.set(-3.5, 11, 3); sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 24 }); sun.shadow.bias = -0.002; sun.shadow.normalBias = 0.03; sun.shadow.radius = 3;
     scene.add(sun);
@@ -159,7 +160,7 @@
     const hlTex = canvasTex(192, 256, g => { g.shadowColor = '#ffd84d'; g.shadowBlur = 26; g.fillStyle = '#ffe07a'; rr(g, 32, 34, 128, 188, 16); g.fill(); g.fill(); });
     const faceMats = {};
     function faceMat(c, dim) {
-      const key = (c === null ? 'back' : c.back ? 'tback' + c.tile : [c.k, c.big, c.name, c.mark, c.tile].join('|')) + (dim ? '#d' : '');
+      const key = (c === null ? 'back' : c.back ? 'tback' + c.tile : [c.k, c.big, c.name, c.mark, c.tile, c.pid].join('|')) + (dim ? '#d' : '');
       if (!faceMats[key]) {
         const t = dim ? faceMat(c, false).map : canvasTex(TW, TH, g => (c === null || c.back ? drawBack(g, c && c.tile) : drawFace(g, c)));
         faceMats[key] = new X.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: dim ? 0.05 : 0.3, color: dim ? '#77737c' : '#ffffff' });
@@ -251,13 +252,13 @@
       if (s === me) return 0;
       const i = order.indexOf(s), m = order.length;
       if (m === 1) return Math.PI;
-      const half = [0, 0, 62, 92, 104, 112, 118, 122, 126, 128, 130][m] || 130;
+      const half = [0, 0, 62, 92, 104, 112, 118, 122, 126, 128, 130, 132][m] || 132;
       return Math.PI + (half - i * 2 * half / (m - 1)) * DEG;
     };
     function clearAll() {
       [...cards.values()].forEach(dropCard);
       seats.forEach(p => { [p.L.o, p.R.o, p.L.arm, p.R.arm, p.body].forEach(o => o && scene.remove(o)); p.lab && p.lab.remove(); p.coins && scene.remove(p.coins.g); p.bar && scene.remove(p.bar, p.barK); }); seats.clear();
-      deckMesh.visible = false; labels.forEach(l => l.el.remove()); labels.clear(); gests.length = 0;
+      [...pieces.values()].forEach(o => pieces.delete(o.key)); setBoard(null); deckMesh.visible = false; labels.forEach(l => l.el.remove()); labels.clear(); gests.length = 0;
     }
     function makeSeat(s, info) {
       const a = angOf(s), col = SEATC[s % SEATC.length];
@@ -302,12 +303,162 @@
       [...labels].forEach(([k, o]) => { if (!seen.has(k)) { o.el.remove(); labels.delete(k); } });
     }
 
+    // ---------- 开源小模型 ----------
+    const MCOL = { leafsDark: '#2c6a5c', leafsGreen: '#4f9a55', woodBark: '#8a5a3c', woodBarkDark: '#6a4632', woodInner: '#e0b98a', colorRed: '#e2574c', _defaultMat: '#fff4e2', grass: '#5fa55a', dirt: '#8b6a55', stone: '#a9a7b8', rock: '#7d7890', rockTrack: '#6b6680', crystal: '#7fe0ff', metal: '#ffffff', metalDark: '#c9ccd8', dark: '#3a3d4a', metalRed: '#ffffff', Atlas: '#ffffff' };
+    const unpack = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+    function modelGeo(name, k, over) { // k：放大倍数；over：换某个材质的颜色
+      const m = NMC.MODELS[name], p = unpack(m.p, Int16Array), c = unpack(m.c, Uint8Array), ix = unpack(m.i, Uint16Array), cs = m.pal.map(n => new X.Color((over && over[n]) || MCOL[n] || '#cccccc'));
+      const pos = new Float32Array(ix.length * 3), col = new Float32Array(ix.length * 3);
+      ix.forEach((v, i) => { for (let d = 0; d < 3; d++) pos[i * 3 + d] = p[v * 3 + d] / 30000 * (k || 1); const q = cs[c[v]]; col[i * 3] = q.r; col[i * 3 + 1] = q.g; col[i * 3 + 2] = q.b; });
+      const g = new X.BufferGeometry(); g.setAttribute('position', new X.BufferAttribute(pos, 3)); g.setAttribute('color', new X.BufferAttribute(col, 3)); g.computeVertexNormals(); return g;
+    }
+    const mModel = new X.MeshToonMaterial({ gradientMap: tone, vertexColors: true });
+    // 桌子外面的小营地：松树、帐篷、木桩、蘑菇（每种模型只画一次）
+    (() => {
+      let sd = 11; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, dm = new X.Object3D();
+      const put = (name, k, list) => { const m = new X.InstancedMesh(modelGeo(name, k), mModel, list.length); list.forEach(([a, r, s], i) => { dm.position.set(Math.sin(a) * r, -4, Math.cos(a) * r); dm.rotation.y = a + Math.PI + (rnd() - .5) * .8; dm.scale.setScalar(s); dm.updateMatrix(); m.setMatrixAt(i, dm.matrix); }); m.frustumCulled = false; scene.add(m); };
+      const ring = (n, r0, r1, s0, s1, off) => [...Array(n).keys()].map(i => [off + (i + rnd() * .6) / n * Math.PI * 2, r0 + rnd() * (r1 - r0), s0 + rnd() * (s1 - s0)]);
+      put('tree_pine', 7.5, ring(15, 13, 17, 0.8, 1.35, 0.1)); put('tree_pine_tall', 9, ring(13, 14, 18, 0.8, 1.3, 0.35)); put('tree_oak', 6, ring(6, 13.5, 16, 0.8, 1.2, 0.8));
+      put('tent', 5, [[2.72, 11.8, 1], [-1.95, 12, 0.9], [1.55, 12.4, 0.95]]); put('stump', 1.3, ring(5, 9.5, 11.5, .8, 1.2, 1.1)); put('log', 2, ring(4, 9.5, 11, .8, 1.1, 2.2));
+      put('mushroom_red', 0.9, ring(9, 9, 12, .7, 1.4, 0.5)); put('flower_red', 0.9, ring(10, 9, 12, .7, 1.1, 0.9)); put('rock_large', 2.6, ring(5, 11, 13, .7, 1.1, 1.7)); put('crystal_rock', 1.5, ring(4, 10.5, 12.5, .7, 1.1, 2.9));
+    })();
+    // 桌子中间的小篝火（围桌推理类游戏）
+    const flames = []; let fireGlow;
+    const campfire = (() => {
+      const g = new X.Group(); const pan = new X.Mesh(new X.CylinderGeometry(0.72, 0.6, 0.12, 24), toonOf('#4a4552')); pan.position.y = 0.06; pan.castShadow = true;
+      const base = new X.Mesh(modelGeo('campfire', 1.2), mModel); base.position.y = 0.1; const logs = new X.Mesh(modelGeo('log', 0.62), mModel); logs.position.y = 0.12; const l2 = logs.clone(); l2.rotation.y = 1.4; l2.position.y = 0.2;
+      g.add(pan, base, logs, l2);
+      [['#ff7a2e', 0.27, 0.8, 0, 0], ['#ffb43a', 0.19, 0.62, 0.08, 0.05], ['#ffe98a', 0.11, 0.4, -0.02, 0.09]].forEach(([c, r, h, x, z]) => { const f = new X.Mesh(new X.LatheGeometry([[0, 0], [r * .8, h * .08], [r, h * .25], [r * .72, h * .55], [r * .25, h * .85], [0, h]].map(q => new X.Vector2(...q)), 9), new X.MeshBasicMaterial({ color: c })); f.position.set(x, 0.24, z); g.add(f); flames.push(f); });
+      fireGlow = new X.Sprite(new X.SpriteMaterial({ map: glowTex, blending: X.AdditiveBlending, depthWrite: false })); fireGlow.scale.setScalar(1.9); fireGlow.position.y = 1.02; const pool = new X.Mesh(new X.PlaneGeometry(5.6, 5.6), new X.MeshBasicMaterial({ map: glowTex, transparent: true, opacity: .55, blending: X.AdditiveBlending, depthWrite: false })); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.012; g.add(fireGlow, pool); // 火光：空中一团 + 桌面上一片
+      g.position.z = -1.1; g.visible = false; scene.add(g); return g;
+    })();
+
+    // ---------- 棋子、骰子、钞票、宝石：同一种一次画完，361 颗围棋子也不卡 ----------
+    const lathe = (pts, inf) => { const g = new X.LatheGeometry(pts.map(([r, y]) => new X.Vector2(r <= 0 ? 0 : r + inf, y + (y <= 0 ? -inf : inf * 0.6))), 20); g.computeVertexNormals(); return g; };
+    const BASE = [[0, 0], [.34, 0], [.36, .06], [.33, .13], [.24, .17]];
+    const CHESS = { // 棋子轮廓（半径, 高度），转一圈就是立体棋子
+      P: [...BASE, [.15, .3], [.12, .46], [.2, .5], [.13, .54], [.19, .62], [.2, .7], [.14, .8], [0, .84]],
+      R: [...BASE, [.2, .3], [.18, .62], [.27, .68], [.28, .9], [.19, .9], [.19, .82], [0, .82]],
+      B: [...BASE, [.17, .32], [.12, .62], [.22, .68], [.13, .73], [.2, .86], [.17, .98], [.06, 1.1], [.07, 1.16], [0, 1.2]],
+      Q: [...BASE, [.2, .36], [.14, .8], [.25, .87], [.16, .92], [.27, 1.16], [.19, 1.13], [.1, 1.2], [.1, 1.28], [0, 1.33]],
+      K: [...BASE, [.21, .36], [.16, .86], [.27, .93], [.18, .98], [.25, 1.2], [.12, 1.27], [0, 1.28]],
+      N: [...BASE, [.27, .24], [0, .26]],
+    };
+    const HORSE = [[-.2, .2], [.22, .2], [.24, .42], [.2, .72], [.1, .95], [.03, 1.1], [-.03, .98], [-.17, .9], [-.31, .72], [-.33, .6], [-.24, .56], [-.12, .64], [-.08, .56], [-.2, .4]];
+    const horseGeo = inf => { const sh = new X.Shape(); HORSE.forEach(([x, y], i) => { const cx = 0, cy = .6, k = 1 + inf * 2.2; sh[i ? 'lineTo' : 'moveTo'](cx + (x - cx) * k, cy + (y - cy) * k); }); const g = new X.ExtrudeGeometry(sh, { depth: .2 + inf * 2, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 1 }); g.translate(0, 0, -.1 - inf); g.rotateY(Math.PI / 2); return g; };
+    const crossGeo = inf => { const a = new X.BoxGeometry(.07 + inf * 2, .24 + inf * 2, .07 + inf * 2); a.translate(0, 1.38, 0); return a; }, barGeo = inf => { const a = new X.BoxGeometry(.2 + inf * 2, .07 + inf * 2, .07 + inf * 2); a.translate(0, 1.4, 0); return a; };
+    const mTint = toon('#ffffff'), INK = 0.022;
+    const flat = (r, h, y, n) => { const g = new X.CylinderGeometry(r, r, h, n || 28); g.translate(0, y, 0); return g; };
+    function kindOf(k) { // 每种小件由哪几块组成：geo 形状、mat 材质、tint 跟着这一颗的颜色变
+      if (k === 'stone') { const g = new X.SphereGeometry(1, 20, 12); g.scale(.46, .17, .46); g.translate(0, .165, 0); return [{ geo: g, mat: new X.MeshLambertMaterial({ color: '#ffffff' }), tint: 1 }]; }
+      if (k === 'disc') return [{ geo: flat(.42, .08, .04), mat: toon('#24242c') }, { geo: flat(.42, .08, -.04), mat: toon('#f8f4ea') }];
+      if (k[0] === 'c' && CHESS[k[1]]) {
+        const t = k[1], out = [{ geo: lathe(CHESS[t], 0), mat: mTint, tint: 1 }, { geo: lathe(CHESS[t], INK), mat: ink, ns: 1 }];
+        if (t === 'N') out.push({ geo: horseGeo(0), mat: mTint, tint: 1 }, { geo: horseGeo(INK), mat: ink, ns: 1 });
+        if (t === 'K') out.push({ geo: crossGeo(0), mat: mTint, tint: 1 }, { geo: barGeo(0), mat: mTint, tint: 1 }, { geo: crossGeo(INK), mat: ink, ns: 1 }, { geo: barGeo(INK), mat: ink, ns: 1 });
+        return out;
+      }
+      if (k.startsWith('xq')) { // 象棋：圆木棋子，字刻在上面
+        const ch = k[3], red = k[2] === 'r', tex = canvasTex(160, 160, g => { g.fillStyle = '#f3dcae'; g.fillRect(0, 0, 160, 160); g.strokeStyle = g.fillStyle = red ? '#c02f22' : '#1c1c20'; g.lineWidth = 6; g.beginPath(); g.arc(80, 80, 66, 0, 7); g.stroke(); g.font = '800 94px "STKaiti","KaiTi","Kaiti SC","Noto Serif SC",serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(ch, 80, 86); });
+        const top = new X.CircleGeometry(.43, 28); top.rotateX(-Math.PI / 2); top.translate(0, .201, 0);
+        return [{ geo: flat(.44, .2, .1), mat: toon('#dcb87c') }, { geo: top, mat: new X.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .25 }) }, { geo: flat(.465, .22, .1), mat: ink, ns: 1 }];
+      }
+      if (k === 'ship') { const g = modelGeo('racer_ship', .95); g.rotateY(Math.PI); return [{ geo: g, mat: mModel, tint: 1 }]; }
+      if (k === 'gem') return [{ geo: modelGeo('gem_pink', 1), mat: new X.MeshLambertMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: .12 }), tint: 1 }];
+      if (k === 'rock') return [{ geo: modelGeo('rock_small', .85, { grass: '#8d8a9c', dirt: '#6f6c80' }), mat: mModel }];
+      if (k === 'bubble') return [{ geo: new X.SphereGeometry(.5, 16, 12), mat: new X.MeshBasicMaterial({ color: '#8fdcff', transparent: true, opacity: .32, depthWrite: false }), ns: 1 }];
+      if (k === 'dot') return [{ geo: flat(.13, .03, 0, 16), mat: new X.MeshBasicMaterial({ color: '#ffffff' }), tint: 1, ns: 1 }];
+      if (k === 'bill') { const tex = canvasTex(128, 72, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 72); g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 5; g.strokeRect(7, 7, 114, 58); g.fillStyle = 'rgba(0,0,0,.55)'; g.font = '900 40px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('¥', 64, 38); }); const g = new X.BoxGeometry(.62, .05, .36); g.translate(0, .025, 0); return [{ geo: g, mat: new X.MeshLambertMaterial({ map: tex }), tint: 1 }]; }
+      if (k === 'die') { const PIP = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] }; // 六个面：右1 左6 上2 下5 前3 后4
+        const face = n => { const t = canvasTex(96, 96, g => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, 96, 96); g.strokeStyle = '#cbbfa6'; g.lineWidth = 4; g.strokeRect(2, 2, 92, 92); g.fillStyle = n === 1 || n === 4 ? '#d2332b' : '#22222a'; PIP[n].forEach(i => { g.beginPath(); g.arc(24 + (i % 3) * 24, 24 + Math.floor(i / 3) * 24, n === 1 ? 15 : 9, 0, 7); g.fill(); }); }); return new X.MeshLambertMaterial({ map: t, emissive: '#ffffff', emissiveMap: t, emissiveIntensity: .25 }); };
+        return [{ geo: new X.BoxGeometry(1, 1, 1), mat: [1, 6, 2, 5, 3, 4].map(face) }, { geo: new X.BoxGeometry(1.06, 1.06, 1.06), mat: ink, ns: 1 }]; }
+      return [{ geo: new X.SphereGeometry(.3, 12, 8), mat: mTint, tint: 1 }];
+    }
+    const DIEQ = { 1: [0, 0, Math.PI / 2], 6: [0, 0, -Math.PI / 2], 2: [0, 0, 0], 5: [Math.PI, 0, 0], 3: [-Math.PI / 2, 0, 0], 4: [Math.PI / 2, 0, 0] }; // 把某个面转到朝上
+    const kinds = new Map(), pieces = new Map(); let pDirty = true;
+    function batch(k, n) {
+      let b = kinds.get(k);
+      if (!b || b.cap < n) {
+        const defs = b ? b.defs : kindOf(k); if (b) b.m.forEach(m => { scene.remove(m); m.dispose(); });
+        b = { defs, cap: Math.max(6, Math.ceil(n * 1.6)) }; b.m = defs.map(d => { const m = new X.InstancedMesh(d.geo, d.mat, b.cap); m.frustumCulled = false; m.castShadow = !d.ns; m.receiveShadow = !d.ns; if (d.tint) m.setColorAt(0, new X.Color('#ffffff')); scene.add(m); return m; }); kinds.set(k, b);
+      }
+      return b;
+    }
+    // p: {key,k,x,z,y,yaw,s,color,up,face,from:{seat}|{key},carrier,delay,spin,exit,arc}
+    function pieceQ(p, q) { if (p.k === 'die') return q.setFromEuler(E.set(0, p.yaw || 0, 0)).multiply(tq1.setFromEuler(E.set(...DIEQ[p.face || 1]))); q.setFromEuler(E.set(0, p.yaw || 0, 0)); if (p.up === false) q.multiply(tq1.setFromEuler(E.set(0, 0, Math.PI))); return q; }
+    const PH = { stone: .2, disc: .1, ship: .3, gem: .5, bill: .05, die: .5, cP: .6, cR: .7, cN: .8, cB: .9, cQ: 1, cK: 1.1 };
+    function setPieces(list, first) {
+      const seen = new Set(); pDirty = true;
+      list.forEach(p => {
+        seen.add(p.key); let o = pieces.get(p.key); const isNew = !o;
+        if (!o) { o = { key: p.key, wp: new V3(), wq: new Q4(), tp: new V3(), tq: new Q4(), cs: 0, color: new X.Color('#ffffff'), fly: null }; pieces.set(p.key, o); }
+        const prev = o.sp; o.sp = p; o.gone = false; o.tp.set(p.x, p.y || 0, p.z); pieceQ(p, o.tq); o.color.set(p.color || '#ffffff'); o.ts = p.s || 1; o.ph = (PH[p.k] || .2) * o.ts;
+        if (isNew) {
+          let ok = false;
+          if (!first && p.from && p.from.key && pieces.has(p.from.key)) { const q = pieces.get(p.from.key); o.wp.copy(q.wp); o.wq.copy(q.wq); o.cs = o.ts; ok = true; }
+          else if (!first && p.from && seats.has(p.from.seat)) { o.wp.copy(seats.get(p.from.seat).rig.localToWorld(tmpP.set(0.9, 0.9, -0.2))); o.wq.copy(o.tq); o.cs = o.ts; ok = true; }
+          if (ok) flyPiece(o, p); else { o.wp.copy(o.tp); o.wq.copy(o.tq); o.cs = first ? o.ts : 0.01; }
+        } else if (Math.hypot(prev.x - p.x, prev.z - p.z) > 0.05 || prev.up !== p.up || prev.face !== p.face || prev.roll !== p.roll) flyPiece(o, p);
+      });
+      pieces.forEach(o => { if (seen.has(o.key) || o.gone) return; o.gone = true; const ex = o.sp.exit; if (ex && seats.has(ex.seat) && !reduced()) { o.tp.copy(seats.get(ex.seat).rig.localToWorld(tmpP.set(-1.5, 0.1, -0.5))); flyPiece(o, { delay: ex.delay === undefined ? 0.45 : ex.delay, dur: 0.6 }); o.fly.end = () => pieces.delete(o.key); o.ts *= 0.6; } else pieces.delete(o.key); });
+    }
+    const tmpP = new V3(), tmpM = new X.Matrix4(), tmpS = new V3(), tmpQ = new Q4(), SPIN = new V3(0.7, 0.35, 0.62).normalize();
+    function flyPiece(o, p) { if (reduced()) { o.fly = null; o.wp.copy(o.tp); o.wq.copy(o.tq); return; } const by = p.carrier === undefined ? null : p.carrier; o.fly = { t: -(p.delay || (by !== null ? 0.18 : 0)), dur: p.dur || (p.spin ? 0.95 : 0.6), p0: o.wp.clone(), q0: o.wq.clone(), s0: o.cs || o.ts, arc: p.arc === undefined ? 0.7 : p.arc, by, spin: p.spin || 0 }; }
+    function piecesStep(dt, now) {
+      let mv = pDirty; const k = 1 - Math.exp(-dt * 14);
+      pieces.forEach(o => {
+        const F = o.fly;
+        if (F) { mv = true; F.t += dt; if (F.t >= 0) { const u = clamp(F.t / F.dur, 0, 1), e = ease(u); o.wp.lerpVectors(F.p0, o.tp, F.spin ? u * (2 - u) : e); o.wp.y += F.spin ? Math.abs(Math.sin(u * Math.PI * 2.5)) * F.arc * (1 - u) : Math.sin(u * Math.PI) * F.arc; o.wq.slerpQuaternions(F.q0, o.tq, e); if (F.spin) o.wq.premultiply(tmpQ.setFromAxisAngle(SPIN, (1 - u) * (1 - u) * F.spin)); o.cs = F.s0 + (o.ts - F.s0) * e; if (u >= 1) { o.fly = null; pDirty = true; if (F.end) F.end(); return; } } }
+        else if (o.wp.distanceToSquared(o.tp) > 1e-6 || Math.abs(o.cs - o.ts) > 1e-3) { o.wp.lerp(o.tp, k); o.cs += (o.ts - o.cs) * k; mv = true; }
+        else if (o.sp.float) mv = true;
+      });
+      if (!mv) return; pDirty = false;
+      const by = {}; pieces.forEach(o => { (by[o.sp.k] = by[o.sp.k] || []).push(o); });
+      kinds.forEach((b, key) => { if (!by[key]) b.m.forEach(m => { m.count = 0; }); });
+      Object.keys(by).forEach(key => {
+        const a = by[key], b = batch(key, a.length);
+        a.forEach((o, i) => {
+          tmpP.copy(o.wp); tmpQ.copy(o.wq);
+          if (o.sp.float && !reduced()) { tmpP.y += Math.sin(now * 2 + o.wp.x * 3) * 0.03; tmpQ.premultiply(tq2.setFromAxisAngle(UP, now * 0.9 + o.wp.z)); }
+          tmpM.compose(tmpP, tmpQ, tmpS.setScalar(o.cs)); b.m.forEach((m, j) => { m.setMatrixAt(i, tmpM); if (b.defs[j].tint) m.setColorAt(i, o.color); });
+        });
+        b.m.forEach(m => { m.count = a.length; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+      });
+    }
+
+    // ---------- 棋盘 ----------
+    // board: {key, w, h（格数）, cell（一格多大）, pad（边框）, wood, sig, draw(g, W, H, 一格几像素, 边框几像素), onCell(i), hitH（棋子多高，方便点到棋子身上）, solid(i)}
+    let bd = null; const BT = 0.22;
+    function setBoard(b) {
+      if (bd && (!b || bd.sp.key !== b.key)) { scene.remove(bd.g); bd.tex.dispose(); bd.m.geometry.dispose(); bd = null; }
+      if (!b) return;
+      if (!bd) {
+        const w = b.w * b.cell + b.pad * 2, d = b.h * b.cell + b.pad * 2, c = document.createElement('canvas'); c.width = 1024; c.height = Math.round(1024 * d / w);
+        const tex = new X.CanvasTexture(c); tex.colorSpace = X.SRGBColorSpace; tex.anisotropy = Math.min(8, R.capabilities.getMaxAnisotropy());
+        const side = toonOf(b.wood || '#b07a45'), top = new X.MeshLambertMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: .12 }), g = new X.Group();
+        const m = new X.Mesh(new X.BoxGeometry(w, BT, d), [side, side, top, side, side, side]), kk = new X.Mesh(new X.BoxGeometry(w + .06, BT + .04, d + .06), ink); m.position.y = kk.position.y = BT / 2; m.receiveShadow = true; m.castShadow = true;
+        g.add(m, kk); scene.add(g); bd = { g, m, tex, c, w, d };
+      }
+      bd.sp = b;
+      if (bd.sig !== b.sig) { bd.sig = b.sig; const g = bd.c.getContext('2d'), u = 1024 / bd.w; g.save(); b.draw(g, bd.c.width, bd.c.height, b.cell * u, b.pad * u); g.restore(); bd.tex.needsUpdate = true; }
+    }
+    // 第 i 格在桌面上的位置
+    const cellPos = (b, i) => ({ x: (i % b.w - (b.w - 1) / 2) * b.cell, z: (Math.floor(i / b.w) - (b.h - 1) / 2) * b.cell, y: BT });
+    function boardAt(x, y) { // 点到哪一格：先看有没有点在立着的棋子身上，再看棋盘平面
+      if (!bd || !bd.sp.onCell) return null;
+      const r = cv.getBoundingClientRect(); nd.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(nd, cam);
+      const o = ray.ray.origin, d = ray.ray.direction, b = bd.sp, at = h => { const t = (h - o.y) / d.y; if (t <= 0) return null; const cx = Math.round((o.x + d.x * t) / b.cell + (b.w - 1) / 2), cy = Math.round((o.z + d.z * t) / b.cell + (b.h - 1) / 2); return cx < 0 || cy < 0 || cx >= b.w || cy >= b.h ? null : cy * b.w + cx; };
+      if (b.hitH) for (let k = 3; k > 0; k--) { const i = at(BT + b.hitH * k / 3); if (i !== null && b.solid(i, k / 3)) return i; }
+      return at(BT);
+    }
+    function bodyAt(x, y) { const r = cv.getBoundingClientRect(); nd.set((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); ray.setFromCamera(nd, cam); let best = null, bd2 = 1e9; seats.forEach(p => { if (!p.body) return; tmpP.copy(p.body.position); tmpP.y += 1.4; const d = ray.ray.distanceSqToPoint(tmpP); if (d < 1.9 && d < bd2) { bd2 = d; best = p.s; } }); return best; }
+
     // ---------- 桌面清单 → 画面 ----------
     // 牌的位置：zone 'fan'（手里，座位 seat 的第 i/n 张）或 'table'（桌面世界坐标 x,z，up=牌面朝上）或 'stand'（立在座位面前的牌架上）
     const W0 = new X.Object3D(); // 世界原点
     function place(sp) { // 返回 {anchor,p,q,s}
       const q = new Q4(); let anchor = W0, p;
-      if (sp.zone === 'fan') { const f = fanAt(sp.i, sp.n, sp.seat === me, sp.sel); anchor = seats.get(sp.seat).fan; p = new V3(...f.p); q.setFromEuler(E.set(...f.r)); return { anchor, p, q, s: sp.s || 1 }; }
+      if (sp.zone === 'fan') { const f = fanAt(sp.i, sp.n, sp.seat === me, sp.sel); anchor = seats.get(sp.seat).fan; p = new V3(...f.p); q.setFromEuler(E.set(...f.r)); if (sp.hide) q.multiply(tq2.setFromEuler(E.set(0, Math.PI, 0))); return { anchor, p, q, s: sp.s || 1 }; }
       if (sp.zone === 'rack') { // 数字密码：立着的牌，数字朝主人；翻开的牌向外躺倒，全桌都读得到
         anchor = seats.get(sp.seat).rig; const mine = sp.seat === me, w = 0.86 * (sp.s || 1), x = (sp.i - (sp.n - 1) / 2) * w * (mine ? 1 : -1), /* 从我这边看也是从左到右由小到大 */ z = (mine ? -0.3 : -0.75);
         if (sp.up && !mine) { p = new V3(x, 0.16, z - 0.55); q.setFromEuler(E.set(0, Math.PI, 0)).multiply(tq1.setFromEuler(E.set(-68 * DEG, 0, 0))); }
@@ -334,9 +485,9 @@
       const nk = [sp.id, sp.me, sp.n, sp.seats.length, sp.mk || ''].join('|');
       if (nk !== key0) {
         fresh = true; clearAll(); key0 = nk; me = sp.me; order = []; const N = sp.seats.length, at = sp.seats.findIndex(x => x.s === me); for (let i = 1; i < N; i++) order.push(sp.seats[(at + i) % N].s);
-        lite = N > 6; Rt = N > 7 ? 5.6 : N > 4 ? 4.9 : 4.4; makeTable(Rt);
+        lite = N > 6; Rt = sp.Rt || (N > 10 ? 6.2 : N > 7 ? 5.6 : N > 4 ? 4.9 : 4.4); makeTable(Rt); Object.assign(eye, { h: EYE_H, b: EYE_B, p: LOOK0.pitch }, sp.eye); Object.assign(eyeTo, eye); campfire.visible = !!sp.camp;
         sp.seats.forEach(x => makeSeat(x.s, x));
-        look.drag.yaw = look.drag.pitch = 0; look.cur.yaw = 0; look.cur.pitch = reduced() ? LOOK0.pitch : -8 * DEG; look.intro = reduced() ? 0 : 1.1; // 开局先看一眼对面的人，再低头看牌
+        look.drag.yaw = look.drag.pitch = 0; look.cur.yaw = 0; look.cur.pitch = reduced() ? eye.p : -8 * DEG; look.intro = reduced() ? 0 : 1.1; // 开局先看一眼对面的人，再低头看牌
         gseen = {};
       }
       return fresh;
@@ -353,6 +504,7 @@
         if (p.lab) { const tx = (x.cur ? '▶ ' : '') + x.name + '\u0001' + (x.tag || ''); if (p.tx !== tx) { p.tx = tx; const b = document.createElement('b'); b.textContent = (x.cur ? '▶ ' : '') + x.name; const i = document.createElement('i'); i.appendChild(NMC.ui.rt(x.tag || '')); const v = document.createElement('u'); v.textContent = x.ava || ''; p.lab.replaceChildren(v, b, i); } p.lab.classList.toggle('cur', !!x.cur); p.lab.classList.toggle('out', !!x.out); p.lab.classList.toggle('tgt', !!x.tap); }
       });
       const dk = sp.deck; deckMesh.visible = !!dk && dk.n > 0; if (deckMesh.visible) { const h = Math.max(0.03, dk.n * 0.013); deckMesh.position.set(dk.x, 0, dk.z); deckMesh.b.scale.y = h; deckMesh.b.position.y = h / 2; deckMesh.t.position.y = h + 0.005; }
+      Object.assign(eyeTo, { h: EYE_H, b: EYE_B, p: LOOK0.pitch }, sp.eye); nightTo = sp.night ? 1 : 0; setBoard(sp.board); setPieces(sp.pieces || [], first);
       const seen = new Set();
       sp.cards.forEach((c, order0) => {
         seen.add(c.key);
@@ -364,7 +516,7 @@
           o.pl = pl; o.cp.copy(pl.p); o.cq.copy(pl.q);
           if (has) startFly(o, c, order0); else { o.cs = pl.s; worldOf(pl, o.wp, o.wq); if (!first) o.pop = 0.01; }
         } else {
-          const moved = prev.zone !== c.zone || (c.zone === 'table' && Math.hypot(prev.x - c.x, prev.z - c.z) > 0.9), flipped = prev.up !== c.up && c.zone !== 'fan';
+          const moved = prev.zone !== c.zone || (c.zone === 'table' && Math.hypot(prev.x - c.x, prev.z - c.z) > 0.9), flipped = (prev.up !== c.up && c.zone !== 'fan') || !!prev.hide !== !!c.hide;
           if (o.pl.anchor !== pl.anchor) { o.cp.copy(pl.p); o.cq.copy(pl.q); }
           o.pl = pl;
           if (moved || flipped) startFly(o, c, order0, !moved);
@@ -387,6 +539,7 @@
     function gest(g) { if (g.id && gseen[g.s + g.k] === g.id) return; if (g.id) gseen[g.s + g.k] = g.id; const o = Object.assign({ t: 0, dur: 1.9 }, g); gests.push(o); }
     const tmpA = new V3(), tmpB = new V3(), tmpC = new V3(), tmpD = new V3(), shL = new V3(), tq = new Q4(), DOWN = new V3(0, -1, 0);
     function targetPos(to, out) { // 指向：某张牌、某个座位
+      if (to.piece && pieces.has(to.piece)) return out.copy(pieces.get(to.piece).wp);
       if (to.card && cards.has(to.card)) return out.copy(cards.get(to.card).wp);
       if (to.seat !== undefined && seats.has(to.seat)) { seats.get(to.seat).fan.getWorldPosition(out); return out; }
       return null;
@@ -395,19 +548,20 @@
       p.t += dt; const x = p.info || {}, mine = p.s === me, out = x.out, slow = reduced() ? 0 : 1;
       const br = Math.sin(p.t * 1.5) * 0.035 * slow, sw = Math.sin(p.t * 0.8 + p.s) * 0.02 * slow;
       // 牌扇的位置和倾角：自己的牌面正对眼睛；别人的牌立着，我们只看到牌背
-      if (mine) { const low = (x.nFan || 0) > 7 ? 0.42 : 0; p.low = (p.low === undefined ? low : p.low + (low - p.low) * Math.min(1, dt * 5)); p.fan.position.set(0.02 + sw, 1.86 + br - p.low * 0.7, 0.42 + p.low); p.fan.rotation.set(-56 * DEG, 0, sw * 0.6); }
+      if (mine) { const low = (x.nFan || 0) > 7 ? 0.42 : 0; p.low = (p.low === undefined ? low : p.low + (low - p.low) * Math.min(1, dt * 5)); p.fan.position.set(0.02 + sw, 1.86 + br - p.low * 0.7, 0.42 + p.low); if (x.fan) p.fan.position.set(x.fan[0], x.fan[1] + br, x.fan[2]); p.fan.rotation.set(-56 * DEG, 0, sw * 0.6); }
       else { p.fan.position.set(-0.1 + sw, 1.42 + br, 0.18); p.fan.rotation.set(-17 * DEG + br * 0.4, sw * 2, 0); }
       p.fan.updateMatrixWorld();
       const n = x.nFan || 0;
       const sh = p.rig.localToWorld(tmpC.set(mine ? 1.7 : 0.72, mine ? 1.7 : 1.35, mine ? 2.6 : 1.6)), sl = p.rig.localToWorld(shL.set(mine ? -0.75 : -0.72, mine ? -0.2 : 1.35, mine ? 2.5 : 1.6));
       // 左手：捏着牌扇的下沿；没牌或出局就平放在桌上
       if (n > 0 && !x.rack && !out) { tmpA.set(mine ? -0.12 : -0.3, (mine ? -0.86 : -0.98) * (x.fanS || 1), -0.3).applyMatrix4(p.fan.matrixWorld); p.fan.getWorldQuaternion(tq); tq.multiply(tq1.setFromEuler(E.set(0, 0, mine ? -0.05 : -0.42))); handStep(p.L, tmpA, tq, 'hold', dt, 14, sl); }
-      else { tmpA.set(x.rack ? -(x.rackW || 2) / 2 - 0.62 : -1.0, 0.27, x.rack ? -0.35 : -0.1); p.rig.localToWorld(tmpA); tmpB.set(0.12, -0.06, -1).applyQuaternion(p.rig.quaternion); handQ(tmpB, DOWN, tq); handStep(p.L, tmpA, tq, out ? 'open' : 'relax', dt, 6, sl); }
+      else { tmpA.set(x.rack ? -(x.rackW || 2) / 2 - 0.62 : x.rest ? -x.rest[0] : -1.0, 0.27, x.rack ? -0.35 : x.rest ? x.rest[1] : -0.1); p.rig.localToWorld(tmpA); tmpB.set(0.12, -0.06, -1).applyQuaternion(p.rig.quaternion); handQ(tmpB, DOWN, tq); handStep(p.L, tmpA, tq, out ? 'open' : 'relax', dt, 6, sl); }
       // 右手：拿牌 > 指人 > 手势 > 轮到自己时犹豫 > 休息
       let car = null; for (const o of cards.values()) if (o.fly && o.fly.by === p.s && o.fly.t < o.fly.dur && o.fly.t > -0.5) { car = o; break; }
+      if (!car) for (const o of pieces.values()) if ((o.fly && o.fly.by === p.s && o.fly.t < o.fly.dur && o.fly.t > -0.5)) { car = o; break; }
       const gs = gests.find(g => g.s === p.s);
       const aim = gs && gs.k === 'point' ? gs.to : x.aim;
-      if (car) { tmpB.copy(car.wp).sub(sh); tmpB.y = Math.min(tmpB.y, -0.3) - 0.5; tmpB.normalize(); handQ(tmpB, DOWN, tq); tmpA.copy(car.wp).addScaledVector(tmpB, -0.62); tmpA.y += 0.14; handStep(p.R, tmpA, tq, 'pinch', dt, 26, sh); }
+      if (car) { tmpB.copy(car.wp).sub(sh); tmpB.y = Math.min(tmpB.y, -0.3) - 0.5; tmpB.normalize(); handQ(tmpB, DOWN, tq); tmpA.copy(car.wp).addScaledVector(tmpB, -0.62); tmpA.y += 0.14 + (car.ph || 0); handStep(p.R, tmpA, tq, 'pinch', dt, 26, sh); }
       else if (aim && targetPos(aim, tmpA)) {
         tmpD.copy(tmpA); const near = !!aim.card; tmpB.copy(tmpD).sub(sh); const d = tmpB.length(); tmpB.normalize();
         const reach = near ? d - 1.15 : Math.min(d * 0.5, 3.2); tmpA.copy(sh).addScaledVector(tmpB, reach); tmpA.y = Math.max(tmpA.y + (near ? 0.3 : 0.25), 0.4); tmpA.addScaledVector(tmpB, Math.sin(p.t * 5) * 0.07 * slow);
@@ -420,7 +574,7 @@
         const w = Math.sin(p.t * 1.7) * 0.5; tmpA.set(w + 0.25, 1.15 + Math.abs(Math.sin(p.t * 3.4)) * 0.06, 0.5).applyMatrix4(p.fan.matrixWorld); tmpB.set(-0.25, -0.95, -0.2).applyQuaternion(p.rig.quaternion); tmpD.set(0, 0.1, -1).applyQuaternion(p.rig.quaternion); handQ(tmpB, tmpD, tq); handStep(p.R, tmpA, tq, 'pinch', dt, 6, sh);
       } else {
         const tapping = x.cur && Math.sin(p.t * 1.1) > 0 && Math.sin(p.t * 11) > 0.2;
-        p.rig.localToWorld(tmpA.set(x.rack ? (x.rackW || 2) / 2 + 0.62 : mine ? 1.55 : 1.25, 0.27, x.rack ? -0.35 : mine ? -0.55 : -0.35)); tmpB.set(-0.14, -0.05, -1).applyQuaternion(p.rig.quaternion); handQ(tmpB, DOWN, tq); handStep(p.R, tmpA, tq, out ? 'open' : tapping ? 'tap' : 'relax', dt, 6, sh);
+        p.rig.localToWorld(tmpA.set(x.rack ? (x.rackW || 2) / 2 + 0.62 : x.rest ? x.rest[0] : mine ? 1.55 : 1.25, 0.27, x.rack ? -0.35 : x.rest ? x.rest[1] : mine ? -0.55 : -0.35)); tmpB.set(-0.14, -0.05, -1).applyQuaternion(p.rig.quaternion); handQ(tmpB, DOWN, tq); handStep(p.R, tmpA, tq, out ? 'open' : tapping ? 'tap' : 'relax', dt, 6, sh);
       }
       if (p.body) { p.body.position.y = br * 0.8; p.head.position.y = 2.75 + br - (out ? 0.5 : 0); p.head.position.x = x.cur ? Math.sin(p.t * 2) * 0.06 * slow : 0; p.head.material.opacity = out ? 0.45 : 1; p.head.material.rotation = out ? 0.35 : sw * 2; }
     }
@@ -445,11 +599,13 @@
     }
 
     // ---------- 镜头 ----------
+    const eye = { h: EYE_H, b: EYE_B, p: LOOK0.pitch }; // 每款游戏可以有自己的坐姿：棋盘游戏俯身看棋盘，抬头时回到正常坐高
+    const eyeTo = { h: EYE_H, b: EYE_B, p: LOOK0.pitch };
     const look = { cur: { yaw: 0, pitch: LOOK0.pitch }, drag: { yaw: 0, pitch: 0 }, gyro: { yaw: 0, pitch: 0 }, auto: null, intro: 0, on: false, ref: null, q: null };
     const LIM = { y: 88 * DEG, lo: -76 * DEG, hi: 16 * DEG };
     function lookAtSeat(s, temp) { // temp：选目标时临时转过去，这一步做完自动转回来
       const p = seats.get(s); if (!p) return; look.intro = 0; if (temp && !look.back) look.back = { yaw: look.drag.yaw, pitch: look.drag.pitch }; if (!temp) look.back = null;
-      const t = p.rig.localToWorld(new V3(0, 1.7, 0.6)).sub(cam.position); look.drag.yaw = Math.atan2(-t.x, -t.z) - look.gyro.yaw; look.drag.pitch = Math.atan2(t.y, Math.hypot(t.x, t.z)) + 4 * DEG - LOOK0.pitch - look.gyro.pitch; }
+      const t = p.rig.localToWorld(new V3(0, 1.7, 0.6)).sub(cam.position); look.drag.yaw = Math.atan2(-t.x, -t.z) - look.gyro.yaw; look.drag.pitch = Math.atan2(t.y, Math.hypot(t.x, t.z)) + 4 * DEG - eye.p - look.gyro.pitch; }
     function lookBack() { if (look.back) { look.drag = look.back; look.back = null; } }
     function recenter() { look.back = null; look.drag.yaw = look.drag.pitch = 0; look.ref = look.q ? look.q.clone() : null; look.gyro.yaw = look.gyro.pitch = 0; }
     // 陀螺仪：以“回正”那一刻手机的姿势为准，算出屏幕朝向相对转了多少。只用相对姿势，所以坐着、躺着、平放都能玩
@@ -497,13 +653,17 @@
       if (G.mine) { if (Math.abs(e.clientX - G.x0) > Math.abs(e.clientY - G.y0)) { const c = pick(e.clientX, G.y0, true); if (c && c !== G.mine && c.sp.scrub) { G.mine = c; c.sp.scrub(); } } }
       else { look.back = null; const f = cam.fov * DEG / Math.max(300, cv.clientHeight) * 1.25; look.drag.yaw += dx * f; look.drag.pitch += dy * f; look.intro = 0; clampDrag(); }
     });
-    const clampDrag = () => { const y = look.gyro.yaw, p = LOOK0.pitch + look.gyro.pitch; look.drag.yaw = clamp(look.drag.yaw, -LIM.y - y, LIM.y - y); look.drag.pitch = clamp(look.drag.pitch, LIM.lo - p, LIM.hi - p); };
+    const clampDrag = () => { const y = look.gyro.yaw, p = eye.p + look.gyro.pitch; look.drag.yaw = clamp(look.drag.yaw, -LIM.y - y, LIM.y - y); look.drag.pitch = clamp(look.drag.pitch, LIM.lo - p, LIM.hi - p); };
     const end = e => {
       if (!G || e.pointerId !== G.id) return; const g = G; G = null; clearTimeout(g.lt);
       if (g.long || e.type === 'pointercancel') return;
       if (g.mv) { if (g.mine && g.y0 - e.clientY > 55 && Math.abs(g.y0 - e.clientY) > Math.abs(e.clientX - g.x0) && g.mine.sp.flick) g.mine.sp.flick(); return; }
       const c = g.mine || pick(e.clientX, e.clientY);
-      if (c && c.sp.tap) { if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* 不支持 */ } c.sp.tap(); }
+      const buzz = () => { if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) { /* 不支持 */ } };
+      if (c && c.sp.tap) { buzz(); return c.sp.tap(); }
+      if (c) return;
+      const i = boardAt(e.clientX, e.clientY); if (i !== null) { buzz(); return bd.sp.onCell(i); }
+      const s = bodyAt(e.clientX, e.clientY); if (s !== null) { const p = seats.get(s); if (p.tap) { buzz(); p.tap(); } }
     };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     cv.addEventListener('contextmenu', e => e.preventDefault());
@@ -515,7 +675,7 @@
       if (w !== W || h !== H) { W = w; H = h; R.setSize(w, h, false); }
       insB += (inset.bottom - insB) * 0.2; if (Math.abs(inset.bottom - insB) < 1) insB = inset.bottom;
       const vh = Math.max(180, H - insB), asp = W / vh; // 底部操作台盖住的部分不算画面，手牌始终在操作台上方
-      cam.fov = clamp(2 * Math.atan(Math.tan(21.5 * DEG) / Math.min(asp, 1.25)) / DEG, 40, 66); cam.aspect = asp; cam.setViewOffset(W, vh, 0, 0, W, H);
+      cam.fov = clamp(2 * Math.atan(Math.tan(21.5 * DEG) / Math.min(asp, 1.25)) / DEG, 40, 69); cam.aspect = asp; cam.setViewOffset(W, vh, 0, 0, W, H);
       return true;
     }
     const pv = new V3();
@@ -541,12 +701,15 @@
       const now = performance.now() / 1000; if (!resize()) return;
       if (look.intro > 0) look.intro -= dt;
       clampDrag();
-      const ty = clamp(look.gyro.yaw + look.drag.yaw, -LIM.y, LIM.y), tp = look.intro > 0 ? -8 * DEG : clamp(LOOK0.pitch + look.gyro.pitch + look.drag.pitch, LIM.lo, LIM.hi);
+      const ty = clamp(look.gyro.yaw + look.drag.yaw, -LIM.y, LIM.y), tp = look.intro > 0 ? -8 * DEG : clamp(eye.p + look.gyro.pitch + look.drag.pitch, LIM.lo, LIM.hi);
       const k = 1 - Math.exp(-dt * (look.intro > -0.8 && look.intro <= 0 && !look.on ? 5 : 11)); look.cur.yaw += (ty - look.cur.yaw) * k; look.cur.pitch += (tp - look.cur.pitch) * k;
       if (look.intro > -1) look.intro -= look.intro <= 0 ? dt : 0;
-      cam.position.set(Math.sin(-look.cur.yaw) * 0.35, EYE_H, Rt + EYE_B); cam.rotation.set(look.cur.pitch, look.cur.yaw, 0); cam.updateMatrixWorld();
+      ['h', 'b', 'p'].forEach(q => { eye[q] += (eyeTo[q] - eye[q]) * Math.min(1, dt * 6); });
+      const up = clamp((look.cur.pitch - eye.p) / (32 * DEG), 0, 1); cam.position.set(Math.sin(-look.cur.yaw) * 0.35, eye.h + (EYE_H - eye.h) * up, Rt + eye.b + (EYE_B - eye.b) * up); cam.rotation.set(look.cur.pitch, look.cur.yaw, 0); cam.updateMatrixWorld();
       for (let i = gests.length - 1; i >= 0; i--) { gests[i].t += dt; if (gests[i].t > gests[i].dur) gests.splice(i, 1); }
-      seats.forEach(p => seatStep(p, dt, now)); cards.forEach(o => cardStep(o, dt, now));
+      seats.forEach(p => seatStep(p, dt, now)); cards.forEach(o => cardStep(o, dt, now)); piecesStep(dt, now);
+      if (night !== nightTo) { night += (nightTo - night) * Math.min(1, dt * 2.2); if (Math.abs(nightTo - night) < 0.01) night = nightTo; hemi.intensity = 2 - night * 0.95; sun.intensity = 2.1 - night * 1.1; sun.color.lerpColors(cDay, cNight, night); hemi.color.lerpColors(hDay, hNight, night); }
+      if (campfire.visible) { const fl = reduced() ? 0 : 1; flames.forEach((f, i) => { f.scale.set(1 + Math.sin(now * 9 + i * 2) * 0.12 * fl, 1 + Math.sin(now * 11 + i * 1.7) * 0.22 * fl, 1 + Math.cos(now * 8 + i) * 0.12 * fl); }); fireGlow.material.opacity = 0.55 + night * 0.35 + Math.sin(now * 12) * 0.05 * fl; }
       bulbs.forEach((b, i) => { b.material.opacity = 0.75 + 0.2 * Math.sin(now * 1.3 + i); });
       R.render(scene, cam); labelStep();
     }
@@ -559,9 +722,9 @@
     }
     function start() { if (!raf) { last = 0; raf = requestAnimationFrame(tick); } }
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lib = 'fail'; if (T.onLost) T.onLost(); });
-    const T = { root, lay, prepare, set, start, recenter, gyroOn, gyroOff, lookAtSeat, lookBack, look, inset, step, gest, angOf, get Rt() { return Rt; }, reset() { key0 = ''; gseen = {}; },
+    const T = { BT, cellPos, get pitch0() { return eye.p; }, root, lay, prepare, set, start, recenter, gyroOn, gyroOff, lookAtSeat, lookBack, look, inset, step, gest, angOf, get Rt() { return Rt; }, reset() { key0 = ''; gseen = {}; },
       // 某个座位面前的桌面坐标（d：离桌沿多远，x：往他右手边偏多少）
-      front(s, d, x) { const a = angOf(s); return { x: Math.sin(a) * (Rt - d) + Math.cos(a) * (x || 0), z: Math.cos(a) * (Rt - d) - Math.sin(a) * (x || 0) }; }, debug: { cards, seats, cam, project, gests } };
+      front(s, d, x) { const a = angOf(s); return { x: Math.sin(a) * (Rt - d) + Math.cos(a) * (x || 0), z: Math.cos(a) * (Rt - d) - Math.sin(a) * (x || 0) }; }, debug: { cards, pieces, seats, scene, R, get bd() { return bd; }, cam, project, gests } };
     return T;
   }
 

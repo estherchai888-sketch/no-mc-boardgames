@@ -126,6 +126,7 @@
       v.options = SIZES.map(n => ({ id: 'z' + n, label: n + '路' + (n === 9 ? '（推荐新手）' : n === 19 ? '（标准）' : '') }));
       return v;
     }
+    v.fp = { side: [st.black, 1 - st.black], cur: st.cur, last: st.last, caps: [st.caps[st.black], st.caps[1 - st.black]], k: ph.key, agree: st.agree };
     const sc = ph.key === 'score' || st.over ? score(st.bd, st.N, st.dead) : null;
     const turnTxt = st.over ? '' : ph.key === 'score' ? '　{y:点目中}' : me && s === st.cur ? '　{glow:▶ 轮到你}' : '　⏳对手思考中…';
     v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' 提' + st.caps[st.black] + '　' + CE[2] + NMC.seatShort(1 - st.black) + ' 提' + st.caps[1 - st.black] + '　第' + (st.moves + 1) + '手' + turnTxt, w: st.N, h: st.N, style: 'go wq' + (st.N >= 19 ? ' n19' : st.N >= 13 ? ' n13' : '') + (!st.over && ph.key === 'turn' && s !== st.cur ? ' wait' : ''), cells: cells(st, sc) }];

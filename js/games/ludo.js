@@ -101,6 +101,7 @@
     const ph = st.phase, my = ph.key === 'turn' && s === st.cur && !st.over;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
     const { cl, tx } = cells(st);
+    v.fp = { col: st.col, cur: st.cur, step: st.step, roll: st.roll || null, planes: st.pl.map((ps, o) => ps.map((p, k) => ({ p, at: cellOf(st.col[o], p, k), done: p >= GOAL, home: p < 0 }))), base: cells(Object.assign({}, st, { pl: [], last: null })).cl };
     const dieTxt = st.die ? '🎲' + st.die : '';
     v.boards = [{ label: st.col.map((c, t) => CE[c] + (t === st.cur && !st.over ? '{b:' + NMC.seatShort(t) + '}' : NMC.seatShort(t)) + ' ' + doneCnt(st, t) + '/4').join('　') + (dieTxt && st.step === 'move' ? '　' + dieTxt : ''), w: 15, h: 15, style: 'aero', cells: cl, text: tx }];
     if (st.over) return v;
@@ -133,7 +134,7 @@
     if (st.step === 'roll') {
       if (id !== 'roll') return '先掷骰子';
       const d = R.int(6) + 1;
-      st.die = d;
+      st.die = d; st.roll = { s, d, id: ((st.roll && st.roll.id) || 0) + 1 };
       if (d === 6) st.sixes++;
       if (st.sixes >= 3) { NMC.pub(st, NMC.seatShort(s) + ' 🎲6，{y:连续第三个6作废}，换下一位'); nextTurn(st); return null; }
       const ms = movable(st, s);

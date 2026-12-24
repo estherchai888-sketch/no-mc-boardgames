@@ -65,6 +65,7 @@
     const ph = st.phase, k = ph.key;
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '', compact: true };
     v.table = [...Array(st.n).keys()].map(t => ({ player: t, out: !st.alive[t], label: st.alive[t] ? (k === 'vote' || k === 'n1' || k === 'n2' ? (ph.acts[t] ? '{g:✓}' : '…') : '') : '{r:出局}' }));
+    v.fp = { k, alive: st.alive.slice(), votes: st.vt || null };
     if (s < 0 || s >= st.n) return v;
     const r = roleOf(st, s);
     v.cards = [{ k: r, name: CN[r], open: false }];
@@ -202,6 +203,7 @@
     }
     if (k === 'day') return NMC.newPhase(st, 'vote', { label: '第' + st.day + '天 · 投票', seconds: 60, endEarly: 'all' });
     if (k === 'vote') {
+      st.vt = { id: st.phaseId, v: [...Array(st.n).keys()].map(s => (st.alive[s] && pick(s) && pick(s) !== 'none' ? +pick(s).slice(1) : null)) };
       const tally = {};
       alive(st).forEach(s => { const p = pick(s); if (p && p !== 'none') { const t = +p.slice(1); tally[t] = (tally[t] || 0) + 1; } });
       NMC.pub(st, '投票：' + alive(st).map(s => NMC.seatShort(s) + '→' + (pick(s) && pick(s) !== 'none' ? NMC.seatShort(+pick(s).slice(1)) : '弃')).join('　'));

@@ -46,6 +46,7 @@
     v.cards = me.know.map((c, i) => ({ k: c === '?' ? 'unknown' : c, name: CN[c], big: c === '?' ? '?' : undefined, sub: ph.key === 'deal' ? '你的牌' : i < me.idx ? '已翻' : i === me.idx ? '当前' : '备用', dead: i < me.idx }));
     v.table = [{ parts: [{ label: '已翻开', hl: true, group: true, cards: [].concat(...st.seats.map(p => p.revealed.map(c => ({ k: c, name: CN[c] })))) }, { label: '底牌', cards: [{ back: true }, { back: true }] }] }].concat([0, 1, 2].filter(t => t !== s).map(t => ({ player: t, out: !st.seats[t].alive, label: st.seats[t].alive ? '' : '出局', cards: st.seats[t].cards.map((c, i) => (i < st.seats[t].idx ? { k: st.seats[t].revealed[i], name: CN[st.seats[t].revealed[i]], dead: true } : { back: true })) }))
       );
+    v.fp = { k: ph.key, alive: st.seats.map(p => p.alive), votes: st.vt || null };
     if (st.over) return v;
     if (ph.key === 'deal') {
       const [a, b] = me.cards;
@@ -185,6 +186,7 @@
     }
     if (ph.key === 'day') { NMC.newPhase(st, 'vote', { label: '第' + st.day + '天 · 投票', seconds: 30, endEarly: 'all' }); return; }
     if (ph.key === 'vote') {
+      st.vt = { id: st.phaseId, v: [0, 1, 2].map(s => (st.seats[s].alive ? pickOf(st, s) : null)) };
       const tally = {}; const parts = [];
       alive(st).forEach(s => {
         const t = pickOf(st, s);

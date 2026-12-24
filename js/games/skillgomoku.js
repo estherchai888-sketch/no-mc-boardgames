@@ -82,6 +82,7 @@
     const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
     const bl = st.black, wh = 1 - st.black;
     const arm = my ? st.arm : null, tg = arm ? targets(st, s, arm) : [];
+    v.fp = { side: [bl, wh], cur: st.cur, last: st.last, en: [st.en[bl], st.en[wh]], frozen: st.frozen };
     v.boards = [{ label: CE[1] + NMC.seatShort(bl) + ' ⚡{b:' + st.en[bl] + '}' + (st.frozen === bl ? '❄️' : '') + '　' + CE[2] + NMC.seatShort(wh) + ' ⚡{b:' + st.en[wh] + '}' + (st.frozen === wh ? '❄️' : '') + '　· 第' + (st.moves + 1) + '手', w: N, h: N, style: 'go sg',
       cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : c === 3 ? 'rk' : '') + (st.sh[i] ? ' sh' : '') + (i === st.last ? ' last' : '') + (st.line.includes(i) ? ' win' : '') + (st.fx.includes(i) ? ' fx' : '') + (arm && STONE_T[arm] && tg.includes(i) ? ' tgt' : '')) }];
     if (st.over) return v;

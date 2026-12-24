@@ -27,6 +27,7 @@
   G.view = function (st, s) {
     const ph = st.phase;
     const v = { title: ph.label, info: ['你的初始牌：' + CN[st.orig[s]]], options: [], pick: 1, canAct: false, locked: ph.acts[s] !== undefined, selected: ph.acts[s] || null, hint: '' };
+    v.fp = { k: ph.key, alive: [true, true, true], votes: null };
     v.cards = [{ k: st.orig[s], name: CN[st.orig[s]], sub: '初始牌' }];
     (st.priv[s] || []).forEach(x => v.info.push(x));
     v.table = [{ label: '中央3张', cards: [0, 1, 2].map(() => ({ back: true })) }].concat([0, 1, 2].map(t => ({ player: t, label: '', cards: [{ back: true }] })));
