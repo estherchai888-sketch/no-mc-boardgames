@@ -44,7 +44,7 @@
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的身份。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }
     if (ph.key === 'qa') {
-      v.hint = NMC.seatName(st, st.asker) + ' 选一人当面提问一个关于地点的问题，对方回答后由对方继续提问。';
+      v.hint = NMC.seatName(st, st.asker) + ' 选一人提问一个关于地点的问题，对方回答后由对方继续提问。';
       v.canAct = s === st.asker;
       v.options = [0, 1, 2].filter(t => t !== s).map(t => ({ id: 's' + t, label: '我问 ' + NMC.seatName(st, t) }));
       if (s !== st.asker) v.options = [];
@@ -141,7 +141,7 @@
     if (st.over) return v;
     if (ph.key === 'deal') { v.hint = '记住你的身份。'; v.options = [{ id: 'ok', label: '我记住了' }]; v.canAct = true; return v; }
     if (ph.key === 'qa') {
-      v.hint = NMC.seatName(st, st.asker) + ' 当面问对方一个关于地点的问题，对方回答后点“问完了”。';
+      v.hint = NMC.seatName(st, st.asker) + ' 问对方一个关于地点的问题，对方回答后点“问完了”。';
       v.canAct = s === st.asker;
       v.options = s === st.asker ? [{ id: 'next', label: '问完了' }] : [];
       return v;
