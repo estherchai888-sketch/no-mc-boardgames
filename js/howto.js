@@ -1,5 +1,7 @@
-// 新手操作指南：第一次打开主页、第一次进入每款游戏时自动弹出，一页一个动作，随时可以跳过；主页右上角「❓ 指南」可以回顾。
+// 主持人“星光”：打招呼、自我介绍、带新玩家认识网站。
+// 操作指南由她来讲：第一次打开主页、第一次进入每款游戏时自动弹出，一页一个动作，随时可以跳过；主页右上角「❓ 指南」可以回顾。
 // 这里只教“手怎么动”，完整规则在 js/guide.js。看过没有记在这台手机上（localStorage 的 nmc_howto）。
+// 星光说的话 = 气泡里的字，用主持人的录音念。改了文字要补录（tools/voice/build.js），否则会退回系统朗读。
 (function (root) {
   const NMC = root.NMC;
 
@@ -8,12 +10,13 @@
   const LOOK = ['look', '转动手机看四周', '手机往上抬，看到对面的人；左右转，看到两边的人；放平就回到自己的牌。也可以{y:用手指在空白处拖动}。看歪了点 🎯 回正，⋯ 里能换成平面界面。'];
   const fire = (a, b) => ['person', a, b];
   const HOME = [
+    ['hello', '你好呀，我是星光', '我是这里的主持人。发牌、计时、算分都交给我，你只管玩。第一次来吧？{y:我带你转一圈}。'],
     ['pick', '点一张牌选游戏', '上面的标签切换分类，点一张牌看介绍、开始玩。先在上面填个昵称。'],
     ['room', '叫朋友一起玩', '开房间后，把{y:4位房间码}或链接发给朋友，朋友填好昵称和房间码点“加入”。人不够可以加机器人补位，也可以选“单人测试”自己练手。'],
     ['full', '往上滑，进入全屏', '手指按住屏幕往上滑一下，浏览器的边框就会藏起来。现在就可以试试。想退出，用手机的返回手势。'],
-    ['help', '忘了怎么玩？', '每款游戏第一次进去都有几页指南，可以跳过。想再看，点主页右上角的{y:“❓ 指南”}。'],
+    ['help', '忘了怎么玩？', '每进一款新游戏，我都会先教你怎么操作，会玩了就跳过。想再听一遍，点主页右上角的{y:“❓ 指南”}找我。'],
   ];
-  const JOIN = [['join', '朋友在房间里等你', '房间码已经填好了。在上面{y:填个昵称}，再点“加入”就行。'], HOME[2], HOME[3]];
+  const JOIN = [['hello', '你好呀，我是星光', '我是这里的主持人。你的朋友已经开好房间了，{y:我带你进去}。'], ['join', '朋友在房间里等你', '房间码已经填好了。在上面{y:填个昵称}，再点“加入”就行。'], HOME[3], HOME[4]];
 
   const G = {
     // 推理
@@ -78,7 +81,7 @@
     // 棋类
     go: { goal: '围出比对方更大的地盘。', look: 1, c: [
       ['stone', '点两次才落子', '点一个空位选中，{y:再点一次}才落子，不怕手滑。大棋盘可以点“🔍 凑近看”。'],
-      ['stop', '没地方下了就停一手', '双方连续停一手就进入点目。网页会标出死子，两边都同意后自动数子。新手先选9路棋盘。']] },
+      ['stop', '没地方下了就停一手', '双方连续停一手就进入点目。我会标出死子，两边都同意后替你们数子。新手先选9路棋盘。']] },
     xiangqi: { goal: '将死对方的将（帅）就赢。', look: 1, c: [
       ['piece', '点棋子，再点两次目标', '点自己的棋子，能走的位置会亮出来。点目标选中，{y:再点一次}才走。拿错了，直接点另一颗。']] },
     chess: { goal: '将死对方的王就赢。', look: 1, c: [
@@ -101,7 +104,7 @@
       ['draw', '轮到你画', '先从三个词里选一个，再用手指画。可以换颜色、换粗细、撤销。{r:不能写字}。'],
       ['type', '别人画，你来猜', '看着画，在下面打字，点“猜！”。猜多少次都行，越早猜中分越高。']] },
     forget: { goal: '听主持人念词，把那个字写出来。', c: [
-      ['hear', '先把音量调大', '屏幕上不显示字，{y:只能听}。没听清就点“🔊 再念”，念多少遍都行。'],
+      ['hear', '先把音量调大', '屏幕上不显示字，{y:只能听}。没听清就点“🔊 再念”，念多少遍都行。开局前会先试一次声音，选对我念的号码就好。'],
       ['draw', '用手指写字', '在米字格里写，写好点“写好了”。笔顺不对也没关系。{r:切出网页会自动交卷}。觉得判错了可以申诉。']] },
     relay: { goal: '一个词，画一次、猜一次，看它最后变成什么。', c: [
       ['type', '先写一个词', '自己想，或者从推荐里选。它会传给别人去画。'],
@@ -110,13 +113,31 @@
       ['draw', '每次只画一笔', '手指{y:不离开屏幕}算一笔。不满意可以重画，只留最后一笔，然后交上去。'],
       ['vote', '画完投票抓鬼', '先在 💬 里讨论，再投票。鬼被抓到以后，还有一次机会猜题目翻盘。']] },
   };
-  NMC.HOWTO = { HOME, JOIN, LOOK, G };
+  const INTRO = '我是星光，这一局由我来主持。';
+  const HI = {
+    met: ['你好，我是星光，以后由我来当主持人。忘了怎么玩，就点右上角的“❓ 指南”找我。'],
+    home: ['又见面啦，我是星光。今天想玩什么？', '欢迎回来，我是星光。挑一款吧，我来主持。'],
+    game: ['我是星光，这一局由我来主持。人到齐了就开始吧。', '又见面啦，还是星光来主持。准备好了就开始吧。'],
+  };
+  // 气泡里的字 -> 说得出口的句子（一句一条）：图标换成说法，数字换成中文，只留汉字和停顿
+  const ICON = { '💬': '聊天按钮', '🎯': '靶子按钮', '⋯': '三个点的按钮', '＋': '加号', '－': '减号' };
+  function spoken(text) {
+    const N = NMC.narrate;
+    const t = text.replace(/\{[a-z]+:/g, '').replace(/[{}“”]/g, '').replace(/💬|🎯|⋯|＋|－/g, x => ICON[x])
+      .replace(/2(?=[个张人栋位颗])/g, '两').replace(/\d+/g, x => N.cnInt(+x)).replace(/[（：、；]/g, '，').replace(/）(?=[，。！？])/g, '').replace(/）/g, '，').replace(/……/g, '，')
+      .replace(/[^\p{Script=Han}，。！？]/gu, '').replace(/，+/g, '，').replace(/，(?=[。！？])/g, '');
+    return t.match(/[^。！？]+[。！？]?/g).map(x => x.replace(/^，/, '')).map(x => (/[。！？]$/.test(x) ? x : x + '。'));
+  }
+  const pageSay = c => (c[0] === 'hello' ? spoken(c[1] + '。' + c[2]) : spoken(c[2]));
+  const goalSay = g => spoken(INTRO + g.goal);
+  const allLines = () => [...HOME, ...JOIN, LOOK, ...Object.values(G).flatMap(g => g.c)].flatMap(pageSay).concat(Object.values(G).flatMap(goalSay), Object.values(HI).flat().flatMap(spoken));
+  NMC.HOWTO = { HOME, JOIN, LOOK, G, HI, allLines };
   if (typeof document === 'undefined') return;
 
   // ---------- 示意图：全部是形状和小动画 ----------
   const Y = '#ffd166', B = '#6aa8ff', P = '#26305a', L = '#d9b45a';
   const phone = (x, y, w, hh, inner, cls) => `<g class="${cls || ''}"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="9" fill="#0b1024" stroke="${L}" stroke-width="2.5"/>${inner || ''}</g>`;
-  const card = (x, y, c, t, cls, w, hh) => { w = w || 34; hh = hh || 48; return `<g class="${cls || ''}"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="${c}" stroke="#fff3d6" stroke-width="2"/>${t ? `<text x="${x + w / 2}" y="${y + hh / 2 + 7}" font-size="20">${t}</text>` : ''}</g>`; };
+  const card = (x, y, c, t, cls, w, hh) => { w = w || 34; hh = hh || 48; return `<g class="${cls || ''}"><rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="5" fill="${c}" stroke="#fff3d6" stroke-width="2"/>${t ? `<text x="${x + w / 2}" y="${y + hh / 2 + 7}" font-size="20" fill="#fff">${t}</text>` : ''}</g>`; };
   const tx = (x, y, s, t, cls, f) => `<text x="${x}" y="${y}" font-size="${s}" class="${cls || ''}" fill="${f || '#fff'}">${t}</text>`;
   const finger = (x, y, cls) => `<g class="hf ${cls || 'tapf'}"><circle class="rp" cx="${x}" cy="${y}" r="11"/><text x="${x + 3}" y="${y + 25}" font-size="28">👆</text></g>`;
   const face = (x, y, e, cls) => `<g class="${cls || ''}"><circle cx="${x}" cy="${y}" r="17" fill="${P}" stroke="${L}" stroke-width="2"/><text x="${x}" y="${y + 7}" font-size="20">${e}</text></g>`;
@@ -124,7 +145,13 @@
   const btn = (x, y, w, t, on, cls) => `<g class="${cls || ''}"><rect x="${x}" y="${y}" width="${w}" height="28" rx="8" fill="${on ? Y : P}" stroke="${L}" stroke-opacity=".6"/>${tx(x + w / 2, y + 19, 13, t, '', on ? '#2a1d08' : '#fff')}</g>`;
   const grid = (x, y, n, s) => { let o = `<rect x="${x - 10}" y="${y - 10}" width="${(n - 1) * s + 20}" height="${(n - 1) * s + 20}" rx="6" fill="#d9b26f"/>`; for (let i = 0; i < n; i++) o += `<path d="M${x} ${y + i * s}h${(n - 1) * s}M${x + i * s} ${y}v${(n - 1) * s}" stroke="#6b4f22" stroke-width="1.2"/>`; return o; };
   const PEN = 'M78 100 C70 50 110 36 122 66 S170 104 166 52';
+  // 星光：深蓝长发、头上别一颗星星；说话时嘴会动，平时眨眼
+  const star = (x, y, r, f) => { let p = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .46 : r; p += (x + Math.cos(a) * q).toFixed(1) + ',' + (y + Math.sin(a) * q).toFixed(1) + ' '; } return `<polygon points="${p}" fill="${f}" stroke="${f}" stroke-width="${r / 5}" stroke-linejoin="round"/>`; };
+  const XG = `<path d="M22 112V54a38 40 0 0 1 76 0v58z" fill="#3b3f8f"/><path d="M28 112q2-22 24-24h16q22 2 24 24z" fill="#1b2050"/><path d="M48 88h24l-12 14z" fill="${Y}"/><rect x="53" y="78" width="14" height="14" rx="6" fill="#f3c9a8"/><ellipse cx="60" cy="60" rx="27" ry="28" fill="#ffe0c6"/>`
+    + `<path d="M31 62q-3-36 29-37q32 1 29 37q-5-18-18-23q-6 9-22 10q-13 1-18 13z" fill="#4d52ad"/><g class="eye"><ellipse cx="49" cy="64" rx="4" ry="5.5" fill="#23264f"/><ellipse cx="71" cy="64" rx="4" ry="5.5" fill="#23264f"/><circle cx="50.5" cy="62" r="1.5" fill="#fff"/><circle cx="72.5" cy="62" r="1.5" fill="#fff"/></g>`
+    + `<circle cx="42" cy="73" r="4.5" fill="#ff9d9d" opacity=".55"/><circle cx="78" cy="73" r="4.5" fill="#ff9d9d" opacity=".55"/><path d="M54 74q6 6 12 0" fill="none" stroke="#a8433f" stroke-width="2.4" stroke-linecap="round" class="mshut"/><ellipse cx="60" cy="76" rx="5" ry="4.5" fill="#a8433f" class="mopen"/><g class="hstar">${star(86, 32, 12, Y)}</g>`;
   const SC = {
+    hello: () => `<g class="blink">${star(26, 34, 8, Y)}${star(212, 26, 6, '#cfd8ff')}${star(222, 96, 9, Y)}${star(18, 108, 6, '#cfd8ff')}</g><g transform="translate(48 -4) scale(1.28)">${XG}</g><g class="wave"><text x="206" y="146" font-size="34">👋</text></g>`,
     pick: () => btn(28, 8, 56, '推理', 1) + btn(92, 8, 56, '策略') + btn(156, 8, 56, '身份') + card(46, 52, '#2f6fd6', '🔢', '', 42, 62) + card(99, 52, '#c0392b', '🐺', 'lift', 42, 62) + card(152, 52, '#2e9d5a', '💎', '', 42, 62) + finger(120, 104),
     room: () => phone(24, 22, 56, 104, tx(52, 66, 11, '房间码', '', '#cfc5a5') + tx(52, 88, 16, 'K7QM', '', Y)) + phone(160, 22, 56, 104, tx(188, 62, 22, '🦊') + btn(166, 80, 44, '加入', 1, 'pulse')) + `<g class="fly"><rect x="84" y="62" width="40" height="22" rx="7" fill="${Y}"/>${tx(104, 78, 13, 'K7QM', '', '#2a1d08')}</g>`,
     join: () => phone(76, 6, 88, 138, tx(120, 34, 13, '星夜桌游馆', '', Y) + `<rect x="84" y="46" width="72" height="22" rx="6" fill="#11131a" stroke="${L}"/>` + tx(120, 62, 12, '你的昵称', 'blink') + `<rect x="84" y="74" width="72" height="22" rx="6" fill="#11131a" stroke="#555"/>` + tx(120, 90, 13, 'K7QM', '', Y) + btn(84, 102, 72, '加入', 1, 'pulse')) + finger(142, 116),
@@ -171,12 +198,17 @@
   .htopg.in { animation:htoin .28s ease both; }
   @keyframes htoin { from { opacity:0; transform:translateX(calc(24px * var(--dir,1))); } }
   .htoart { flex:none; width:100%; max-width:360px; } .htoart > svg { display:block; width:100%; height:auto; } .htoart.ic > svg { width:110px; height:110px; margin:0 auto; }
-  .htotx h2 { margin:0 0 8px; font-size:23px; color:#fff3d6; } .htotx p { margin:0 auto; max-width:23em; font-size:17px; line-height:1.65; } .htotx .dim { margin-top:10px; }
+  .htotx { width:100%; } .htosay { display:flex; align-items:flex-end; gap:6px; text-align:left; } .htoface { flex:none; width:78px; padding:0; border:0; min-height:0; background:none !important; } .htoface svg { display:block; width:100%; }
+  .htobub { position:relative; flex:1; min-width:0; background:#fff6dc; color:#2a1d08; border-radius:16px 16px 16px 4px; padding:12px 14px; box-shadow:0 6px 20px rgba(0,0,0,.35); } .htobub .fx-y { color:#a4480a; font-weight:800; } .htobub .fx-r { color:#b3202c; } .htobub .key { color:inherit; } .htobub :is(.fx-g,.fx-b) { color:inherit; }
+  .hto :is(.mopen), .htohi .mopen { opacity:0; } .talk .mopen { animation:hmo .32s linear infinite; } .talk .mshut { opacity:0; } @keyframes hmo { 0%,100% { opacity:1; transform:scaleY(1); } 50% { opacity:1; transform:scaleY(.25); } }
+  .xgs .eye { animation:heye 4s linear infinite; } @keyframes heye { 0%,94%,100% { transform:none; } 97% { transform:scaleY(.1); } } .xgs .hstar { animation:hpul 1.8s ease-in-out infinite; } .xgs svg * { transform-box:fill-box; transform-origin:center; } .hto .wave { animation:hshk .7s linear infinite; }
+  .htohi { position:fixed; left:0; right:0; margin:0 auto; top:calc(8px + env(safe-area-inset-top)); width:min(94vw,440px); z-index:75; display:flex; align-items:flex-end; gap:4px; font-size:15px; line-height:1.5; animation:htoin .3s ease both; } .htohi .htoface { width:60px; } .htohi .htobub { padding:9px 12px; }
+  .htotx h2 { margin:0 0 4px; font-size:19px; color:#7a3b06; } .htotx p { margin:0; font-size:16.5px; line-height:1.6; } .htotx .dim { margin-top:8px; color:#6b5a36; font-size:13px; }
   .htodots { flex:none; display:flex; justify-content:center; gap:7px; padding:10px 0; } .htodots i { width:8px; height:8px; border-radius:50%; background:#3a4678; } .htodots i.on { width:22px; border-radius:5px; background:#d9b45a; }
   .htonav { flex:none; display:flex; gap:10px; } .htonav button { flex:1; padding:13px; font-size:17px; } .htonav button.pri { flex:2; }
   .htols { flex:1 1 0; min-height:0; overflow-y:auto; padding-top:8px; } .htols h3 { margin:14px 0 6px; font-size:14px; color:#d9b45a; } .htols > button { width:100%; }
   .htogr { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; } .htogr button { display:flex; flex-direction:column; align-items:center; gap:5px; padding:9px 4px; font-size:14px; line-height:1.2; }
-  .htoart svg text { text-anchor:middle; font-weight:700; fill:#fff; } .htoart svg text[fill] { fill:attr(fill); }
+  .htoart svg text { text-anchor:middle; font-weight:700; }
   .htoart .hf text { font-weight:400; } .htoart .rp { fill:rgba(255,209,102,.45); opacity:0; }
   .htoart svg * { transform-box:fill-box; transform-origin:center; }
   .hto .tapf { animation:htap 1.8s ease-in-out infinite; } .hto .tapf .rp { animation:hrp 1.8s ease-out infinite; }
@@ -211,9 +243,9 @@
   @container (min-aspect-ratio: 5/4) {
     .htoin { max-width:900px; padding-top:calc(6px + env(safe-area-inset-top)); padding-bottom:calc(8px + env(safe-area-inset-bottom)); padding-left:calc(16px + env(safe-area-inset-left)); padding-right:calc(16px + env(safe-area-inset-right)); }
     .htopg { flex-direction:row; justify-content:center; gap:26px; text-align:left; } .htoart { width:min(42cqw, 88cqh); flex:none; } .htoart.ic { width:120px; } .htotx { flex:0 1 25em; }
-    .htotx h2 { font-size:20px; margin-bottom:4px; } .htotx p { font-size:15px; line-height:1.55; margin:0; } .htodots { padding:5px 0; } .htonav { max-width:460px; width:100%; margin:0 auto; } .htonav button { padding:8px; font-size:15px; }
+    .htotx h2 { font-size:17px; margin-bottom:2px; } .htotx p { font-size:15px; line-height:1.5; } .htoface { width:62px; } .htodots { padding:5px 0; } .htonav { max-width:460px; width:100%; margin:0 auto; } .htonav button { padding:8px; font-size:15px; }
   }
-  @container (max-width: 340px) { .htotx h2 { font-size:20px; } .htotx p { font-size:15px; } }
+  @container (max-width: 340px) { .htotx h2 { font-size:17px; } .htotx p { font-size:15px; } .htoface { width:60px; } }
   @media (prefers-reduced-motion: reduce) { .hto .flipc .bk { display:none; } }
   `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -227,7 +259,7 @@
     if (M) return M;
     M = U().LS.get(KEY, null);
     if (!M || typeof M !== 'object') { // 加这个功能之前就玩过的人：主页和玩过的游戏都算看过，不打扰
-      M = { home: U().LS.get('nmc_name', '') ? 1 : 0, g: {} };
+      M = { home: U().LS.get('nmc_name', '') ? 1 : 0, g: {} }; // met：见过星光没有
       const hist = U().LS.get('nmc_history', []);
       if (Array.isArray(hist)) hist.forEach(x => { if (x && x.game) M.g[baseId(x.game)] = 1; });
       save();
@@ -238,6 +270,14 @@
   const save = () => U().LS.set(KEY, M);
 
   // ---------- 翻页 ----------
+  const talk = lines => { if (NMC.sound) NMC.sound.talk(lines); };
+  const hush = () => { if (NMC.sound) NMC.sound.hush(); };
+  function face(onTap) { // 点一下星光，她再说一遍
+    const b = U().h('button', { class: 'htoface xgs', title: '点一下，再听一遍', 'aria-label': '再听一遍', onclick: onTap }); b.innerHTML = '<svg viewBox="16 14 88 98">' + XG + '</svg>'; return b;
+  }
+  let mouth = 0; // 字还在往外冒，或者声音还在响：嘴就动着
+  setInterval(() => { const on = Date.now() < mouth || !!(NMC.sound && NMC.sound.talking); document.querySelectorAll('.hto, .htohi').forEach(e => e.classList.toggle('talk', on)); }, 150);
+  const plainLen = t => t.replace(/\{[a-z]+:|\}/g, '').length;
   const opened = () => document.querySelector('.hto');
   function art(k) {
     const el = U().h('div', { class: 'htoart', 'aria-hidden': 'true' });
@@ -251,19 +291,21 @@
     let i = 0;
     const pg = h('div', { class: 'htopg' }), dots = h('div', { class: 'htodots' }, pages.length > 1 ? pages.map(() => h('i')) : null);
     const prev = h('button', { text: '上一页', onclick: () => go(-1) }), next = h('button', { class: 'pri', onclick: () => go(1) });
-    const end = () => { ov.remove(); if (o.onEnd) o.onEnd(); };
+    const end = () => { ov.remove(); hush(); if (o.onEnd) o.onEnd(); };
+    const speak = () => { mouth = Date.now() + plainLen(pages[i].text) * 28; if (!o.quiet) talk(pages[i].say); };
     const go = d => { if (i + d >= pages.length) return end(); if (i + d < 0) return; i += d; draw(d); };
     function draw(d) {
       const p = pages[i];
       pg.replaceChildren(p.icon ? h('div', { class: 'htoart ic' }, NMC.art(p.icon, 110)) : art(p.art),
-        h('div', { class: 'htotx' }, h('h2', { text: p.title }), h('p', null, rt(p.text)), p.note ? h('div', { class: 'dim', text: p.note }) : null));
+        h('div', { class: 'htotx' }, h('div', { class: 'htosay' }, face(speak), h('div', { class: 'htobub' }, h('h2', { text: p.title }), h('p', null, rt(p.text, true)), p.note ? h('div', { class: 'dim', text: p.note }) : null))));
       pg.scrollTop = 0; pg.style.setProperty('--dir', d); pg.classList.remove('in'); void pg.offsetWidth; pg.classList.add('in');
       [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
       prev.style.visibility = i ? '' : 'hidden';
       next.textContent = i < pages.length - 1 ? '下一页' : o.done || '知道了';
+      speak();
     }
     const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'htoin' },
-      h('div', { class: 'htotop' }, h('b', { text: title }), h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
+      h('div', { class: 'htotop' }, h('b', { text: title }), NMC.sound && !o.quiet ? NMC.sound.toggleBtn('htoskip') : null, h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
     // 左右滑翻页（整页转了90度时方向跟着换）；往上滑留给全屏
     let t0 = null;
     pg.addEventListener('touchstart', e => { t0 = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
@@ -276,18 +318,18 @@
     document.body.appendChild(ov);
     draw(1);
   }
-  const conv = c => ({ art: c[0], title: c[1], text: c[2] });
+  const conv = c => ({ art: c[0], title: c[1], text: c[2], say: pageSay(c) });
 
   function playHome(o) {
-    play('新手指南', (o.link ? JOIN : HOME).map(conv), { done: o.link ? '去填昵称' : '开始玩', back: o.back, onEnd: () => { mem().home = 1; save(); if (o.onEnd) o.onEnd(); } });
+    play('星光带你逛一圈', (o.link ? JOIN : HOME).map(conv), { done: o.link ? '去填昵称' : '开始玩', back: o.back, onEnd: () => { mem().home = mem().met = 1; save(); if (o.onEnd) o.onEnd(); } });
   }
   function gameName(id) { const q = NMC.QUICK && NMC.QUICK[id]; return q ? q.name : NMC.games[id].name.replace(/（.*/, ''); }
   function playGame(id, o) {
     const g = G[id]; if (!g) return;
     const skipLook = o.auto && mem().look; // 看四周的办法每桌都一样，自动弹出时只教一次
-    const pages = [{ icon: NMC.GUIDE[id] && NMC.GUIDE[id].icon, title: gameName(id), text: g.goal }].concat(g.c.map(conv), g.look && !skipLook ? [conv(LOOK)] : []);
+    const pages = [{ icon: NMC.GUIDE[id] && NMC.GUIDE[id].icon, title: gameName(id), text: INTRO + g.goal, say: goalSay(g) }].concat(g.c.map(conv), g.look && !skipLook ? [conv(LOOK)] : []);
     pages[pages.length - 1].note = '完整规则在对局里随时能看，点“规则”、📖 或 ⋯。';
-    play(gameName(id) + ' · 操作指南', pages, { back: o.back, onEnd: () => { const m = mem(); m.g[id] = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
+    play(gameName(id) + ' · 操作指南', pages, { back: o.back, quiet: o.quiet, onEnd: () => { const m = mem(); m.g[id] = m.met = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
   }
 
   // ---------- 回顾 ----------
@@ -297,20 +339,44 @@
     const again = () => { const l = opened(), y = l ? l.querySelector('.htols').scrollTop : 0; return () => list(cats, y); };
     const box = h('div', { class: 'htols' }, h('button', { class: 'pri', text: '🏠 主页怎么用', onclick: () => playHome({ back: true, onEnd: again() }) }),
       cats.map(c => [h('h3', { text: c[0] }), h('div', { class: 'htogr' }, c[1].filter(id => G[id]).map(id => h('button', { 'data-id': id, onclick: () => playGame(id, { back: true, onEnd: again() }) }, NMC.art(NMC.GUIDE[id].icon, 40), h('span', { text: gameName(id) }))))]));
-    const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': '操作指南' }, h('div', { class: 'htoin' }, h('div', { class: 'htotop' }, h('b', { text: '❓ 操作指南' }), h('button', { class: 'htoskip', text: '关闭', onclick: () => ov.remove() })), box));
+    const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': '操作指南' }, h('div', { class: 'htoin' }, h('div', { class: 'htotop' }, h('b', { text: '🌟 想听星光讲哪个？' }), h('button', { class: 'htoskip', text: '关闭', onclick: () => ov.remove() })), box));
     document.body.appendChild(ov);
     if (top) box.scrollTop = top;
   }
 
+  // ---------- 打招呼 ----------
+  // 不挡操作的小气泡，几秒后自己收起，点一下马上收起
+  function hi(k, ms) {
+    if (opened()) return;
+    bye();
+    const { h, rt } = U(), t = HI[k][Math.floor(Math.random() * HI[k].length)], name = U().LS.get('nmc_name', '');
+    const text = (name ? name.replace(/[{}]/g, '') + '，' : '') + t;
+    const el = h('div', { class: 'htohi', role: 'status', onclick: bye }, face(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
+    document.body.appendChild(el); mouth = Date.now() + plainLen(text) * 28; talk(spoken(t));
+    el._t = setTimeout(() => { if (el.isConnected) { el.remove(); if (NMC.sound) NMC.sound.hush(true); } }, ms);
+  }
+  function bye() { const e = document.querySelector('.htohi'); if (e) { clearTimeout(e._t); e.remove(); hush(); } }
+
+  let greeted = false, room = null; // 这次打开网页打过招呼没有；正在哪款游戏的房间里
   NMC.howto = {
-    // 主页打开时：第一次来的人弹出主页指南。link：是从朋友的房间链接进来的
-    home(link) { if (!mem().home && !opened()) playHome({ link }); },
-    // 进入某款游戏的房间或设置页时（还没开局，不占对局时间）：第一次玩就弹出
-    game(id0) { const id = baseId(id0); if (G[id] && !mem().g[id] && !opened()) playGame(id, { auto: true }); },
-    // 还在看指南，房主就开局了：提醒一声，不强行关掉
-    live() { const o = opened(); if (o && !o.querySelector('.htolive')) o.querySelector('.htotop').after(U().h('div', { class: 'htolive', text: '已经开局了，可以跳过，之后再回主页看' })); },
-    close() { const o = opened(); if (o) o.remove(); },
-    show: id => playGame(baseId(id), { back: true }),
+    // 主页打开时。第一次来：星光自我介绍，带着逛一圈；来过的人：打个招呼。link：从朋友的房间链接进来
+    home(link) {
+      room = null; bye();
+      if (opened()) return;
+      if (!mem().home) return playHome({ link });
+      if (greeted) return;
+      greeted = true;
+      if (!mem().met) { mem().met = 1; save(); hi('met', 9000); } else hi('home', 5000);
+    },
+    // 进入某款游戏的房间或设置页时（还没开局，不占对局时间）：第一次玩先教操作，玩过的只打个招呼
+    game(id0) {
+      const id = baseId(id0); if (room === id) return;
+      room = id; greeted = true;
+      if (G[id] && !mem().g[id]) { bye(); if (!opened()) playGame(id, { auto: true }); } else hi('game', 5000);
+    },
+    // 开局了：招呼收起来；还在看指南的提醒一声，不强行关掉
+    live() { bye(); const o = opened(); if (o && !o.querySelector('.htolive')) { hush(); o.querySelector('.htotop').after(U().h('div', { class: 'htolive', text: '已经开局了，可以先跳过，之后在主页再听我讲' })); } },
+    show: id => playGame(baseId(id), { back: true, quiet: !!U().S.mode }), // 对局中途翻看时不出声，免得盖过主持
     has: id => !!G[baseId(id)],
     list,
   };

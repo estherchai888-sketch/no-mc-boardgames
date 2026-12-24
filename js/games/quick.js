@@ -6,7 +6,7 @@
 
   const DEALS = {
     undercover: {
-      name: '谁是卧底', min: 3, max: 8, minutes: 0, blurb: '卧底拿到的词和别人不一样，但谁都不知道自己是不是卧底。网页发词，之后大家口头描述、投票。',
+      name: '谁是卧底', min: 3, max: 8, minutes: 0, blurb: '卧底拿到的词和别人不一样，但谁都不知道自己是不是卧底。星光发词，之后大家口头描述、投票。',
       talk: '按顺序每人用一句话描述自己的词，几轮后大家口头投票，被投出的人亮明身份。卧底被投出前没被发现就算卧底赢。',
       deal(n, opt) {
         const p = NMC.drawPair(opt && opt.usedWords);

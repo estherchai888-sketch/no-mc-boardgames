@@ -107,6 +107,13 @@
   }
   const batch = (lines, o) => NMC.narrate.batch(lines, Object.assign({ plain: true }, o)); // 录音里没有昵称，只念座位号
   function speak(lines, o) { if (mode === 'all') say(batch(lines, o)); }
+  // 星光在主页和房间里说话（整句已经是口语）。浏览器还没允许出声时先记着，等玩家点第一下再说
+  let pend = null, mine = false;
+  function talk(lines) { hush(); if (mode !== 'all') return; pend = lines; if (!blocked()) flushTalk(); }
+  function flushTalk() { const l = pend; pend = null; if (l) { mine = true; say(l.map(text => ({ text, gap: 260 }))); } }
+  // 收声。soft：已经开口的让她说完，只取消还没开口的
+  function hush(soft) { pend = null; if (mine && !soft) { mine = false; stop(); } }
+  document.addEventListener('click', flushTalk);
   // iPhone 侧面的静音键会把网页声音一起关掉；听写这种必须听到的，改成按“媒体播放”出声
   const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { /* 不支持 */ } };
   function preview(text) { session('playback'); stop(); say(batch([text])); }
@@ -119,6 +126,7 @@
   function hook(p) {
     if (!p || !p.view) return;
     if (p.gameId !== 'forget') session('auto');
+    hush();
     const total = p.logTotal || (p.log ? p.log.length : 0);
     const key = (p.gameId || '') + '|' + (p.matchKey || '');
     const now = p.phase || {}; // 当前阶段
@@ -144,7 +152,7 @@
     mode = m;
     try { localStorage.setItem(KEY, mode); } catch (x) { /* 忽略 */ }
     document.querySelectorAll('[data-snd]').forEach(b => { b.textContent = ICON[mode]; b.title = TIP[mode]; });
-    if (mode !== 'all') stop();
+    if (mode !== 'all') { pend = null; stop(); }
   }
   function toggleBtn(cls) {
     const b = document.createElement('button');
@@ -158,5 +166,5 @@
     return b;
   }
 
-  NMC.sound = { bell, speak, preview, stop, hook, toggleBtn, setMode, blocked, get mode() { return mode; } };
+  NMC.sound = { talk, hush, get talking() { return busy; }, bell, speak, preview, stop, hook, toggleBtn, setMode, blocked, get mode() { return mode; } };
 })();

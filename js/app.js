@@ -163,7 +163,7 @@
       h('div', { class: 'card' }, h('h3', { text: '怎么玩' }), G.steps.map((t, i) => h('div', { class: 'step' }, h('span', { class: 'num', text: String(i + 1) }), h('div', null, rt(t))))),
       h('div', { class: 'example' }, h('b', { text: '举个例子' }), h('div', null, rt(G.example))),
       h('div', { class: 'card' }, h('h3', { text: '新手提示' }), G.tips.map(t => h('div', { class: 'tip' }, rt(t)))),
-      h('div', { class: 'card dim', text: '长按任意一张牌，可以随时查看它的功能。网页会自动发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
+      h('div', { class: 'card dim', text: '长按任意一张牌，可以随时查看它的功能。星光会替大家发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
     ];
   }
   function rulesOverlay(id) {
@@ -202,7 +202,7 @@
     } });
     const join = () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); };
     fitShow({
-      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '无需主持人的聚会桌游')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, h('button', { class: 'qbtn', text: '❓ 指南', onclick: () => NMC.howto.list(cats) }), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
+      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '主持人星光在等你开局')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, h('button', { class: 'qbtn', text: '❓ 指南', onclick: () => NMC.howto.list(cats) }), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
         h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
         h('div', { class: 'htabs' }, tabBtns),
         saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
@@ -499,6 +499,7 @@
     const g = NMC.games[gameId];
     L = { g, names, st: g.setup(names, { usedWords: LS.get('nmc_used', []) }), seatIdx: 0, stage: 'handoff', turnStart: 0, phaseId: -1, matchId: rid(10) };
     S.mode = 'local'; keepAwake();
+    NMC.howto.live();
     clearInterval(localLoop); localLoop = setInterval(localTick, 300);
     localRender();
   }
@@ -761,7 +762,7 @@
     H.st = H.g.setup(names, { usedWords: LS.get('nmc_used', []), goal: H.opts && H.opts.goal });
     H.matchId = rid(10); H.phaseId = -1; H.ver++;
     H.chat = []; H.chatSeq = 0; H.minds = []; H.bw = null;
-    keepAwake(); hostRefresh();
+    NMC.howto.live(); keepAwake(); hostRefresh();
   }
   function hostClose() {
     H.seats.forEach(x => { if (x.conn) try { x.conn.send({ t: 'full', msg: '房主已解散房间' }); } catch (e) { /* 忽略 */ } });
