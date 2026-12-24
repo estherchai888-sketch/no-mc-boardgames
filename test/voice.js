@@ -1,18 +1,23 @@
 // 主持人台词测试：随机打很多局，每条公开记录改写后必须干净可念（没有数字、符号、字母）、座位号不能变、每个字都有注音；再查一些固定句子。
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), assert = require('assert');
-const NMC = require('../js/core.js');
-require('../js/engine.js'); require('../js/words.js'); require('../js/narrate.js'); require('../js/doodles.js'); require('../js/words_draw.js');
-const dir = path.join(__dirname, '../js/games');
-fs.readdirSync(dir).sort((a, b) => (a === 'lockdown.js') - (b === 'lockdown.js')).forEach(f => require(path.join(dir, f)));
+const { NMC, play, rare, NAMES: STD } = require('../tools/voice/collect.js'); // 顺带载入全部游戏和机器人
 const g2p = require('../js/voice_g2p.js').make(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../vendor/voice/dict.json.gz')))));
-const N = NMC.narrate, R = NMC.rng;
+const N = NMC.narrate;
 const NAMES = ['小北', 'Esther', '胜利', '出局', '老周', '🐱喵', '3号', '米粒', '平安夜', 'A→B', '大壮', '可可'];
 
+// 录音覆盖率：网站自带的录音（voice/）里要有主持人会说的每个短句
+const seen = { n: 0, kinds: new Set(), miss: new Map() };
+function covered(text) {
+  N.clauses(text).forEach(c => { seen.n++; seen.kinds.add(c); if (!fs.existsSync(path.join(__dirname, '../voice', N.clipName(c)))) seen.miss.set(c, (seen.miss.get(c) || 0) + 1); });
+}
+
 function check(raw, o) {
+  const pl = N.line(raw, Object.assign({ plain: true }, o)); if (pl) covered(pl.text);
   const x = N.line(raw, o); if (!x) return 0;
   assert(!/[^\p{Script=Han}，。！？…]/u.test(x.text), '念不出的字符：' + raw + ' ⇒ ' + x.text);
   assert(/[。！？…]$/.test(x.text), '没有句尾：' + x.text);
   const seats = new Set((raw.match(/\d+(?=号)/g) || []).map(s => N.cnInt(+s)));
+  o.names.forEach((n, s) => { if (raw.includes(n)) seats.add(N.cnInt(s + 1)); }); // 有的记录只写昵称
   (x.text.match(/[一二三四五六七八九十]+(?=号(?!牌))/g) || []).forEach(s => assert(seats.has(s) || s === '三', '座位号变了：' + raw + ' ⇒ ' + x.text));
   const han = [...x.text].filter(c => /\p{Script=Han}/u.test(c)).length, ph = g2p.phones(x.text).filter(p => /\d$/.test(p)).length;
   assert.strictEqual(ph, han, '有字没有注音：' + x.text);
@@ -20,20 +25,20 @@ function check(raw, o) {
 }
 let lines = 0;
 for (const g of Object.values(NMC.games)) {
-  const end = Date.now() + 500;
-  for (let i = 0; i < 25 && Date.now() < end; i++) {
-    const n = g.min + R.int(g.max - g.min + 1), names = NAMES.slice(0, n), st = g.setup(names, {});
-    for (let k = 0; !st.over && k < 2500; k++) {
-      const s = R.int(n), v = g.view(st, s), ok = ((v && v.options) || []).filter(o => !o.disabled);
-      if (v && v.canAct && !v.locked && v.text) NMC.doAct(g, st, s, ['__txt'].concat([...Array(v.text.n).keys()].map(j => '词' + j)));
-      else if (v && v.canAct && ok.length) NMC.doAct(g, st, s, R.shuffle(ok).slice(0, v.pick || 1).map(o => o.id));
-      else if (R.int(12) === 0) g.endPhase(st);
-      if (!st.over && NMC.shouldEnd(g, st)) g.endPhase(st);
-    }
-    st.log.forEach((l, k) => { lines += check(l, { gameId: g.id, names, i: k }); });
-  }
+  const end = Date.now() + 900;
+  for (let i = 0; i < 40 && Date.now() < end; i++) { const { log, names } = play(g, NAMES); log.forEach((l, k) => { lines += check(l, { gameId: g.id, names, i: k }); }); }
+  (rare[g.id] || []).forEach(l => [0, 1].forEach(i => covered(N.line(l, { gameId: g.id, names: STD, i, plain: true }).text)));
 }
-NMC.HARDCHARS.forEach(q => { const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 }); const t = N.batch([d], {}).map(x => x.text); assert.deepStrictEqual(t.join(''), d, '听写念得不对'); assert.strictEqual(t[1], q.full + '。', '词要单独成句，才能用录音'); });
+['第1夜 · 阶段一', '第1夜 · 阶段二', '第1天 · 讨论', '第1天 · 投票', '查看身份', '查看词语', '猎人开枪'].forEach(l => [0, 1].forEach(i => covered(N.cue(l, { i }))));
+N.SAMPLES.forEach(t => covered(N.line(t, { plain: true }).text));
+NMC.HARDCHARS.forEach(q => { // 提笔忘字的听写
+  const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 });
+  const t = N.batch([d], { plain: true }).map(x => x.text); t.forEach(covered);
+  assert.deepStrictEqual(t.join(''), d, '听写念得不对'); assert.strictEqual(t[1], q.full + '。', '词要单独成句，才能用录音');
+});
+const lost = [...seen.miss.values()].reduce((a, b) => a + b, 0), rate = lost / seen.n;
+console.log('录音覆盖', ((1 - rate) * 100).toFixed(3) + '%', lost ? '缺：' + [...seen.miss.keys()].slice(0, 20).join(' ') : '');
+assert(rate < 0.002 && seen.miss.size <= seen.kinds.size * 0.005, '有台词还没录音，会退回系统朗读。请按 tools/voice/build.js 开头的说明补录');
 console.log('随机对局台词', lines, '条，全部可念');
 
 const names = ['小北', '阿南', '西西'], say = (t, i, id) => { const x = N.line(t, { gameId: id || 'wolf', names, i: i || 0 }); return x && x.text; };
