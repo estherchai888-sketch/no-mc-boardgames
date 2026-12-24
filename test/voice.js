@@ -1,7 +1,7 @@
 // 主持人台词测试：随机打很多局，每条公开记录改写后必须干净可念（没有数字、符号、字母）、座位号不能变、每个字都有注音；再查一些固定句子。
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), assert = require('assert');
 const { NMC, play, rare, NAMES: STD } = require('../tools/voice/collect.js'); // 顺带载入全部游戏和机器人
-const g2p = require('../js/voice_g2p.js').make(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../vendor/voice/dict.json.gz')))));
+const g2p = require('../tools/voice/g2p.js').make(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../vendor/voice/dict.json.gz')))));
 const N = NMC.narrate;
 const NAMES = ['小北', 'Esther', '胜利', '出局', '老周', '🐱喵', '3号', '米粒', '平安夜', 'A→B', '大壮', '可可'];
 
@@ -30,7 +30,6 @@ for (const g of Object.values(NMC.games)) {
   (rare[g.id] || []).forEach(l => [0, 1].forEach(i => covered(N.line(l, { gameId: g.id, names: STD, i, plain: true }).text)));
 }
 ['第1夜 · 阶段一', '第1夜 · 阶段二', '第1天 · 讨论', '第1天 · 投票', '查看身份', '查看词语', '猎人开枪'].forEach(l => [0, 1].forEach(i => covered(N.cue(l, { i }))));
-N.SAMPLES.forEach(t => covered(N.line(t, { plain: true }).text));
 NMC.HARDCHARS.forEach(q => { // 提笔忘字的听写
   const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 });
   const t = N.batch([d], { plain: true }).map(x => x.text); t.forEach(covered);

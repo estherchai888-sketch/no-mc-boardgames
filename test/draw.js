@@ -44,7 +44,12 @@ NMC.HARDCHARS.forEach(q => { assert(q.q.includes('□') && q.full.includes(q.ch)
 }
 // ---------- 提笔忘字：判定 ----------
 {
-  const g = NMC.games.forget, st = g.setup(nm(4), {}), L = st.q.l;
+  const g = NMC.games.forget, st = g.setup(nm(4), {});
+  // 开局先试声音：都确认了才开始；有人没确认，到时间也照样开始
+  assert.strictEqual(st.phase.key, 'ear'); assert(NMC.doAct(g, st, 0, ['no'])); assert(!g.view(st, 0).lx.q);
+  [0, 1, 2].forEach(s => assert.strictEqual(NMC.doAct(g, st, s, ['ok']), null)); assert(!NMC.shouldEnd(g, st));
+  assert.strictEqual(NMC.doAct(g, st, 3, ['ok']), null); assert(NMC.shouldEnd(g, st)); g.endPhase(st); assert.strictEqual(st.phase.key, 'write');
+  const L = st.q.l;
   { // 听写时：除了给语音用的 say，画面数据里没有字、没有拼音，聊天关闭
     const v = g.view(st, 0), sayT = v.lx.q.say; assert(sayT.includes(st.q.full) && v.lx.nochat && g.noChat(st)); delete v.lx.q.say;
     const all = JSON.stringify([v, g.board(st), st.log]); assert(!all.includes(st.q.ch) && !all.includes(st.q.py) && !all.includes(st.q.full), '听写时泄露了答案');

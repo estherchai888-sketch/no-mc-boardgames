@@ -5,7 +5,7 @@
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), { spawnSync } = require('child_process');
 const root = path.join(__dirname, '../..'), OUT = path.join(root, 'voice'), arg = process.argv.slice(2);
 globalThis.self = globalThis;
-const ort = require('onnxruntime-node'), W = require(path.join(root, 'js/voice_worker.js')), g2p = require(path.join(root, 'js/voice_g2p.js'));
+const ort = require('onnxruntime-node'), W = require(path.join(root, 'tools/voice/worker.js')), g2p = require(path.join(root, 'tools/voice/g2p.js'));
 const { collect, NMC } = require('./collect.js');
 
 // 一句话里最长的 k 段停顿就是逗号，从停顿正中间切开；停顿不够明显就返回 null

@@ -1,36 +1,15 @@
-// 语音线程：文字 -> 拼音 -> 声学模型 -> 波形。全部在手机本地算，不联网、不上传。
-// 主线程发 {t:'init', files:{...}}，之后发 {t:'say', id, text}；回 {t:'pcm', id, pcm(Float32Array 16kHz), ms}。
-/* global importScripts */
-var ort; // 浏览器里由 importScripts 填上
-let g2p, dict, enc, est, voc;
+// 录音用的语音合成：文字 -> 拼音 -> 声学模型 -> 波形。只在 tools/voice/build.js 里跑，不进网页。
+let ort, g2p, dict, enc, est, voc;
 const SR = 16000, N = 1024, HOP = 256;
 
-self.onmessage = async e => {
-  const d = e.data;
-  try {
-    if (d.t === 'init') { await init(d); self.postMessage({ t: 'ready' }); }
-    else if (d.t === 'say') { const t0 = performance.now(); const pcm = await synth(d.text); self.postMessage({ t: 'pcm', id: d.id, pcm, ms: performance.now() - t0 }, [pcm.buffer]); }
-  } catch (err) { self.postMessage({ t: 'err', id: d.id, stage: d.t, msg: String((err && err.message) || err) }); }
-};
-
 async function init(d) {
-  if (d.ort) { ort = d.ort; return start(d); } // node 里录音（tools/voice/build.js）直接给现成的运行库
-  importScripts(d.ortUrl, d.g2pUrl);
-  ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true; ort.env.logLevel = 'error';
-  const u = URL.createObjectURL(new Blob([d.files['ort.wasm']], { type: 'application/wasm' }));
-  ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': u, 'ort-wasm.wasm': u };
-  await start(d);
-  URL.revokeObjectURL(u);
-}
-async function start(d) {
+  ort = d.ort;
   dict = JSON.parse(new TextDecoder().decode(d.files['dict.json']));
-  g2p = (d.g2p || self.NMCG2P).make(dict); dict.lexicon = '';
-  const opt = { executionProviders: [d.ep || 'wasm'], graphOptimizationLevel: 'all' };
-  if (d.ort) opt.intraOpNumThreads = 1;
+  g2p = d.g2p.make(dict); dict.lexicon = '';
+  const opt = { executionProviders: [d.ep], graphOptimizationLevel: 'all', intraOpNumThreads: 1 };
   enc = await ort.InferenceSession.create(new Uint8Array(d.files['encoder.onnx']), opt);
   est = await ort.InferenceSession.create(new Uint8Array(d.files['estimator.onnx']), opt);
   voc = await ort.InferenceSession.create(new Uint8Array(d.files['vocoder.onnx']), opt);
-  await synth('你好。'); // 先跑一次热身，第一句就不会慢
 }
 
 const T = (type, data, dims) => new ort.Tensor(type, data, dims);
@@ -103,4 +82,4 @@ function polish(y) {
   return y;
 }
 
-if (typeof module !== 'undefined') module.exports = { init, synth, SR };
+module.exports = { init, synth, SR };
