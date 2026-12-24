@@ -480,14 +480,14 @@
       worldOf(pl, c.wp, c.wq); c.cs = pl.s; return true;
     }
     // 换了游戏/座位/人数：整张桌子重摆（一台手机传着玩时，上一位的牌会被完全清掉）
-    let fresh = false;
+    let fresh = false, introId = '';
     function prepare(sp) {
       const nk = [sp.id, sp.me, sp.n, sp.seats.length, sp.mk || ''].join('|');
       if (nk !== key0) {
         fresh = true; clearAll(); key0 = nk; me = sp.me; order = []; const N = sp.seats.length, at = sp.seats.findIndex(x => x.s === me); for (let i = 1; i < N; i++) order.push(sp.seats[(at + i) % N].s);
         lite = N > 6; Rt = sp.Rt || (N > 10 ? 6.2 : N > 7 ? 5.6 : N > 4 ? 4.9 : 4.4); makeTable(Rt); Object.assign(eye, { h: EYE_H, b: EYE_B, p: LOOK0.pitch }, sp.eye); Object.assign(eyeTo, eye); campfire.visible = !!sp.camp;
         sp.seats.forEach(x => makeSeat(x.s, x));
-        look.drag.yaw = look.drag.pitch = 0; look.cur.yaw = 0; look.cur.pitch = reduced() ? eye.p : -8 * DEG; look.intro = reduced() ? 0 : 1.1; // 开局先看一眼对面的人，再低头看牌
+        look.drag.yaw = look.drag.pitch = 0; look.cur.yaw = 0; const calm = reduced() || introId === sp.id + '|' + sp.n; introId = sp.id + '|' + sp.n; look.cur.pitch = calm ? eye.p : -8 * DEG; look.intro = calm ? 0 : 1.1; // 开局先看一眼对面的人，再低头看牌；传手机换人、连着再来一局时不重放
         gseen = {};
       }
       return fresh;

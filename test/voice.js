@@ -1,7 +1,7 @@
 // 主持人台词测试：随机打很多局，每条公开记录改写后必须干净可念（没有数字、符号、字母）、座位号不能变、每个字都有注音；再查一些固定句子。
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), assert = require('assert');
 const NMC = require('../js/core.js');
-require('../js/engine.js'); require('../js/words.js'); require('../js/narrate.js');
+require('../js/engine.js'); require('../js/words.js'); require('../js/narrate.js'); require('../js/doodles.js'); require('../js/words_draw.js');
 const dir = path.join(__dirname, '../js/games');
 fs.readdirSync(dir).sort((a, b) => (a === 'lockdown.js') - (b === 'lockdown.js')).forEach(f => require(path.join(dir, f)));
 const g2p = require('../js/voice_g2p.js').make(JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(__dirname, '../vendor/voice/dict.json.gz')))));
@@ -33,6 +33,7 @@ for (const g of Object.values(NMC.games)) {
     st.log.forEach((l, k) => { lines += check(l, { gameId: g.id, names, i: k }); });
   }
 }
+NMC.HARDCHARS.forEach(q => { const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 }); const t = N.batch([d], {}).map(x => x.text); assert.deepStrictEqual(t.join(''), d, '听写念得不对'); assert.strictEqual(t[1], q.full + '。', '词要单独成句，才能用录音'); });
 console.log('随机对局台词', lines, '条，全部可念');
 
 const names = ['小北', '阿南', '西西'], say = (t, i, id) => { const x = N.line(t, { gameId: id || 'wolf', names, i: i || 0 }); return x && x.text; };
