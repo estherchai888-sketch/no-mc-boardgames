@@ -6,7 +6,7 @@
   const KEY = 'nmc_sound';
   const MODES = ['all', 'bell', 'off'];
   const ICON = { all: '🔊', bell: '🔔', off: '🔇' };
-  const TIP = { all: '铃声 + 主持人朗读', bell: '只要铃声，不朗读', off: '全部静音' };
+  const TIP = { all: '铃声 + 星光朗读', bell: '只要铃声，不朗读', off: '全部静音' };
   let mode = 'all';
   try { const m = localStorage.getItem(KEY); if (MODES.includes(m)) mode = m; } catch (e) { /* 隐私模式 */ }
 

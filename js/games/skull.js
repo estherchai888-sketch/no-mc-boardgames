@@ -2,7 +2,7 @@
 // 每轮开始所有人同时暗中叫“这轮我能赢几墩”，叫得准就得分，叫不准扣分。
 // 牌：黄鹦鹉、紫地图、绿宝箱、黑旗 各1-13（黑旗是王牌），5张白旗（逃跑）、5张海盗、2张美人鱼、1张骷髅船长。
 // 海盗 > 美人鱼，美人鱼 > 骷髅船长，骷髅船长 > 海盗；特殊牌 > 黑旗 > 首家花色 > 其他花色。
-// 人数自适应：2人时加一个👻幽灵水手（明牌、网页替它随机出合法的牌），让吃墩更有变数；它不叫分、不算赢家。
+// 人数自适应：2人时加一个👻幽灵水手（明牌、星光替它随机出合法的牌），让吃墩更有变数；它不叫分、不算赢家。
 (function (root) {
   const NMC = root.NMC;
   const R = NMC.rng;
@@ -25,7 +25,7 @@
     const n = names.length;
     const ghost = n === 2 ? 1 : 0;
     const st = { game: 'skull', n, names: names.slice(0, n), log: [], priv: {}, over: false, result: null, ghost, N: n + ghost, round: 0, score: Array(n).fill(0), start: R.int(n), last: null };
-    if (ghost) NMC.pub(st, '2人局：加入一个{b:👻幽灵水手}，它的牌公开，网页替它出牌，不叫分也不算赢家。');
+    if (ghost) NMC.pub(st, '2人局：加入一个{b:👻幽灵水手}，它的牌公开，星光替它出牌，不叫分也不算赢家。');
     newRound(st);
     return st;
   };

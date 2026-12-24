@@ -219,7 +219,7 @@
     }
     if (st.phase.key !== 'turn') return;
     const pid = st.phaseId;
-    NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，网页替他操作');
+    NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，星光替他操作');
     for (let k = 0; k < 8 && st.phaseId === pid && !st.over; k++) {
       const v = G.view(st, st.cur);
       const ok = v.options.filter(o => !o.disabled && o.id !== 'back');

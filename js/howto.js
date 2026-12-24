@@ -272,7 +272,7 @@
   // ---------- 翻页 ----------
   const talk = lines => { if (NMC.sound) NMC.sound.talk(lines); };
   const hush = () => { if (NMC.sound) NMC.sound.hush(); };
-  function face(onTap) { // 点一下星光，她再说一遍
+  function starFace(onTap) { // 点一下星光，她再说一遍
     const b = U().h('button', { class: 'htoface xgs', title: '点一下，再听一遍', 'aria-label': '再听一遍', onclick: onTap }); b.innerHTML = '<svg viewBox="16 14 88 98">' + XG + '</svg>'; return b;
   }
   let mouth = 0; // 字还在往外冒，或者声音还在响：嘴就动着
@@ -297,7 +297,7 @@
     function draw(d) {
       const p = pages[i];
       pg.replaceChildren(p.icon ? h('div', { class: 'htoart ic' }, NMC.art(p.icon, 110)) : art(p.art),
-        h('div', { class: 'htotx' }, h('div', { class: 'htosay' }, face(speak), h('div', { class: 'htobub' }, h('h2', { text: p.title }), h('p', null, rt(p.text, true)), p.note ? h('div', { class: 'dim', text: p.note }) : null))));
+        h('div', { class: 'htotx' }, h('div', { class: 'htosay' }, starFace(speak), h('div', { class: 'htobub' }, h('h2', { text: p.title }), h('p', null, rt(p.text, true)), p.note ? h('div', { class: 'dim', text: p.note }) : null))));
       pg.scrollTop = 0; pg.style.setProperty('--dir', d); pg.classList.remove('in'); void pg.offsetWidth; pg.classList.add('in');
       [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
       prev.style.visibility = i ? '' : 'hidden';
@@ -351,7 +351,7 @@
     bye();
     const { h, rt } = U(), t = HI[k][Math.floor(Math.random() * HI[k].length)], name = U().LS.get('nmc_name', '');
     const text = (name ? name.replace(/[{}]/g, '') + '，' : '') + t;
-    const el = h('div', { class: 'htohi', role: 'status', onclick: bye }, face(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
+    const el = h('div', { class: 'htohi', role: 'status', onclick: bye }, starFace(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
     document.body.appendChild(el); mouth = Date.now() + plainLen(text) * 28; talk(spoken(t));
     el._t = setTimeout(() => { if (el.isConnected) { el.remove(); if (NMC.sound) NMC.sound.hush(true); } }, ms);
   }
