@@ -60,7 +60,7 @@
     wolf: { goal: '好人找出所有狼人，投票放逐他们；狼人夜里刀人，白天装好人。', look: 1, c: [
       ['flip', '偷偷看身份', '点你的牌翻开看，记住后确认，别让旁边的人看到。3个人玩会自动换成双身份规则，每人两张牌。'],
       fire('夜里每个人都要点', '点对面的人，或点下面的名字，再确认。没有身份的人也要选一个，这样{y:谁都看不出}你是谁。'),
-      ['talk', '白天讨论，再投票', '当面说，或者点 💬 打字。大家点“讨论完了，去投票”后，票最多的人出局，平票没人出局。']] },
+      ['talk', '白天讨论，再投票', '当面说，或者点 💬 打字。聊完大家点“讨论完了，去投票”。票最多的人出局，平票没人出局。']] },
     onenight: { goal: '只有一个夜晚和一次投票。好人要投出狼人，狼人要躲过去。', look: 1, c: [
       ['flip', '偷偷看身份', '点你的牌翻开看。夜里牌可能被换走，你{y:未必还是原来的身份}。'],
       fire('夜里每个人都要点', '点人或点下面的选项，再确认。没有能力的人也要点一下，免得被看出来。'),
@@ -82,7 +82,7 @@
     go: { goal: '围出比对方更大的地盘。', look: 1, c: [
       ['stone', '点两次才落子', '点一个空位选中，{y:再点一次}才落子，不怕手滑。大棋盘可以点“🔍 凑近看”。'],
       ['stop', '没地方下了就停一手', '双方连续停一手就进入点目。我会标出死子，两边都同意后替你们数子。新手先选9路棋盘。']] },
-    xiangqi: { goal: '将死对方的将（帅）就赢。', look: 1, c: [
+    xiangqi: { goal: '将死对方的将或者帅，就赢。', look: 1, c: [
       ['piece', '点棋子，再点两次目标', '点自己的棋子，能走的位置会亮出来。点目标选中，{y:再点一次}才走。拿错了，直接点另一颗。']] },
     chess: { goal: '将死对方的王就赢。', look: 1, c: [
       ['piece', '点棋子，再点两次目标', '点自己的棋子，能走的位置会亮出来。点目标选中，{y:再点一次}才走。拿错了，直接点另一颗。王车易位：点王，往车的方向走两格。']] },
@@ -103,7 +103,7 @@
     drawguess: { goal: '轮流当画家，其他人抢着猜。', c: [
       ['draw', '轮到你画', '先从三个词里选一个，再用手指画。可以换颜色、换粗细、撤销。{r:不能写字}。'],
       ['type', '别人画，你来猜', '看着画，在下面打字，点“猜！”。猜多少次都行，越早猜中分越高。']] },
-    forget: { goal: '听主持人念词，把那个字写出来。', c: [
+    forget: { goal: '听我念词，把那个字写出来。', c: [
       ['hear', '先把音量调大', '屏幕上不显示字，{y:只能听}。没听清就点“🔊 再念”，念多少遍都行。开局前会先试一次声音，选对我念的号码就好。'],
       ['draw', '用手指写字', '在米字格里写，写好点“写好了”。笔顺不对也没关系。{r:切出网页会自动交卷}。觉得判错了可以申诉。']] },
     relay: { goal: '一个词，画一次、猜一次，看它最后变成什么。', c: [
@@ -123,8 +123,8 @@
   const ICON = { '💬': '聊天按钮', '🎯': '靶子按钮', '⋯': '三个点的按钮', '＋': '加号', '－': '减号' };
   function spoken(text) {
     const N = NMC.narrate;
-    const t = text.replace(/\{[a-z]+:/g, '').replace(/[{}“”]/g, '').replace(/💬|🎯|⋯|＋|－/g, x => ICON[x])
-      .replace(/2(?=[个张人栋位颗])/g, '两').replace(/\d+/g, x => N.cnInt(+x)).replace(/[（：、；]/g, '，').replace(/）(?=[，。！？])/g, '').replace(/）/g, '，').replace(/……/g, '，')
+    const t = text.replace(/\{[a-z]+:/g, '').replace(/[{}]/g, '').replace(/(点?)“([^”]+)”/g, (_, a, b) => (a ? '点一下，' + b.replace(/[，！]/g, '') + '，' : b)).replace(/💬|🎯|⋯|＋|－/g, x => ICON[x])
+      .replace(/2(?=[个张人栋位颗票次架层])/g, '两').replace(/\d+/g, x => N.cnInt(+x)).replace(/[（：、；]/g, '，').replace(/）(?=[，。！？])/g, '').replace(/）/g, '，').replace(/……/g, '，')
       .replace(/[^\p{Script=Han}，。！？]/gu, '').replace(/，+/g, '，').replace(/，(?=[。！？])/g, '');
     return t.match(/[^。！？]+[。！？]?/g).map(x => x.replace(/^，/, '')).map(x => (/[。！？]$/.test(x) ? x : x + '。'));
   }
@@ -188,7 +188,7 @@
   };
 
   const css = `
-  .hto { position:fixed; inset:0; z-index:90; container-type:size; background:radial-gradient(ellipse at 50% 0%, #1b2552 0%, #0b1024 72%); color:#efe6cf; animation:fadein .2s ease both; user-select:none; -webkit-user-select:none; }
+  .hto { position:fixed; inset:0; overflow:hidden; z-index:90; container-type:size; background:radial-gradient(ellipse at 50% 0%, #1b2552 0%, #0b1024 72%); color:#efe6cf; animation:fadein .2s ease both; user-select:none; -webkit-user-select:none; }
   .htoin { height:100%; max-width:520px; margin:0 auto; box-sizing:border-box; display:flex; flex-direction:column; padding:calc(10px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom)); }
   .htotop { flex:none; display:flex; align-items:center; gap:8px; } .htotop b { flex:1; min-width:0; font-size:15px; color:#d9b45a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .hto button { background:#1d2650; border-color:rgba(217,180,90,.5); color:#f3e3b5; } .hto .htoskip { flex:none; padding:7px 16px; font-size:15px; border-radius:20px; }
@@ -197,12 +197,12 @@
   .htopg { flex:1 1 0; min-height:0; overflow-y:auto; display:flex; flex-direction:column; align-items:center; justify-content:safe center; gap:16px; text-align:center; }
   .htopg.in { animation:htoin .28s ease both; }
   @keyframes htoin { from { opacity:0; transform:translateX(calc(24px * var(--dir,1))); } }
-  .htoart { flex:none; width:100%; max-width:360px; } .htoart > svg { display:block; width:100%; height:auto; } .htoart.ic > svg { width:110px; height:110px; margin:0 auto; }
+  .htoart { flex:none; width:min(100%, 360px, 72cqh); } .htoart > svg { display:block; width:100%; height:auto; } .htoart.ic > svg { width:110px; height:110px; margin:0 auto; }
   .htotx { width:100%; } .htosay { display:flex; align-items:flex-end; gap:6px; text-align:left; } .htoface { flex:none; width:78px; padding:0; border:0; min-height:0; background:none !important; } .htoface svg { display:block; width:100%; }
   .htobub { position:relative; flex:1; min-width:0; background:#fff6dc; color:#2a1d08; border-radius:16px 16px 16px 4px; padding:12px 14px; box-shadow:0 6px 20px rgba(0,0,0,.35); } .htobub .fx-y { color:#a4480a; font-weight:800; } .htobub .fx-r { color:#b3202c; } .htobub .key { color:inherit; } .htobub :is(.fx-g,.fx-b) { color:inherit; }
   .hto :is(.mopen), .htohi .mopen { opacity:0; } .talk .mopen { animation:hmo .32s linear infinite; } .talk .mshut { opacity:0; } @keyframes hmo { 0%,100% { opacity:1; transform:scaleY(1); } 50% { opacity:1; transform:scaleY(.25); } }
-  .xgs .eye { animation:heye 4s linear infinite; } @keyframes heye { 0%,94%,100% { transform:none; } 97% { transform:scaleY(.1); } } .xgs .hstar { animation:hpul 1.8s ease-in-out infinite; } .xgs svg * { transform-box:fill-box; transform-origin:center; } .hto .wave { animation:hshk .7s linear infinite; }
-  .htohi { position:fixed; left:0; right:0; margin:0 auto; top:calc(8px + env(safe-area-inset-top)); width:min(94vw,440px); z-index:75; display:flex; align-items:flex-end; gap:4px; font-size:15px; line-height:1.5; animation:htoin .3s ease both; } .htohi .htoface { width:60px; } .htohi .htobub { padding:9px 12px; }
+  .xgs .eye { animation:heye 4s linear infinite; } @keyframes heye { 0%,94%,100% { transform:none; } 97% { transform:scaleY(.1); } } .xgs .hstar { animation:hpul 1.8s ease-in-out infinite; } .xgs svg :not([transform]) { transform-box:fill-box; transform-origin:center; } .hto .wave { animation:hshk .7s linear infinite; }
+  .htohi { position:fixed; left:0; right:0; margin:0 auto; top:calc(8px + env(safe-area-inset-top)); width:min(94vw,440px); z-index:75; display:flex; align-items:flex-end; gap:4px; font-size:15px; line-height:1.5; animation:htoin .3s ease both; } .htohi.low { top:auto; bottom:calc(70px + env(safe-area-inset-bottom)); } .htohi .htoface { width:60px; } .htohi .htobub { padding:9px 12px; }
   .htotx h2 { margin:0 0 4px; font-size:19px; color:#7a3b06; } .htotx p { margin:0; font-size:16.5px; line-height:1.6; } .htotx .dim { margin-top:8px; color:#6b5a36; font-size:13px; }
   .htodots { flex:none; display:flex; justify-content:center; gap:7px; padding:10px 0; } .htodots i { width:8px; height:8px; border-radius:50%; background:#3a4678; } .htodots i.on { width:22px; border-radius:5px; background:#d9b45a; }
   .htonav { flex:none; display:flex; gap:10px; } .htonav button { flex:1; padding:13px; font-size:17px; } .htonav button.pri { flex:2; }
@@ -210,7 +210,7 @@
   .htogr { display:grid; grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); gap:8px; } .htogr button { display:flex; flex-direction:column; align-items:center; gap:5px; padding:9px 4px; font-size:14px; line-height:1.2; }
   .htoart svg text { text-anchor:middle; font-weight:700; }
   .htoart .hf text { font-weight:400; } .htoart .rp { fill:rgba(255,209,102,.45); opacity:0; }
-  .htoart svg * { transform-box:fill-box; transform-origin:center; }
+  .htoart svg :not([transform]) { transform-box:fill-box; transform-origin:center; }
   .hto .tapf { animation:htap 1.8s ease-in-out infinite; } .hto .tapf .rp { animation:hrp 1.8s ease-out infinite; }
   @keyframes htap { 0%,30%,75%,100% { transform:translate(7px,10px); } 45%,60% { transform:none; } }
   @keyframes hrp { 0%,42% { opacity:0; transform:scale(.4); } 50% { opacity:1; } 78%,100% { opacity:0; transform:scale(1.7); } }
@@ -279,8 +279,8 @@
   setInterval(() => { const on = Date.now() < mouth || !!(NMC.sound && NMC.sound.talking); document.querySelectorAll('.hto, .htohi').forEach(e => e.classList.toggle('talk', on)); }, 150);
   const plainLen = t => t.replace(/\{[a-z]+:|\}/g, '').length;
   const opened = () => document.querySelector('.hto');
-  function art(k) {
-    const el = U().h('div', { class: 'htoart', 'aria-hidden': 'true' });
+  function art(k, speak) {
+    const el = U().h('div', { class: 'htoart' + (k === 'hello' ? ' xgs' : ''), 'aria-hidden': 'true', onclick: k === 'hello' ? speak : null });
     el.innerHTML = '<svg viewBox="0 0 240 150">' + SC[k]() + '</svg>'; // 全是上面写死的图形，没有玩家输入
     return el;
   }
@@ -296,8 +296,8 @@
     const go = d => { if (i + d >= pages.length) return end(); if (i + d < 0) return; i += d; draw(d); };
     function draw(d) {
       const p = pages[i];
-      pg.replaceChildren(p.icon ? h('div', { class: 'htoart ic' }, NMC.art(p.icon, 110)) : art(p.art),
-        h('div', { class: 'htotx' }, h('div', { class: 'htosay' }, starFace(speak), h('div', { class: 'htobub' }, h('h2', { text: p.title }), h('p', null, rt(p.text, true)), p.note ? h('div', { class: 'dim', text: p.note }) : null))));
+      pg.replaceChildren(p.icon ? h('div', { class: 'htoart ic' }, NMC.art(p.icon, 110)) : art(p.art, speak),
+        h('div', { class: 'htotx' }, h('div', { class: 'htosay' }, p.art === 'hello' ? null : starFace(speak), h('div', { class: 'htobub' }, h('h2', { text: p.title }), h('p', null, rt(p.text, true)), p.note ? h('div', { class: 'dim', text: p.note }) : null))));
       pg.scrollTop = 0; pg.style.setProperty('--dir', d); pg.classList.remove('in'); void pg.offsetWidth; pg.classList.add('in');
       [...dots.children].forEach((x, k) => x.classList.toggle('on', k === i));
       prev.style.visibility = i ? '' : 'hidden';
@@ -351,7 +351,7 @@
     bye();
     const { h, rt } = U(), t = HI[k][Math.floor(Math.random() * HI[k].length)], name = U().LS.get('nmc_name', '');
     const text = (name ? name.replace(/[{}]/g, '') + '，' : '') + t;
-    const el = h('div', { class: 'htohi', role: 'status', onclick: bye }, starFace(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
+    const el = h('div', { class: 'htohi' + (k === 'game' ? '' : ' low'), role: 'status', onclick: bye }, starFace(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
     document.body.appendChild(el); mouth = Date.now() + plainLen(text) * 28; talk(spoken(t));
     el._t = setTimeout(() => { if (el.isConnected) { el.remove(); if (NMC.sound) NMC.sound.hush(true); } }, ms);
   }
