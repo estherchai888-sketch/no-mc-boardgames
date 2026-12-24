@@ -152,7 +152,7 @@
     st.offers = [];
     st.queue = all(st).sort((a, b) => st.order[a] - st.order[b]);
     st.qi = 0;
-    NMC.pub(st, '—— 行动阶段：按顺位依次进入行动室。行动完的人进入会议室，{y:不要和还没行动的人交流} ——');
+    NMC.pub(st, '—— 行动阶段：按顺位依次行动 ——');
     nextTurn(st);
   }
   function nextTurn(st) {
@@ -460,7 +460,7 @@
       return v;
     }
     if (k === 'turn') {
-      if (!T || T.s !== me) { v.hint = st.acted.includes(me) ? '你已行动完，在会议室等候。不要和还没行动的人交流。' : '等待 ' + (T ? '顺位' + st.order[T.s] + ' ' + nm(st, T.s) : '') + ' 行动…'; return v; }
+      if (!T || T.s !== me) { v.hint = st.acted.includes(me) ? '你已行动完，等其他人行动。' : '等待 ' + (T ? '顺位' + st.order[T.s] + ' ' + nm(st, T.s) : '') + ' 行动…'; return v; }
       v.canAct = true;
       lx.turn = { stage: T.stage, path: T.path.slice(), via: T.via.slice(), start: T.path[0], left: speed(st, me) - (T.path.length - 1), moves: moves(st), pend: T.pend ? Object.assign({}, T.pend) : null,
         room: roomOpts(st, me), canDrop: !st.shadow[me] && T.stage === 'room' && (CAN_DROP(st.pos[me]) || over(st, me)), voteFloors: FLOORS.filter(f => !st.poison.includes(f)), vote10: st.vote10.includes(me),

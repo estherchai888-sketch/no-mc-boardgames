@@ -136,7 +136,7 @@
     if (k === 'draw' && !st.skip && st.got.length < st.n - 1) {
       const L = st.word.w.length, acts = st.phase.acts;
       st.shown = L === 1 ? [] : R.shuffle([...Array(L).keys()]).slice(0, L >= 4 ? Math.floor(L / 3) + (L < 6 ? 1 : 0) : 1);
-      if (st.shown.length) NMC.pub(st, '给个提示：' + mask(st).map(c => c || '□').join(''));
+      if (st.shown.length) NMC.pub(st, '给个提示：' + st.shown.slice().sort((a, b) => a - b).map(i => '第' + (i + 1) + '个字是“' + st.word.w[i] + '”').join('，'));
       NMC.newPhase(st, 'draw2', { label: st.phase.label, seconds: DRAW2, endEarly: 'all' });
       st.phase.acts = acts;
       return;
