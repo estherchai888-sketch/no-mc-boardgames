@@ -152,7 +152,7 @@
 
   // ==================== 提笔忘字 ====================
   const F = { id: 'forget', name: '提笔忘字', min: 2, max: 10, netOnly: true,
-    desc: '听主持人念词，用手指把那个字写出来。屏幕上不给字也不给拼音，全靠耳朵和记性。写完大家一起看答案、挑错字。' };
+    desc: '听主持人念词，用手指把那个字写出来。屏幕上不给字也不给拼音，全靠耳朵和记性。不管笔顺和笔画，写成那个字就算对，网页自动判。' };
   const FR = 8;
   F.setup = names => {
     const st = base('forget', names);
@@ -166,7 +166,7 @@
   function nextQ(st) {
     st.round++;
     if (st.round >= FR) return byScore(st, FR + '个字写完了，分高者胜', ['这局的字：' + st.qs.map(q => q.full).join('、')]);
-    st.q = st.qs[st.round]; st.works = Array(st.n).fill(null); st.draft = {}; st.bad = null;
+    st.q = st.qs[st.round]; st.works = Array(st.n).fill(null); st.draft = {}; st.bad = null; st.saw = {}; st.appeal = null;
     NMC.newPhase(st, 'write', { label: lbl(st) + ' · 听写', seconds: 42, endEarly: 'all' });
   }
   F.activeSeats = seats;
@@ -174,8 +174,8 @@
   F.view = (st, s) => {
     const k = st.phase.key, w = k === 'write';
     const lx = { round: st.round, rounds: FR, nochat: w, // 听写时关掉聊天框：防止用输入法查字、互相报答案
-      q: w ? { l: st.q.l, len: st.q.q.length, at: st.q.q.indexOf('□'), say: NMC.dictation(st.q) } : { q: st.q.q, py: st.q.py, l: st.q.l, full: st.q.full, ch: st.q.ch }, works: w ? null : st.works, bad: st.bad, right: st.right.slice(), mine: w ? st.works[s] : null, judged: k === 'judge' ? st.phase.acts[s] || null : null };
-    return view(st, s, lx, { canAct: (w || k === 'judge') && st.phase.acts[s] === undefined, locked: st.phase.acts[s] !== undefined, earlyLabel: '下一个字' });
+      q: w ? { l: st.q.l, len: st.q.q.length, at: st.q.q.indexOf('□'), say: NMC.dictation(st.q) } : { q: st.q.q, py: st.q.py, l: st.q.l, full: st.q.full, ch: st.q.ch }, works: w ? null : st.works, bad: st.bad, saw: w ? {} : st.saw, appeal: k === 'judge' ? st.appeal : null, asked: k === 'show' ? Object.keys(st.phase.acts).map(Number) : [], canAsk: k === 'show' && canAsk(st, s), right: st.right.slice(), mine: w ? st.works[s] : null, judged: k === 'judge' ? st.phase.acts[s] || null : null };
+    return view(st, s, lx, { canAct: (w || k === 'judge' || (k === 'show' && canAsk(st, s))) && st.phase.acts[s] === undefined, locked: st.phase.acts[s] !== undefined, earlyLabel: '下一个字' });
   };
   F.act = (st, s, ids) => {
     if (st.phase.key === 'write') {
@@ -185,38 +185,73 @@
       st.phase.acts[s] = [ids[0]];
       return null;
     }
+    if (st.phase.key === 'show') { if (ids[0] !== 'ask' || !canAsk(st, s)) return '无效操作'; st.phase.acts[s] = ['ask']; return null; }
+    if (st.phase.key !== 'judge') return '无效操作';
     if (ids[0] === 'ab') { st.phase.acts[s] = ['ab']; return null; }
     if (ids[0] !== 'j') return '无效操作';
     const t = [...new Set(String(ids[1] || '').split(',').filter(x => x !== '').map(Number))];
-    if (!t.every(x => Number.isInteger(x) && x >= 0 && x < st.n && st.works[x] && st.works[x].ink)) return '只能给手写的字挑错';
+    if (!t.every(x => Number.isInteger(x) && x >= 0 && x < st.n && toJudge(st, x))) return '这个字不用你们评';
     st.phase.acts[s] = ['j', t.join(',')];
     return null;
   };
   F.noChat = st => st.phase.key === 'write';
   F.ink = (st, s, op) => draftOp(st, s, op, st.phase.key === 'write' && st.phase.acts[s] === undefined);
+
+  // 判定：空着的错；机器人交的字直接比对；手写的先由网页自动认字（房主手机上跑，见 js/hanzi.js）。
+  // 被判错的人可以申诉，由其他人看；模型用不了时，整题都由大家挑错。
+  const hand = st => seats(st).filter(s => st.works[s] && st.works[s].ink);
+  const canAsk = (st, s) => !!(st.auto && st.bad && st.bad[s] && st.works[s] && st.works[s].ink);
+  const toJudge = (st, s) => (st.appeal ? st.appeal.includes(s) : !!(st.works[s] && st.works[s].ink));
+  F.prep = () => { if (NMC.hanzi) NMC.hanzi.warm(); };
+  F.job = st => (st.phase.key === 'grade' && NMC.hanzi ? () => NMC.hanzi.grade(hand(st).map(s => ({ s, ink: st.works[s].ink })), st.q.ch, st.q.bad) : null);
+  F.jobDone = (st, r) => {
+    if (st.phase.key !== 'grade') return;
+    if (!r || !hand(st).every(s => r[s])) return NMC.newPhase(st, 'judge', { label: lbl(st) + ' · 挑错字', seconds: 40, endEarly: 'all' });
+    hand(st).forEach(s => { if (!r[s].ok && r[s].saw) st.saw[s] = r[s].saw; });
+    st.auto = true;
+    settle(st, s => r[s].ok);
+  };
+  // 其他人的意见：至少一半说错才算错；没人说话就算对
+  function voted(st, t) {
+    const acts = st.phase.acts, v = seats(st).filter(s => acts[s] && acts[s][0] === 'j'), says = s => acts[s][1].split(',').includes(String(t));
+    if (!st.appeal && v.includes(t) && says(t)) return false;
+    const j = v.filter(s => s !== t), x = j.filter(says).length;
+    return !(x > 0 && x * 2 >= j.length);
+  }
+  const give = (st, who) => who.forEach(s => { st.score[s] += st.q.l; st.right[s]++; });
+  const show = st => NMC.newPhase(st, 'show', { kind: 'public', label: lbl(st) + ' · 结果', seconds: 14, endEarly: 'consensus' });
+  function settle(st, okInk) {
+    st.bad = seats(st).map(s => { const w = st.works[s]; return !w || (w.c ? w.c !== st.q.ch : !okInk(s)); });
+    const good = seats(st).filter(s => !st.bad[s]);
+    give(st, good);
+    NMC.pub(st, '「' + st.q.full + '」：' + (good.length === st.n ? '{g:全员写对！}' : good.length ? good.map(SH).join('、') + '写对了，各得' + st.q.l + '分' : '{shake:全军覆没，没人写对}'));
+    show(st);
+  }
   F.endPhase = st => {
     const k = st.phase.key, acts = st.phase.acts;
     if (st.over) return;
     if (k === 'write') {
       seats(st).forEach(s => { if (acts[s] === undefined && st.draft[s] && st.draft[s].length) st.works[s] = { ink: st.draft[s] }; });
-      if (st.works.some(w => w && w.ink)) return NMC.newPhase(st, 'judge', { label: lbl(st) + ' · 挑错字', seconds: 40, endEarly: 'all' });
+      st.auto = false;
+      if (hand(st).length) return NMC.newPhase(st, 'grade', { label: lbl(st) + ' · 判字中', seconds: 20 });
+      return settle(st);
     }
-    if (k === 'show') return nextQ(st);
-    // 判定：空着的错；机器人交的字直接比对；手写的由大家挑错——自己认错，或至少一半的其他评委说错，才算错
-    const votes = k === 'judge' ? seats(st).filter(s => acts[s] && acts[s][0] === 'j') : [];
-    const says = (v, t) => acts[v][1].split(',').includes(String(t));
-    st.bad = seats(st).map(t => {
-      const w = st.works[t];
-      if (!w) return true;
-      if (w.c) return w.c !== st.q.ch;
-      if (votes.includes(t) && says(t, t)) return true;
-      const j = votes.filter(v => v !== t), x = j.filter(v => says(v, t)).length;
-      return x > 0 && x * 2 >= j.length;
-    });
-    const good = seats(st).filter(s => !st.bad[s]);
-    good.forEach(s => { st.score[s] += st.q.l; st.right[s]++; });
-    NMC.pub(st, '「' + st.q.full + '」：' + (good.length === st.n ? '{g:全员写对！}' : good.length ? good.map(SH).join('、') + '写对了，各得' + st.q.l + '分' : '{shake:全军覆没，没人写对}'));
-    NMC.newPhase(st, 'show', { kind: 'public', label: lbl(st) + ' · 结果', seconds: 12, endEarly: 'consensus' });
+    if (k === 'grade') return F.jobDone(st, null); // 等太久还没判出来
+    if (k === 'show') {
+      const ask = seats(st).filter(s => acts[s]);
+      if (!ask.length) return nextQ(st);
+      st.appeal = ask;
+      NMC.newPhase(st, 'judge', { label: lbl(st) + ' · 申诉', seconds: 25, endEarly: 'all' });
+      if (ask.length === 1) st.phase.acts[ask[0]] = ['ab']; // 自己的字自己不评
+      return;
+    }
+    if (!st.appeal) return settle(st, s => voted(st, s));
+    const win = st.appeal.filter(s => voted(st, s));
+    win.forEach(s => { st.bad[s] = false; delete st.saw[s]; });
+    give(st, win);
+    NMC.pub(st, win.length ? win.map(SH).join('、') + '申诉成功，补' + st.q.l + '分' : '申诉没通过，维持原判');
+    st.auto = false; st.appeal = null; // 每个字只申诉一轮
+    show(st);
   };
   NMC.register(F);
 

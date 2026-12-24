@@ -51,7 +51,23 @@ NMC.HARDCHARS.forEach(q => { assert(q.q.includes('□') && q.full.includes(q.ch)
   }
   NMC.doAct(g, st, 0, ['ink', ink()]); NMC.doAct(g, st, 1, ['ink', ink()]); NMC.doAct(g, st, 2, ['c', st.q.ch]);
   g.ink(st, 3, ['d', st.phaseId, JSON.parse(ink())]); g.endPhase(st); // 3号没交，用草稿
-  assert.strictEqual(st.phase.key, 'judge'); assert(st.works[3].ink);
+  assert.strictEqual(st.phase.key, 'grade'); assert(st.works[3].ink); assert(!NMC.shouldEnd(g, st)); assert(NMC.doAct(g, st, 0, ['j', '1']), '判字中不能操作');
+  const fork = f => f(JSON.parse(JSON.stringify(st)));
+  // 自动判字 + 申诉
+  fork(t => {
+    g.jobDone(t, { 0: { ok: true, saw: 'x' }, 1: { ok: false, saw: '涕' }, 3: { ok: false, saw: '涕' } });
+    assert.strictEqual(t.phase.key, 'show'); assert.deepStrictEqual([t.bad, t.score], [[false, true, false, true], [L, 0, L, 0]]);
+    assert(NMC.doAct(g, t, 0, ['ask']), '写对的不用申诉'); assert.strictEqual(NMC.doAct(g, t, 1, ['ask']), null); assert(NMC.doAct(g, t, 1, ['ask']));
+    [0, 1, 2, 3].forEach(s => NMC.doAct(g, t, s, ['__early'])); assert(NMC.shouldEnd(g, t)); g.endPhase(t);
+    assert.strictEqual(t.phase.key, 'judge'); assert(NMC.doAct(g, t, 0, ['j', '3']), '只评申诉的字'); assert(NMC.doAct(g, t, 1, ['j', '']), '不能评自己');
+    const at = JSON.stringify(t);
+    NMC.doAct(g, t, 0, ['j', '']); NMC.doAct(g, t, 2, ['ab']); NMC.doAct(g, t, 3, ['j', '']); assert(NMC.shouldEnd(g, t)); g.endPhase(t);
+    assert.deepStrictEqual([t.phase.key, t.bad, t.score], ['show', [false, false, false, true], [L, L, L, 0]]); assert(NMC.doAct(g, t, 3, ['ask']), '只能申诉一轮');
+    g.endPhase(t); assert.deepStrictEqual([t.phase.key, t.round], ['write', 1]);
+    const u = JSON.parse(at); NMC.doAct(g, u, 0, ['j', '1']); NMC.doAct(g, u, 3, ['j', '']); g.endPhase(u); assert.deepStrictEqual(u.score, [L, 0, L, 0]);
+  });
+  // 判字用不了（超时或出错）：改成大家挑错
+  g.endPhase(st); assert.strictEqual(st.phase.key, 'judge');
   assert(NMC.doAct(g, st, 0, ['j', '2']), '机器人的字不用人评'); assert(NMC.doAct(g, st, 0, ['j', '9']));
   NMC.doAct(g, st, 0, ['j', '1']); NMC.doAct(g, st, 1, ['j', '']); NMC.doAct(g, st, 2, ['ab']); NMC.doAct(g, st, 3, ['j', '1,3']);
   assert(NMC.shouldEnd(g, st)); g.endPhase(st);
@@ -103,9 +119,10 @@ function junk(id, n) {
     assert(++k < 20000, id + ' 卡住');
     const s = R.int(n + 1) - (R.int(9) ? 0 : 1), x = R.int(12);
     if (x === 0) g.endPhase(st);
+    else if (st.phase.key === 'grade') g.jobDone(st, R.int(3) ? Object.fromEntries(st.works.map((_, i) => [i, { ok: !R.int(2), saw: '一' }])) : null);
     else if (x === 1) NMC.doAct(g, st, s, ['__early']);
     else if (x === 2 && s >= 0 && s < n) g.ink(st, s, R.pick([['d', st.phaseId, JSON.parse(ink())], ['d', 0, 5], ['b', 0, 0, line()], ['a', '}{'], null, ['u'], ['x'], ['d', st.phaseId, null]]));
-    else { const e = NMC.doAct(g, st, s, R.pick([['ok'], ['w', '1'], ['w', '7'], ['g', '猫'], ['g', '{r:x}'], ['g'], ['c', '尴'], ['c'], ['ink', ink()], ['ink', '[]'], ['ink', 'zz'], ['no'], ['j', '0,1'], ['j', 'a'], ['j'], ['v', String(R.int(n))], ['v'], ['like', '1'], ['like', '-1'], ['skip'], []])); assert(e === null || typeof e === 'string'); }
+    else { const e = NMC.doAct(g, st, s, R.pick([['ok'], ['w', '1'], ['w', '7'], ['g', '猫'], ['g', '{r:x}'], ['g'], ['c', '尴'], ['c'], ['ink', ink()], ['ink', '[]'], ['ink', 'zz'], ['no'], ['j', '0,1'], ['j', 'a'], ['j'], ['v', String(R.int(n))], ['v'], ['like', '1'], ['like', '-1'], ['skip'], ['ask'], []])); assert(e === null || typeof e === 'string'); }
     if (s >= 0 && s < n) JSON.stringify(g.view(st, s));
     if (!st.over && NMC.shouldEnd(g, st)) g.endPhase(st);
   }

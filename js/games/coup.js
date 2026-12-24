@@ -86,6 +86,9 @@
     v.table = [{ parts: [{ label: '牌堆', pile: st.deck.length }, { label: '已翻开', hl: true, group: true, cards: [].concat(...st.cards.map(cs => cs.filter(x => x.dead).map(x => ({ k: x.c, name: K[x.c].n })))) }] }]
       .concat([...Array(st.n).keys()].filter(t => t !== s).map(t => ({ player: t, out: lives(st, t) === 0, cur: st.cur === t, label: st.coins[t] + '金', cards: st.cards[t].map(x => (x.dead ? { k: x.c, name: K[x.c].n, dead: true } : { back: true })) })));
     if (st.act) v.info.push('当前行动：' + actText(st) + (st.blk ? '，' + NMC.seatShort(st.blk.s) + ' 声称' + K[st.blk.as].n + '阻挡' : ''));
+    // 第一视角牌桌（js/fpvgames.js）用：别人没翻开的身份只有“有一张”，不给是什么
+    v.fp = { phase: ph.key, cur: st.cur, deck: st.deck.length, coins: st.coins.slice(), cards: st.cards.map((cs, t) => cs.map(x => ({ c: x.dead || t === s ? x.c : null, dead: x.dead }))),
+      act: st.act ? { s: st.act.s, k: st.act.k, t: st.act.t } : null, blk: st.blk ? { s: st.blk.s, as: st.blk.as } : null, lose: ph.key === 'lose' ? st.loseSeat : null, step: s === st.cur ? st.step || null : null, active: G.activeSeats(st) };
     if (st.over) return v;
     if (lives(st, s) === 0) { v.hint = '你已出局，请旁观。'; return v; }
     const act = G.activeSeats(st).includes(s);

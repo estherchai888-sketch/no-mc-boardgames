@@ -256,18 +256,20 @@
           h('button', { class: 'pri', text: '写好了', onclick: once(() => { if (!pad.ink.length) return U.toast('还没写呢'); send(); }) })))] };
       });
     }
-    const judge = x.key === 'judge', sel = new Set(), can = judge && !p.view.locked;
+    const judge = x.key === 'judge', sel = new Set(), can = judge && !p.view.locked, okText = x.appeal ? '确实写对了' : '全都写对了';
     frame(p, x.key + x.round + (can ? '' : 'l'), () => {
       const cards = x.works.map((w, s) => {
-        const tap = can && w && w.ink, body = w && w.ink ? paper(w.ink, 300, 'mi sm') : h('div', { class: 'paper mi sm' }, w ? h('div', { class: 'typed', text: w.c }) : h('div', { class: 'none', text: '没写出来' }));
-        const mk = x.bad ? h('span', { class: 'mk' + (x.bad[s] ? ' b' : ''), text: x.bad[s] ? '✗' : '✓' }) : null;
-        const el = h('div', { class: 'wk' + (tap ? ' tap' : '') + (x.bad ? (x.bad[s] ? ' x' : ' good') : ''), onclick: tap ? () => { sel.has(s) ? sel.delete(s) : sel.add(s); el.classList.toggle('x', sel.has(s)); btn.textContent = sel.size ? '这' + sel.size + '个写错了' : '全都写对了'; } : null }, mk, body, h('div', { text: nmOf(p, s) }));
-        return el;
+        const tap = can && w && w.ink && (!x.appeal || (x.appeal.includes(s) && s !== me)), body = w && w.ink ? paper(w.ink, 300, 'mi sm') : h('div', { class: 'paper mi sm' }, w ? h('div', { class: 'typed', text: w.c }) : h('div', { class: 'none', text: '没写出来' }));
+        const res = x.bad && !judge, mk = res ? h('span', { class: 'mk' + (x.bad[s] ? ' b' : ''), text: x.bad[s] ? '✗' : '✓' }) : null;
+        const el = h('div', { class: 'wk' + (tap ? ' tap' : '') + (res ? (x.bad[s] ? ' x' : ' good') : ''), onclick: tap ? () => { sel.has(s) ? sel.delete(s) : sel.add(s); el.classList.toggle('x', sel.has(s)); btn.textContent = sel.size ? '这' + sel.size + '个写错了' : okText; } : null }, mk, body, h('div', { text: nmOf(p, s) }), x.saw[s] ? h('div', { class: 'dim', text: '认成了「' + x.saw[s] + '」' }) : null);
+        return x.appeal && !x.appeal.includes(s) ? null : el;
       });
-      const btn = h('button', { class: 'pri', text: '全都写对了', onclick: once(() => act(['j', [...sel].join(',')])) }), nb = judge ? null : nextBtn();
+      const btn = h('button', { class: 'pri', text: okText, onclick: once(() => act(['j', [...sel].join(',')])) }), nb = x.key === 'show' ? nextBtn() : null;
+      const ask = x.canAsk ? h('button', { text: '我写对了，申诉', onclick: () => act(['ask']) }) : null;
+      if (ask) nb.el.querySelector('.rowx').prepend(ask);
       return { nodes: [h('div', { class: 'ask' }, qLine(q), h('div', null, '正确写法', answer(q.ch), h('span', { class: 'dim', text: q.full }))),
-        h('div', { class: 'midx' }, can ? h('div', { class: 'dim', style: 'text-align:center;margin-bottom:6px', text: '对照答案，点出写错的字（自己写错了也要点哦）' }) : null, h('div', { class: 'works' + (x.works.length <= 4 ? ' few' : '') }, cards)),
-        judge ? h('div', { class: 'dock' }, can ? h('div', { class: 'rowx' }, btn) : h('div', { class: 'dim', style: 'text-align:center', text: '已提交，等其他人看完…' })) : nb.el], update: nb ? nb.update : null };
+        h('div', { class: 'midx' }, can ? h('div', { class: 'dim', style: 'text-align:center;margin-bottom:6px', text: x.appeal ? (can ? '有人申诉说自己写对了。觉得确实写错了，就点一下那个字' : '') : '自动判字没用上，这个字大家来判：点出写错的字' }) : null, h('div', { class: 'works' + (x.works.length <= 4 ? ' few' : '') }, cards)),
+        judge ? h('div', { class: 'dock' }, can ? h('div', { class: 'rowx' }, btn) : h('div', { class: 'dim', style: 'text-align:center', text: x.appeal && x.appeal.includes(me) ? '申诉已提交，等其他人看你的字…' : '已提交，等其他人看完…' })) : nb ? nb.el : h('div', { class: 'dock dim', style: 'text-align:center', text: '正在判字…' })], update: nb ? q => { nb.update(q); if (ask) { const y = q.view.lx.asked.includes(me); ask.disabled = y; if (y) ask.textContent = '已申诉'; } } : null };
     });
   }
 
