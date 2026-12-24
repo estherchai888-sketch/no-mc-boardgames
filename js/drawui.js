@@ -40,6 +40,7 @@
   .dx .wk .paper { width:100%; aspect-ratio:1; margin-bottom:3px; } .dx .wk .typed { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#1b1b22; font:400 64px/1 KaiTi,STKaiti,"Kaiti SC","楷体",serif; } .dx .works.few .typed { font-size:88px; } .dx .wk .none { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#a59f8e; font-size:14px; }
   .dx .wk .mk { position:absolute; right:2px; top:2px; z-index:2; width:26px; height:26px; line-height:26px; border-radius:50%; font-weight:900; font-size:15px; background:#4cc38a; color:#fff; } .dx .wk .mk.b { background:#e5636b; }
   .dx .ansc { display:inline-block; font:700 46px/1.1 KaiTi,STKaiti,"Kaiti SC","楷体",serif; color:#ffd166; vertical-align:middle; margin:0 8px; }
+  .dx .blk { display:flex; justify-content:center; gap:6px; margin:2px 0 4px; } .dx .blk span { width:38px; height:38px; line-height:36px; border:2px solid rgba(255,255,255,.25); border-radius:7px; font-size:22px; font-weight:900; } .dx .blk .on { border-color:#ffd166; color:#ffd166; background:rgba(255,209,102,.15); }
   .dx .hzb { width:104px; height:104px; border-radius:10px; background:#fffdf6; border:2px solid #d9534f; cursor:pointer; }
   /* 聊天和单人测试按钮挪到画纸上方，不挡着画 */
   body:has(.dx) .chatbtn { top:78px; padding:4px 7px; } body:has(.dx) .solopill { top:110px !important; }
@@ -232,19 +233,27 @@
     return box;
   }
   let said = '';
-  const hear = q => { if (NMC.sound) NMC.sound.preview(q.say); };
-  const qLine = (q, big) => [h('div', null, q.q.split('').map(c => (c === '□' ? h('span', { class: 'w', text: big || '（' + q.py + '）' }) : h('span', { style: 'font-size:22px;font-weight:700', text: c })))), h('div', { class: 'dim', text: LV[q.l] + ' · 写对得' + q.l + '分' })];
+  const hear = q => { if (NMC.sound) NMC.sound.preview(q.say); }; // 听写必须出声：右上角静音也照念
+  const qLine = q => h('div', null, q.q.split('').map(c => (c === '□' ? h('span', { class: 'w', text: '（' + q.py + '）' }) : h('span', { style: 'font-size:22px;font-weight:700', text: c }))));
+  // 听写时屏幕上只有空格子，不出现词，也不出现拼音
+  const blanks = q => [h('div', { class: 'blk' }, [...Array(q.len).keys()].map(i => h('span', { class: i === q.at ? 'on' : null, text: i === q.at ? '？' : '' }))),
+    h('div', { class: 'dim', text: '听主持人念，写第' + (q.at + 1) + '个字 · ' + LV[q.l] + ' ' + q.l + '分' })];
+  let leave = null; // 听写中切出网页：马上按现在写的样子交卷，回来不能再改
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && leave) { const f = leave; leave = null; f(); } });
   function forget(p) {
     const x = p.view.lx, me = p.mySeat, q = x.q;
     loadHz();
+    if (x.key !== 'write' || p.view.locked) leave = null;
     if (x.key === 'write') {
-      if (p.view.locked) return frame(p, 'ww' + x.round, () => ({ nodes: [h('div', { class: 'ask' }, qLine(q)), wait(x.mine ? '📨' : '🫥', x.mine ? '已经交了，等其他人写完' : '你交了白卷，等其他人写完', '不许偷偷查手机哦')] }));
+      if (p.view.locked) return frame(p, 'ww' + x.round, () => ({ nodes: [h('div', { class: 'ask' }, blanks(q)), wait(x.mine ? '📨' : '🫥', x.mine ? '已经交了，等其他人写完' : '你交了白卷，等其他人写完')] }));
       return frame(p, 'w' + x.round, () => {
         const pad = cur.pad = makePad({ mi: true, wid: 1, onDraft: draft(x.pid) });
-        const k = p.phase.phaseId + '|' + p.names.join(); if (said !== k) { said = k; if (NMC.sound && NMC.sound.mode === 'all') setTimeout(() => hear(q), 300); }
-        return { nodes: [h('div', { class: 'ask' }, qLine(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'rowx' },
-          NMC.sound ? h('button', { text: '🔊 念一遍', onclick: () => hear(q) }) : null, h('button', { text: '我忘了', onclick: () => { if (confirmTwice('no' + x.round)) { pad.stop(); act(['no']); } } }),
-          h('button', { class: 'pri', text: '写好了', onclick: once(() => { if (!pad.ink.length) return U.toast('还没写呢'); act(['ink', JSON.stringify(pad.ink)]); }) })))] };
+        const send = () => act(pad.ink.length ? ['ink', JSON.stringify(pad.ink)] : ['no']);
+        leave = () => { pad.stop(); send(); U.toast('你切出了网页，这个字已自动交卷'); };
+        const k = p.matchId + '|' + p.phase.phaseId; if (said !== k) { said = k; setTimeout(() => hear(q), 60); }
+        return { nodes: [h('div', { class: 'ask' }, blanks(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'dim', style: 'text-align:center;font-size:12px', text: '听不清就调大音量再听一遍。切出网页会自动交卷' }), h('div', { class: 'rowx' },
+          h('button', { text: '🔊 再念', onclick: () => hear(q) }), h('button', { text: '我忘了', onclick: () => { if (confirmTwice('no' + x.round)) { pad.stop(); act(['no']); } } }),
+          h('button', { class: 'pri', text: '写好了', onclick: once(() => { if (!pad.ink.length) return U.toast('还没写呢'); send(); }) })))] };
       });
     }
     const judge = x.key === 'judge', sel = new Set(), can = judge && !p.view.locked;
@@ -256,7 +265,7 @@
         return el;
       });
       const btn = h('button', { class: 'pri', text: '全都写对了', onclick: once(() => act(['j', [...sel].join(',')])) }), nb = judge ? null : nextBtn();
-      return { nodes: [h('div', { class: 'ask' }, qLine(q, null).slice(0, 1), h('div', null, '正确写法', answer(q.ch), h('span', { class: 'dim', text: q.say }))),
+      return { nodes: [h('div', { class: 'ask' }, qLine(q), h('div', null, '正确写法', answer(q.ch), h('span', { class: 'dim', text: q.full }))),
         h('div', { class: 'midx' }, can ? h('div', { class: 'dim', style: 'text-align:center;margin-bottom:6px', text: '对照答案，点出写错的字（自己写错了也要点哦）' }) : null, h('div', { class: 'works' + (x.works.length <= 4 ? ' few' : '') }, cards)),
         judge ? h('div', { class: 'dock' }, can ? h('div', { class: 'rowx' }, btn) : h('div', { class: 'dim', style: 'text-align:center', text: '已提交，等其他人看完…' })) : nb.el], update: nb ? nb.update : null };
     });

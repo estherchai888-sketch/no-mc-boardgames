@@ -82,7 +82,7 @@
       if (x.key !== 'write') return null;
       if (m.wpid !== x.pid) { m.wpid = x.pid; m.at = C.now + (4000 + R.int(9000)) * pf; }
       if (C.now < m.at) return null;
-      const q = NMC.HARDCHARS.find(h => h.q === x.q.q && h.py === x.q.py), ok = [0, 0.85, 0.65, 0.42][x.q.l];
+      const q = NMC.HARDCHARS.find(h => NMC.dictation(h) === x.q.say), ok = [0, 0.85, 0.65, 0.42][x.q.l];
       if (chance(ok)) return ['c', q.ch];
       return q.bad && chance(0.7) ? ['c', q.bad] : ['no'];
     },

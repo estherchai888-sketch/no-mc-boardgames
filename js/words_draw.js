@@ -26,5 +26,9 @@
   NMC.HARDCHARS = [];
   [1, 2, 3].forEach(l => F[l].split(' ').forEach(x => { const [w, py, bad] = x.split('/'); const m = /〔(.)〕/.exec(w); NMC.HARDCHARS.push({ l, q: w.replace(/〔.〕/, '□'), full: w.replace(/[〔〕]/g, ''), ch: m[1], py, bad: bad === '-' ? null : bad }); }));
 
+  // 听写时主持人念的话。每一句都是固定短句（词 + 下面几句），方便提前录音；屏幕上绝不能显示这段文字
+  const NTH = ['一', '二', '三', '四', '五', '六'];
+  NMC.dictation = q => '请听好。' + q.full + '。写第' + NTH[q.q.indexOf('□')] + '个字。' + q.full + '。';
+
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);

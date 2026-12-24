@@ -799,7 +799,7 @@
     return H.minds[s] || (H.minds[s] = NMC.bots.newMind(seat && seat.bot ? seat.bot.p : null));
   }
   function chatPost(s, text, to, meta) {
-    if (!H) return;
+    if (!H || (H.st && H.g.noChat && H.g.noChat(H.st))) return;
     text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (!text) return;
     to = Number.isInteger(to) && to >= 0 && to < H.seats.length && to !== s ? to : null;
@@ -977,6 +977,7 @@
     d = Object.assign({}, d, { chat: CS.all });
     const msgs = d.chat, last = msgs.length ? msgs[msgs.length - 1].id : 0;
     Object.assign(CS, { send, d, me: d.you });
+    if (d.view && d.view.lx && d.view.lx.nochat) { CS.bub = last; chatHide(); return; } // 听写中：不能打字，免得用输入法查字
     if (CS.open) CS.seen = last;
     // 新消息冒泡（聊天框关着的时候）
     const fresh = msgs.filter(m => m.id > CS.bub && m.s !== d.you);
@@ -1085,6 +1086,7 @@
       gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you, names: d.names, avatars: d.avatars, online: d.online, isHost,
       deadline: d.remain === null || d.phase.hideTimer ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
+      matchId: d.matchId,
       onInk: isHost ? (op => hostInk(H.solo ? H.me : 0, op)) : (op => { if (C.conn && C.conn.open) C.conn.send({ t: 'ink', op }); }),
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,
     });

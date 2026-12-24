@@ -33,7 +33,7 @@ for (const g of Object.values(NMC.games)) {
     st.log.forEach((l, k) => { lines += check(l, { gameId: g.id, names, i: k }); });
   }
 }
-NMC.HARDCHARS.forEach(q => { check(q.full, { gameId: 'forget', names: ['甲', '乙'], i: 0 }); const t = N.batch([q.full], {}).map(x => x.text).join(''); assert(t.includes(q.full), '听写词念得不对：' + q.full + ' ⇒ ' + t); });
+NMC.HARDCHARS.forEach(q => { const d = NMC.dictation(q); check(d, { gameId: 'forget', names: ['甲', '乙'], i: 0 }); const t = N.batch([d], {}).map(x => x.text); assert.deepStrictEqual(t.join(''), d, '听写念得不对'); assert.strictEqual(t[1], q.full + '。', '词要单独成句，才能用录音'); });
 console.log('随机对局台词', lines, '条，全部可念');
 
 const names = ['小北', '阿南', '西西'], say = (t, i, id) => { const x = N.line(t, { gameId: id || 'wolf', names, i: i || 0 }); return x && x.text; };

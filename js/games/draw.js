@@ -152,7 +152,7 @@
 
   // ==================== 提笔忘字 ====================
   const F = { id: 'forget', name: '提笔忘字', min: 2, max: 10, netOnly: true,
-    desc: '听主持人念词、看拼音，用手指把那个字写出来。天天见的字，真要写的时候你还记得吗？写完大家一起看答案、挑错字。' };
+    desc: '听主持人念词，用手指把那个字写出来。屏幕上不给字也不给拼音，全靠耳朵和记性。写完大家一起看答案、挑错字。' };
   const FR = 8;
   F.setup = names => {
     const st = base('forget', names);
@@ -167,13 +167,14 @@
     st.round++;
     if (st.round >= FR) return byScore(st, FR + '个字写完了，分高者胜', ['这局的字：' + st.qs.map(q => q.full).join('、')]);
     st.q = st.qs[st.round]; st.works = Array(st.n).fill(null); st.draft = {}; st.bad = null;
-    NMC.newPhase(st, 'write', { label: lbl(st) + ' · 写字', seconds: 35, endEarly: 'all' });
+    NMC.newPhase(st, 'write', { label: lbl(st) + ' · 听写', seconds: 42, endEarly: 'all' });
   }
   F.activeSeats = seats;
   F.board = board((st, s) => [st.score[s] + '分'].concat(st.phase.key === 'write' ? [st.phase.acts[s] ? '已交' : '在写'] : []));
   F.view = (st, s) => {
     const k = st.phase.key, w = k === 'write';
-    const lx = { round: st.round, rounds: FR, q: { q: st.q.q, py: st.q.py, l: st.q.l, say: st.q.full, ch: w ? null : st.q.ch }, works: w ? null : st.works, bad: st.bad, right: st.right.slice(), mine: w ? st.works[s] : null, judged: k === 'judge' ? st.phase.acts[s] || null : null };
+    const lx = { round: st.round, rounds: FR, nochat: w, // 听写时关掉聊天框：防止用输入法查字、互相报答案
+      q: w ? { l: st.q.l, len: st.q.q.length, at: st.q.q.indexOf('□'), say: NMC.dictation(st.q) } : { q: st.q.q, py: st.q.py, l: st.q.l, full: st.q.full, ch: st.q.ch }, works: w ? null : st.works, bad: st.bad, right: st.right.slice(), mine: w ? st.works[s] : null, judged: k === 'judge' ? st.phase.acts[s] || null : null };
     return view(st, s, lx, { canAct: (w || k === 'judge') && st.phase.acts[s] === undefined, locked: st.phase.acts[s] !== undefined, earlyLabel: '下一个字' });
   };
   F.act = (st, s, ids) => {
@@ -191,6 +192,7 @@
     st.phase.acts[s] = ['j', t.join(',')];
     return null;
   };
+  F.noChat = st => st.phase.key === 'write';
   F.ink = (st, s, op) => draftOp(st, s, op, st.phase.key === 'write' && st.phase.acts[s] === undefined);
   F.endPhase = st => {
     const k = st.phase.key, acts = st.phase.acts;

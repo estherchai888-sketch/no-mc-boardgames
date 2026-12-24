@@ -45,7 +45,10 @@ NMC.HARDCHARS.forEach(q => { assert(q.q.includes('□') && q.full.includes(q.ch)
 // ---------- 提笔忘字：判定 ----------
 {
   const g = NMC.games.forget, st = g.setup(nm(4), {}), L = st.q.l;
-  assert(!('ch' in g.view(st, 0).lx.q) || g.view(st, 0).lx.q.ch === null);
+  { // 听写时：除了给语音用的 say，画面数据里没有字、没有拼音，聊天关闭
+    const v = g.view(st, 0), sayT = v.lx.q.say; assert(sayT.includes(st.q.full) && v.lx.nochat && g.noChat(st)); delete v.lx.q.say;
+    const all = JSON.stringify([v, g.board(st), st.log]); assert(!all.includes(st.q.ch) && !all.includes(st.q.py) && !all.includes(st.q.full), '听写时泄露了答案');
+  }
   NMC.doAct(g, st, 0, ['ink', ink()]); NMC.doAct(g, st, 1, ['ink', ink()]); NMC.doAct(g, st, 2, ['c', st.q.ch]);
   g.ink(st, 3, ['d', st.phaseId, JSON.parse(ink())]); g.endPhase(st); // 3号没交，用草稿
   assert.strictEqual(st.phase.key, 'judge'); assert(st.works[3].ink);
