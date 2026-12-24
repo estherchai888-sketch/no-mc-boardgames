@@ -169,7 +169,7 @@
   function rulesOverlay(id) {
     document.querySelectorAll('.overlay').forEach(e => e.remove());
     const close = () => ov.remove();
-    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, NMC.howto.has(id) ? h('button', { style: 'width:100%;margin-bottom:10px', text: '👆 怎么操作？看图示指南', onclick: () => NMC.howto.show(id) }) : null, guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
     document.body.appendChild(ov);
   }
   const SEATC = ['#e5636b', '#f0a64b', '#d8c34a', '#4cc38a', '#4aa8e0', '#9b7bf0'];
@@ -202,7 +202,7 @@
     } });
     const join = () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); };
     fitShow({
-      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '无需主持人的聚会桌游')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, NMC.voice ? NMC.voice.homeBtn() : null, h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
+      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '无需主持人的聚会桌游')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, NMC.voice ? NMC.voice.homeBtn() : null, h('button', { class: 'qbtn', text: '❓ 指南', onclick: () => NMC.howto.list(cats) }), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
         h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
         h('div', { class: 'htabs' }, tabBtns),
         saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
@@ -240,13 +240,14 @@
             : [h('button', { class: 'pri', text: '每人一台手机', onclick: () => { if (needName()) { dr.remove(); hostCreate(id); } } }),
               h('button', { text: NMC.games[id].openInfo ? '一台手机对下' : '一台手机传着玩', onclick: () => { dr.remove(); localSetup(id); } })],
           h('button', { text: '🤖 单人测试（机器人补位）', onclick: () => { if (needName()) { dr.remove(); soloSetup(party ? id : q ? q.id : id); } } }),
-          h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id) }))));
+          h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('button', { text: '👆 操作指南', onclick: () => NMC.howto.show(id) }), h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id) })))));
       document.body.appendChild(dr);
       requestAnimationFrame(() => dr.classList.add('open'));
     }
     if (roomFromLink && myName()) { /* 带链接进来且已有昵称，直接加入 */ history.replaceState(null, '', location.pathname); clientJoin(roomFromLink.toUpperCase()); return; }
     const last = LS.get('nmc_lastroom', null);
-    if (last && Date.now() - last.t < 3 * 3600e3 && myName()) clientJoin(last.code); // 刷新或误关网页后自动回到原房间
+    if (last && Date.now() - last.t < 3 * 3600e3 && myName()) { clientJoin(last.code); return; } // 刷新或误关网页后自动回到原房间
+    NMC.howto.home(!!roomFromLink);
   }
 
   function rulesPage(id) {
@@ -491,6 +492,7 @@
         const names = ins.map((x, i) => x.value.trim().slice(0, 10) || ('玩家' + (i + 1)));
         keep(); localBegin(gameId, names);
       } }), h('button', { text: '返回', onclick: home }))] });
+    NMC.howto.game(gameId);
   }
   let L = null, localLoop = null;
   function localBegin(gameId, names) {
@@ -752,6 +754,7 @@
         h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
         h('button', { text: '规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '解散房间', onclick: hostClose }))] });
+    NMC.howto.game(g.id);
   }
   function hostStartGame() {
     const names = H.seats.map(x => x.name);
@@ -783,6 +786,7 @@
       g.variant && g.variant(n) ? h('div', { class: 'card hint', text: g.variant(n) }) : null,
       g.GOAL ? h('div', { class: 'card dim', text: '好感印记目标：' + g.GOAL(n) + ' 枚。' }) : null], dock: [
       h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始（1个你 + ' + (n - 1) + '个机器人）', onclick: () => soloBegin(gameId, n) }), h('button', { text: '返回', onclick: home }))] });
+    NMC.howto.game(gameId);
   }
   function soloBegin(gameId, n) {
     const g = NMC.games[gameId];
@@ -888,9 +892,10 @@
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }))] });
+      NMC.howto.game(g.id);
       return;
     }
-    if (d.t === 'view') { C.last = d; renderPack(d, false); return; }
+    if (d.t === 'view') { C.last = d; renderPack(d, false); NMC.howto.live(); return; }
     if (d.t === 'ink') { // 画家的新笔画：接到手里这份画上（顺序有保证；换了阶段的旧笔画不要）
       const lx = C.last && C.last.view && C.last.view.lx;
       if (lx && lx.ink && lx.pid === d.pid && NMC.Ink.apply(lx.ink, d.op)) NMC.drawui.onInk(lx.ink);
