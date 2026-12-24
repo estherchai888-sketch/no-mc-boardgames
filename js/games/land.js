@@ -458,7 +458,7 @@
     if (st.tickets[o.from] < o.gt || st.tickets[o.to] < o.wt) return '免租券不够';
     return null;
   }
-  G.validOffer = validOffer;
+  G.validOffer = validOffer; G.BAIL = BAIL;
   function dropBadOffers(st) { st.offers = st.offers.filter(o => !validOffer(st, o)); }
   function tradeAct(st, s, a, nids) {
     if (nids !== 1) return '无效操作';

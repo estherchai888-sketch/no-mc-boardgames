@@ -94,10 +94,11 @@
   const isTalk = (g, st) => !!(TALK[g.id] && TALK[g.id].includes(st.phase.key)) && !st.over;
 
   function decide(C) {
+    const B = C.brain, ok = ids => !ids || !B.legal || ids[0] === '__early' || B.legal(C, ids);
     const q = C.mem.q;
-    if (q && q.length) return [q.shift()];
-    const r = C.brain.act ? C.brain.act(C) : undefined;
-    if (r !== undefined) return r;
+    while (q && q.length) { const x = [q.shift()]; if (ok(x)) return x; }
+    const r = B.act ? B.act(C) : undefined;
+    if (r !== undefined) return ok(r) ? r : (B.fallback ? B.fallback(C) : null);
     return genericChoose(C);
   }
   // 讨论阶段：开场白说完、该回的话回完、真人最近没在打字、并且过了一会儿，才点“结束”
