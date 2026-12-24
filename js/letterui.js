@@ -215,4 +215,5 @@
   NMC.screens = NMC.screens || {};
   NMC.screens.letter = screen;
   NMC.letterManual = manual;
+  NMC.letterDrawer = drawer;
 })();

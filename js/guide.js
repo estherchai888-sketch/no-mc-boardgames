@@ -112,6 +112,7 @@
     ['p', '6,14 20,10 34,14 30,25 20,35 10,25', '#e8772e'], ['p', '6,16 14,23 20,26 26,23 34,16 30,26 20,35 10,26', '#fff3e3'],
     ['p', '12,18 17,19.5 12.5,20.5', '#1c1c22'], ['p', '28,18 23,19.5 27.5,20.5', '#1c1c22'], ['c', 20, 33, 1.9, '#1c1c22']] };
 
+  NMC.ARTDATA = ART; // 第一视角牌桌把同一份图形画到 3D 牌面上
   NMC.ARTBG = Object.fromEntries(Object.entries(ART).map(([k, v]) => [k, v.bg]));
   NMC.art = function (key, size, bigText) {
     const a = ART[key] || { bg: '#5b6475', s: [] };

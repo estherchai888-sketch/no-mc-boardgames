@@ -73,6 +73,10 @@
     if (st.ghost) v.table.push({ label: '👻幽灵水手 赢' + st.won[st.n] + '墩', cards: st.hands[st.n].map(c => Object.assign(cv(c), { open: true })) });
     v.table = v.table.concat([...Array(st.n).keys()].map(t => ({ player: t, cur: ph.key === 'trick' && cur(st) === t, label: '{y:' + st.score[t] + '分} ' + (ph.key === 'bid' ? (ph.acts[t] ? '{g:✓已叫}' : '…思考中') : '叫' + st.bids[t] + ' 赢' + st.won[t]) })));
     const hand = st.hands[s] || [];
+    // 第一视角牌桌（js/fpvgames.js）用：别人的手牌只给张数（幽灵水手本来就是明牌）
+    v.fp = { round: st.round, phase: ph.key, n: st.n, N: st.N, ghost: st.ghost, score: st.score.slice(), bids: ph.key === 'bid' ? null : st.bids.slice(), won: st.won.slice(), acted: st.bids.map((_, t) => ph.key === 'bid' && ph.acts[t] !== undefined),
+      hands: st.hands.map(x => x.length), ghostHand: st.ghost ? st.hands[st.n].map(c => ({ id: c, c: cv(c) })) : null, hand: hand.map(c => ({ id: c, c: cv(c) })), cur: ph.key === 'trick' ? cur(st) : null, led: led ? SN[led] : null,
+      tno: st.won.reduce((a, b) => a + b, 0), trick: st.trick.map(t => ({ s: t.s, c: cv(t.c) , id: t.c })), last: st.last ? { w: st.last.w, trick: st.last.trick.map(t => ({ s: t.s, c: cv(t.c), id: t.c })) } : null };
     if (st.over) return v;
     if (ph.key === 'bid') {
       v.cards = hand.map(c => Object.assign(cv(c), { open: true }));

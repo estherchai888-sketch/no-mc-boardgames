@@ -36,6 +36,10 @@
         return { player: t, label: '{y:' + st.score[t] + '分}' + (ph.key === 'play' ? (ph.acts[t] ? ' {g:✓已出}' : ' …思考中') : '') + (st.last ? ' · 上轮出{b:' + st.last[t] + '}' : '') + (used.length ? '\n用过 ' + used.join(' ') : '') };
       }));
     if (ph.key !== 'play') v.cards = st.hands[s].map(c => ({ k: 'num', name: '', big: String(c), open: true }));
+    // 第一视角牌桌（js/fpvgames.js）用：全是公开信息，别人暗出的牌只说“出了”，不给数字
+    v.fp = { round: st.round, phase: ph.key, pot: st.pot.slice(), deck: st.deck.length, score: st.score.slice(), hands: st.hands.map((x, t) => x.length - (ph.key === 'play' && ph.acts[t] ? 1 : 0)),
+      acted: st.hands.map((_, t) => ph.key === 'play' && ph.acts[t] !== undefined), mine: ph.key === 'play' && ph.acts[s] ? +ph.acts[s][0].slice(1) : null, last: st.last ? st.last.slice() : null,
+      hand: (st.hands[s] || []).slice(), used: st.hands.map(x => [...Array(15).keys()].map(i => i + 1).filter(c => !x.includes(c))), won: st.won.map(x => x.slice()) };
     if (st.over) return v;
     if (ph.key === 'play') {
       v.canAct = true;
