@@ -54,7 +54,7 @@
     },
     spy2: {
       name: '地点间谍·两人版', min: 2, max: 2, minutes: 6, blurb: '可能你是间谍，可能对方是，也可能根本没有间谍。问答后同时说出判断。',
-      talk: '两人轮流当面提问。最后同时说出判断：平民说“对方是间谍”或“没有间谍”，间谍说出猜的地点。',
+      talk: '两人轮流提问。最后同时说出判断：平民说“对方是间谍”或“没有间谍”，间谍说出猜的地点。',
       deal() {
         const L = NMC.SPY_LOCS, loc = R.pick(L);
         const locs = R.shuffle([loc].concat(R.shuffle(L.filter(x => x !== loc)).slice(0, 19)));
