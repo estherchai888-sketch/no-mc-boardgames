@@ -2,7 +2,7 @@
 // 网页当主持人。为了一台手机传着玩时不暴露谁有身份，夜里分两个阶段，每个人都要拿手机操作：
 //   夜·一：狼人投刀、守卫守人、预言家查验；没能力的人选“最怀疑的人”（只作笔记）。
 //   夜·二：女巫看刀口决定救/毒；其他人再点一次怀疑对象。
-// 白天：公布昨夜出局 → 猎人开枪（如果有）→ 当面讨论 → 同时投票放逐（平票无人出局）→ 猎人开枪 → 入夜。
+// 白天：公布昨夜出局 → 猎人开枪（如果有）→ 讨论 → 同时投票放逐（平票无人出局）→ 猎人开枪 → 入夜。
 // 胜负：狼全部出局好人胜；8人及以上“屠边”（村民全灭或神职全灭）狼胜；7人及以下狼人数 ≥ 好人数时狼胜。
 (function (root) {
   const NMC = root.NMC;
@@ -56,7 +56,7 @@
   };
   G.publicInfo = function (st) {
     if (isDual(st)) return D().publicInfo ? D().publicInfo(st) : [st.phase.label];
-    if (st.phase.key === 'day') return ['{big:第' + st.day + '天}', st.lastDead.length ? '昨夜出局：{r:' + st.lastDead.map(s => nm(st, s)).join('、') + '}' : '{g:昨夜是平安夜}', '大家当面讨论（出局的人可以先说遗言），讨论完点下面的按钮去投票。'];
+    if (st.phase.key === 'day') return ['{big:第' + st.day + '天}', st.lastDead.length ? '昨夜出局：{r:' + st.lastDead.map(s => nm(st, s)).join('、') + '}' : '{g:昨夜是平安夜}', '大家讨论（出局的人可以先说遗言），讨论完点下面的按钮去投票。'];
     return [st.phase.label];
   };
 
@@ -96,7 +96,7 @@
       } else { v.hint = '再选一次你怀疑的人（所有人这一步都一样，免得被看出谁有身份）。'; v.options = seatOpts(st, t => t === s); }
       return v;
     }
-    if (k === 'day') { v.hint = '当面讨论，讨论完全员点按钮去投票。'; v.earlyLabel = '讨论完了，去投票'; return v; }
+    if (k === 'day') { v.hint = '讨论，讨论完全员点按钮去投票。'; v.earlyLabel = '讨论完了，去投票'; return v; }
     if (k === 'vote') { v.canAct = true; v.hint = '投票放逐一人，或弃票。票数唯一最多的人出局，平票没人出局。'; v.options = seatOpts(st, t => t === s, '弃票'); return v; }
     if (k === 'hunter') {
       if (st.hunterQ[0] !== s) { v.hint = '等猎人决定要不要开枪。'; return v; }
