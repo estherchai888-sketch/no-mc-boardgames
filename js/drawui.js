@@ -240,7 +240,7 @@
   const qLine = q => h('div', null, q.q.split('').map(c => (c === '□' ? h('span', { class: 'w', text: '（' + q.py + '）' }) : h('span', { style: 'font-size:22px;font-weight:700', text: c }))));
   // 听写时屏幕上只有空格子，不出现词，也不出现拼音
   const blanks = q => [h('div', { class: 'blk' }, [...Array(q.len).keys()].map(i => h('span', { class: i === q.at ? 'on' : null, text: i === q.at ? '？' : '' }))),
-    h('div', { class: 'dim', text: '听主持人念，写第' + (q.at + 1) + '个字 · ' + LV[q.l] + ' ' + q.l + '分' })];
+    h('div', { class: 'dim', text: '听星光念，写第' + (q.at + 1) + '个字 · ' + LV[q.l] + ' ' + q.l + '分' })];
   // ---- 听不到就没法玩：静音、浏览器不让出声、音量太小，都弹出来提醒 ----
   let vol = null, heardAt = 0, muteOk = null;
   const closeVol = () => { if (vol) { clearInterval(vol.t); vol.el.remove(); vol = null; } };
@@ -251,19 +251,19 @@
     if (loop) loop();
   }
   // 音量帮助：一边循环放声音一边让他调，因为安卓只有正在出声时，侧键调的才是媒体音量
-  const volHelp = play => volPop('把音量调大', ['主持人正在反复念，{y:现在按手机侧面的音量＋键}，调到听得清为止。', '还是没声音？看看是不是连着蓝牙耳机或音箱。iPhone 再看一下侧面的静音开关。', '别切出网页，听写时切出去会自动交卷。'], [['听到了', () => {}]], play);
+  const volHelp = play => volPop('听得到星光吗？', ['我正在一遍遍地念，{y:你现在按手机侧面的音量＋键}，调到听得清为止。', '还是没声音？看看是不是连着蓝牙耳机或音箱。用 iPhone 的话，再看一下侧面的静音开关。', '别切出网页哦，听写时切出去会自动交卷。'], [['听到你了', () => {}]], play);
   // 返回 true 表示弹了提醒
   function needSound(p, play) {
     if (NMC.sound.mode !== 'all' && muteOk !== p.matchId) {
-      volPop('你现在是静音', ['这个游戏{y:全靠听主持人念词}，屏幕上不会显示。请打开声音，并把手机音量调大。'], [['🔊 打开声音', () => { NMC.sound.setMode('all'); play(); }], ['保持静音，只听念词', () => { muteOk = p.matchId; play(); }]]);
+      volPop('你把星光静音啦', ['这个游戏{y:全靠听我念词}，屏幕上不会显示。帮我打开声音，再把手机音量调大一点吧。'], [['🔊 打开声音', () => { NMC.sound.setMode('all'); play(); }], ['先静音，只听你念词', () => { muteOk = p.matchId; play(); }]]);
       return true;
     }
     return false;
   }
-  function checkBlocked(play) { setTimeout(() => { if (!vol && cur.root && cur.root.isConnected && NMC.sound.blocked()) volPop('手机还没出声', ['浏览器要你先点一下，才允许放声音。请顺手把音量调大。'], [['🔊 点这里听', play]]); }, 900); }
+  function checkBlocked(play) { setTimeout(() => { if (!vol && cur.root && cur.root.isConnected && NMC.sound.blocked()) volPop('星光还没法出声', ['浏览器要你先点一下，才让我说话。顺手把音量也调大吧。'], [['🔊 点这里听', play]]); }, 900); }
   // 开局试声音：主持人念一个号码，选对了才算听得到
   function ear(p) {
-    if (p.view.locked) return frame(p, 'earw', () => ({ nodes: [wait('👂', '听得到，准备好了', '等其他人试完声音就开始')] }));
+    if (p.view.locked) return frame(p, 'earw', () => ({ nodes: [wait('👂', '听得到，准备好了', '等其他人都听到星光，就开始')] }));
     frame(p, 'ear', () => {
       const ok = () => { heardAt = Date.now(); act(['ok']); };
       if (NMC.sound.mode === 'all' && !NMC.sound.blocked() && Date.now() - heardAt < 20 * 60000) { setTimeout(ok, 300); return { nodes: [wait('👂', '准备开始…')] }; } // 刚玩过一局，不用再试
@@ -273,12 +273,12 @@
       const nums = h('div', { class: 'earn' }, [1, 2, 3, 4, 5, 6].map(i => h('button', { text: i + '号', onclick: () => {
         if (!heard) { tip.textContent = '先点上面的按钮听一遍'; return; }
         if (i === n) return ok();
-        next(); tip.textContent = '不对，把音量调大一点，再听一遍'; play();
+        next(); tip.textContent = '不是这个。把音量调大一点，我再念一遍'; play();
       } })));
-      let heard = false; const go = () => { heard = true; big.textContent = '🔊 再听一遍'; tip.textContent = '主持人念的是几号？'; play(); };
-      const big = h('button', { class: 'pri', style: 'width:100%;font-size:20px;padding:16px', text: '🔊 点这里听声音', onclick: go });
+      let heard = false; const go = () => { heard = true; big.textContent = '🔊 再听一遍'; tip.textContent = '星光念的是几号？'; play(); };
+      const big = h('button', { class: 'pri', style: 'width:100%;font-size:20px;padding:16px', text: '🔊 点这里听星光说话', onclick: go });
       setTimeout(() => { if (cur.root && cur.root.contains(big)) needSound(p, go); }, 60);
-      return { nodes: [h('div', { class: 'ask' }, h('span', { class: 'w', text: '先试试声音' }), h('div', { class: 'dim', text: '这个游戏全靠听主持人念词。请把手机音量调大' })), h('div', { class: 'midx' }, big, tip, nums, h('button', { style: 'width:100%;margin-top:16px', text: '🔇 听不到声音', onclick: () => { heard = true; tip.textContent = '主持人念的是几号？'; volHelp(play); } }))] };
+      return { nodes: [h('div', { class: 'ask' }, h('span', { class: 'w', text: '先试试声音' }), h('div', { class: 'dim', text: '我是星光，这个游戏全靠听我念词。先把手机音量调大吧' })), h('div', { class: 'midx' }, big, tip, nums, h('button', { style: 'width:100%;margin-top:16px', text: '🔇 听不到星光', onclick: () => { heard = true; tip.textContent = '星光念的是几号？'; volHelp(play); } }))] };
     });
   }
   let leave = null; // 听写中切出网页：马上按现在写的样子交卷，回来不能再改
@@ -295,7 +295,7 @@
         const send = () => act(pad.ink.length ? ['ink', JSON.stringify(pad.ink)] : ['no']);
         leave = () => { pad.stop(); send(); U.toast('你切出了网页，这个字已自动交卷'); };
         const k = p.matchId + '|' + p.phase.phaseId; if (said !== k) { said = k; setTimeout(() => { if (cur.pad !== pad) return; if (!needSound(p, () => hear(q))) { hear(q); checkBlocked(() => hear(q)); } }, 60); }
-        return { nodes: [h('div', { class: 'ask' }, blanks(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, '切出网页会自动交卷。', h('span', { class: 'lnk', text: '🔇 听不到声音？', onclick: () => volHelp(() => hear(q)) })), h('div', { class: 'rowx' },
+        return { nodes: [h('div', { class: 'ask' }, blanks(q)), stage(pad.el), pad.tools, h('div', { class: 'dock' }, h('div', { class: 'dim', style: 'text-align:center;font-size:12px' }, '切出网页会自动交卷。', h('span', { class: 'lnk', text: '🔇 听不到星光？', onclick: () => volHelp(() => hear(q)) })), h('div', { class: 'rowx' },
           h('button', { text: '🔊 再念', onclick: () => hear(q) }), h('button', { text: '我忘了', onclick: () => { if (confirmTwice('no' + x.round)) { pad.stop(); act(['no']); } } }),
           h('button', { class: 'pri', text: '写好了', onclick: once(() => { if (!pad.ink.length) return U.toast('还没写呢'); send(); }) })))] };
       });
