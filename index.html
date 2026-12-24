@@ -199,6 +199,8 @@
   .hhead { display:flex; justify-content:space-between; align-items:center; padding:8px 0 4px; }
   .htl { font-size:22px; font-weight:900; letter-spacing:3px; background:linear-gradient(90deg,#f3dc95,#d9b45a,#fff1c4); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .hsub { font-size:12px; }
+  .hhead .qbtn { white-space:nowrap; flex:none; }
+  @media (max-width:430px) { .hsub .en { display:none; } }
   .hbar { display:flex; gap:6px; align-items:center; padding:4px 0 6px; } .hbar input { padding:8px 10px; min-width:0; } .hbar input:nth-of-type(1) { flex:1.2; } .hbar input:nth-of-type(2) { flex:1; text-transform:uppercase; } .hbar button { padding:8px 12px; flex:none; }
   .avabtn { font-size:22px; padding:4px 8px !important; line-height:1.2; border-radius:50%; background:#1d2650; border-color:#d9b45a; }
   .avaov { display:flex; align-items:center; justify-content:center; } .avapop { background:#1f232c; border:1px solid #d9b45a; border-radius:14px; padding:14px; max-width:300px; }
@@ -259,6 +261,18 @@
   .cardpop { display:flex; align-items:center; justify-content:center; z-index:40; }
   .cpin { text-align:center; padding:22px 18px; max-width:320px; background:#1f232c; border:2px solid #d9b45a; border-radius:16px; margin:16px; animation:pop .25s ease both; }
   .cpname { font-size:24px; font-weight:900; margin:8px 0 6px; color:#ffe7a8; } .cpd { font-size:17px; line-height:1.5; margin-bottom:10px; }
+  /* 手机横屏的首页：标题和昵称栏并成一行，6张牌排一排；详情改成左图右按钮 */
+  @media (orientation:landscape) and (max-height:520px) and (min-width:560px) {
+    #app:has(.homex) { max-width:980px; }
+    .homex { max-width:none; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); column-gap:14px; }
+    .homex > .hbar { padding:6px 0 4px; } .homex > .hhead { gap:10px; padding:6px 0 4px; } .homex .hsub { display:none; }
+    .homex > .htabs, .homex > .hresume, .homex > .gmid { grid-column:1 / -1; } .homex > .gmid { grid-row:4; } .homex > .htabs { padding-bottom:4px; } .homex .htab { padding:3px 0; }
+    .homex .tarots { grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding:2px 0 8px; }
+    .homex .tart { padding:4px 0; }
+    .gdin { width:min(92vw,680px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); column-gap:18px; row-gap:4px; padding-top:12px; justify-items:center; }
+    .gdin > .troman { display:none; } .gdin > .gdart { grid-column:1; grid-row:1; } .gdin > .gdart svg { width:60px; height:60px; } .gdin > h2 { grid-column:1; grid-row:2; font-size:17px; } .gdin > .tags { grid-column:1; grid-row:3; }
+    .gdin > .gddesc { grid-column:1; grid-row:4; font-size:13px; line-height:1.45; overflow:auto; align-self:stretch; } .gdin > .gdbtns { grid-column:2; grid-row:1 / -1; align-self:center; padding-top:22px; } .gdbtns button { padding:8px 12px; }
+  }
   /* 被截断的文字长按看全文 */
   .ftpress { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
   .fullpop { display:flex; align-items:center; justify-content:center; z-index:70; }
@@ -482,7 +496,7 @@
 <script src="js/bots_games.js?v=20261222n"></script>
 <script src="js/bots_land.js?v=20261221m"></script>
 <script src="js/guide.js?v=20261224x"></script>
-<script src="js/app.js?v=20261224x"></script>
+<script src="js/app.js?v=20261224f"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261224a"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
@@ -493,5 +507,6 @@
 <script src="js/drawui.js?v=20261224x"></script>
 <script src="js/fpv.js?v=20261224a"></script>
 <script src="js/fpvgames.js?v=20261224a"></script>
+<script src="js/fullscreen.js?v=20261224f"></script>
 </body>
 </html>
