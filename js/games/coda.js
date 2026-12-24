@@ -126,7 +126,7 @@
   };
   G.endPhase = function (st) {
     if (st.over || st.phase.key !== 'turn') return;
-    NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，网页替他操作');
+    NMC.pub(st, NMC.seatShort(st.cur) + ' 超时，星光替他操作');
     const pid = st.phaseId;
     for (let k = 0; k < 10 && st.phaseId === pid && !st.over; k++) {
       const v = G.view(st, st.cur);

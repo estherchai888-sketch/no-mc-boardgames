@@ -6,7 +6,7 @@
   const R = NMC.rng;
   const heads = c => (c === 55 ? 7 : c % 11 === 0 ? 5 : c % 10 === 0 ? 3 : c % 5 === 0 ? 2 : 1);
   const LIMIT = 66, MAXDEAL = 6, SHOWSEC = 7; // 亮牌结果停留7秒自动继续（大家都点“继续”会更快）
-  const G = { id: 'bull', name: '别吃牛头', min: 2, max: 10, desc: '所有人同时暗出一张牌，按大小接到桌上4排里。谁放下某排第6张，就要吃掉前5张和上面的牛头。牛头最少的人胜。2人时网页加一个幽灵玩家搅局。约15分钟。', heads };
+  const G = { id: 'bull', name: '别吃牛头', min: 2, max: 10, desc: '所有人同时暗出一张牌，按大小接到桌上4排里。谁放下某排第6张，就要吃掉前5张和上面的牛头。牛头最少的人胜。2人时星光加一个幽灵玩家搅局。约15分钟。', heads };
   const bc = c => ({ k: 'bull' + heads(c), big: String(c), name: '🐮' + heads(c) });
 
   G.setup = function (names) {

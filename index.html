@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0b1024">
-<title>星夜桌游馆 · 无需主持人的聚会桌游</title>
-<meta name="description" content="星夜桌游馆：手机打开就能玩的聚会桌游，发牌、流程、结算全自动，没有主持人也能开局。">
-<meta name="claude:search" content="一个不需要主持人的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等，还有6-10人不用说话的多人安静区。可以每人用自己的手机联机，也可以一台手机轮流传着玩。网页自动发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
+<title>星夜桌游馆 · 和星光一起玩桌游</title>
+<meta name="description" content="星夜桌游馆：手机打开就能玩的聚会桌游，主持人星光替大家发牌、带流程、算输赢，人少也能开局。">
+<meta name="claude:search" content="由主持人星光带着玩的聚会桌游网页，2-6人就能玩双身份狼人杀、一夜狼人、谁是卧底、地点间谍、抢分牌、密信、宫廷暗斗等，还有6-10人不用说话的多人安静区。可以每人用自己的手机联机，也可以一台手机轮流传着玩。星光负责发牌、主持夜晚流程、计票和结算，并在本机记录战绩。深色、简洁的手机界面。">
 <style>
   :root { --bg:#14161c; --card:#1f232c; --line:#2e3442; --text:#e8eaf0; --dim:#9aa3b5; --acc:#6aa8ff; --ok:#4cc38a; --bad:#e5636b; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -392,7 +392,6 @@
   .seat.me { background:#222a38; border-radius:8px; padding-left:4px; }
   .bar.night { background:linear-gradient(90deg,#191c3a,var(--bg)); } .bar.day { background:linear-gradient(90deg,#3a3019,var(--bg)); }
   .qbtn { padding:4px 10px; font-size:13px; border-radius:20px; }
-  .voiceov { display:flex; align-items:center; justify-content:center; padding:20px; } .voicebox { max-width:380px; width:100%; display:flex; flex-direction:column; gap:10px; } .voicebox h3 { margin:0; } .voicebar { height:8px; border-radius:4px; background:rgba(255,255,255,.12); overflow:hidden; } .voicebar i { display:block; height:100%; background:#d9b45a; } .voiceerr { color:#ff9d8a; }
   .overlay { position:fixed; inset:0; background:rgba(8,10,14,.92); z-index:35; overflow:auto; }
   .ovin { max-width:520px; margin:0 auto; padding:14px 14px 40px; }
   .hint { white-space:pre-line; }
@@ -460,52 +459,53 @@
 <script src="vendor/peerjs.min.js?v=20261220v"></script>
 <script src="js/core.js?v=20261220v"></script>
 <script src="js/engine.js?v=20261220v"></script>
-<script src="js/narrate.js?v=20261224v"></script>
-<script src="js/voice.js?v=20261224v"></script>
-<script src="js/sound.js?v=20261224v"></script>
+<script src="js/narrate.js?v=20261224xg"></script>
+<script src="js/voice.js?v=20261224xg"></script>
+<script src="js/sound.js?v=20261224xg"></script>
 <script src="js/words.js?v=20261220v"></script>
 <script src="js/doodles.js?v=20261224x"></script>
 <script src="js/words_draw.js?v=20261224x"></script>
-<script src="js/games/draw.js?v=20261224x"></script>
+<script src="js/games/draw.js?v=20261224xg"></script>
 <script src="js/games/dual.js?v=20261224w"></script>
-<script src="js/games/wolf.js?v=20261224w"></script>
+<script src="js/games/wolf.js?v=20261224xg"></script>
 <script src="js/games/onenight.js?v=20261224w"></script>
 <script src="js/games/undercover.js?v=20261220v"></script>
 <script src="js/games/spy.js?v=20261224r"></script>
 <script src="js/games/bid.js?v=20261224a"></script>
 <script src="js/games/letter.js?v=20261220v"></script>
 <script src="js/games/coup.js?v=20261224a"></script>
-<script src="js/games/quick.js?v=20261224r"></script>
+<script src="js/games/quick.js?v=20261224xg"></script>
 <script src="js/games/party.js?v=20261220v"></script>
-<script src="js/games/coda.js?v=20261221c"></script>
-<script src="js/games/bull.js?v=20261220v"></script>
+<script src="js/games/coda.js?v=20261224xg"></script>
+<script src="js/games/bull.js?v=20261224xg"></script>
 <script src="js/games/decode.js?v=20261220v"></script>
-<script src="js/games/gems.js?v=20261222p"></script>
-<script src="js/games/land.js?v=20261224d"></script>
-<script src="js/games/skull.js?v=20261224a"></script>
+<script src="js/games/gems.js?v=20261224xg"></script>
+<script src="js/games/land.js?v=20261224xg"></script>
+<script src="js/games/skull.js?v=20261224xg"></script>
 <script src="js/games/duel.js?v=20261224w"></script>
 <script src="js/games/skillgomoku.js?v=20261224w"></script>
 <script src="js/games/go.js?v=20261224w"></script>
 <script src="js/games/chess.js?v=20261224w"></script>
 <script src="js/games/ludo.js?v=20261224w"></script>
-<script src="js/games/forest.js?v=20261224w"></script>
+<script src="js/games/forest.js?v=20261224xg"></script>
 <script src="js/games/lockdown_map.js?v=20261220v"></script>
-<script src="js/games/lockdown.js?v=20261224r"></script>
+<script src="js/games/lockdown.js?v=20261224xg"></script>
 <script src="js/bots.js?v=20261224x"></script>
-<script src="js/bots_draw.js?v=20261224x"></script>
+<script src="js/bots_draw.js?v=20261224xg"></script>
 <script src="js/bots_games.js?v=20261222n"></script>
 <script src="js/bots_land.js?v=20261224d"></script>
-<script src="js/guide.js?v=20261224x"></script>
-<script src="js/app.js?v=20261224f"></script>
+<script src="js/guide.js?v=20261224xg"></script>
+<script src="js/howto.js?v=20261224xg"></script>
+<script src="js/app.js?v=20261224xg"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261224a"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
 <script src="js/stratui.js?v=20261222p"></script>
 <script src="js/codaui.js?v=20261224a"></script>
 <script src="js/dice3d.js?v=20261224e"></script>
-<script src="js/landui.js?v=20261224d"></script>
+<script src="js/landui.js?v=20261224xg"></script>
 <script src="js/hanzi.js?v=20261224x"></script>
-<script src="js/drawui.js?v=20261224x"></script>
+<script src="js/drawui.js?v=20261224xg"></script>
 <script src="js/fpv.js?v=20261224w"></script>
 <script src="js/fpvgames.js?v=20261224x"></script>
 <script src="js/fpvtables.js?v=20261224w"></script>

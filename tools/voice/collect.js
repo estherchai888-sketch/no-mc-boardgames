@@ -8,6 +8,7 @@ for (const f of ['engine', 'words', 'narrate', 'doodles', 'words_draw']) if (fs.
 const dir = path.join(root, 'js/games');
 fs.readdirSync(dir).sort((a, b) => (a === 'lockdown.js') - (b === 'lockdown.js')).forEach(f => require(path.join(dir, f)));
 fs.readdirSync(path.join(root, 'js')).filter(f => /^bots.*\.js$/.test(f)).sort((a, b) => a.length - b.length).forEach(f => require(path.join(root, 'js', f)));
+require(path.join(root, 'js/howto.js'));
 const N = NMC.narrate, R = NMC.rng;
 const NAMES = ['小北', '阿南', '西西', '东东', '老周', '小林', '阿杰', '米粒', '豆豆', '七七', '大壮', '可可', '乐乐', '安安', '果果'];
 
@@ -105,8 +106,9 @@ function collect(ms, ids) {
     map.forEach((v, k) => { if (!all.has(k)) all.set(k, v); });
   }
   for (const label of ['第1夜 · 阶段一', '第1夜 · 阶段二', '第1天 · 讨论', '第1天 · 投票', '查看身份', '查看词语', '猎人开枪']) [0, 1].forEach(i => add(all, N.cue(label, { i })));
+  for (let i = 1; i <= 6; i++) N.batch(['请听好。' + i + '号。' + i + '号。'], { plain: true }).forEach(x => add(all, x.text)); // 提笔忘字开局试声音
+  NMC.HOWTO.allLines().forEach(t => add(all, t)); // 星光打招呼、讲操作指南
   if (NMC.dictation) NMC.HARDCHARS.forEach(q => N.batch([NMC.dictation(q)], { plain: true }).forEach(x => add(all, x.text))); // 提笔忘字的听写
-  N.SAMPLES.forEach(t => add(all, N.line(t, { plain: true }).text));
   return all;
 }
 module.exports = { collect, play, rare: RARE, NAMES, NMC };

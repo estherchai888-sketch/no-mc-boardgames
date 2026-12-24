@@ -409,7 +409,7 @@
           X.tickets[me] ? h('div', { class: 'mstep' }, h('button', { class: T.gt ? 'sel' : '', text: '🎟️ 免租券 ×' + T.gt + '/' + X.tickets[me], onclick: () => { T.gt = (T.gt + 1) % (X.tickets[me] + 1); rer(); } })) : null),
         h('div', null, h('b', { text: '你想要（' + (t + 1) + '号的）' }), theirLots.length ? theirLots.map(i => lotChip(i, T.wl)) : h('span', { class: 'dim', style: 'font-size:12px', text: '他没有地' }), stepper('wc', Math.max(0, X.cash[t])),
           X.tickets[t] ? h('div', { class: 'mstep' }, h('button', { class: T.wt ? 'sel' : '', text: '🎟️ 他的免租券 ×' + T.wt + '/' + X.tickets[t], onclick: () => { T.wt = (T.wt + 1) % (X.tickets[t] + 1); rer(); } })) : null)),
-      h('div', { class: 'dim', style: 'font-size:11.5px;margin-top:4px', text: '只给钱什么都不要，就是借钱/送钱；说好的“以后还”网页不管，靠信用。' }),
+      h('div', { class: 'dim', style: 'font-size:11.5px;margin-top:4px', text: '只给钱什么都不要，就是借钱/送钱；说好的“以后还”星光不管，靠信用。' }),
       pending.length ? h('div', { style: 'margin-top:6px' }, h('b', { style: 'font-size:12px', text: '进行中的交易' }), pending.map(o => offerCard(p, X, o, true, send, 1))) : null,
     ];
     const go = h('div', { class: 'mbtns', style: 'margin-top:6px' }, h('button', { class: 'go', disabled: empty || t === undefined, text: '📨 发出交易', onclick: () => { send([['offer', t, T.gl.join(','), T.gc, T.gt, T.wl.join(','), T.wc, T.wt].join('|')]); Object.assign(T, { gl: [], gc: 0, gt: 0, wl: [], wc: 0, wt: 0 }); toast('交易已发出，等对方回应'); } }));

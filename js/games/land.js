@@ -505,7 +505,7 @@
   G.endPhase = function (st) {
     if (st.over || st.phase.key !== 'turn') return;
     const pid = st.phaseId, s = st.cur;
-    NMC.pub(st, sh(s) + ' 超时，网页替他走完这回合');
+    NMC.pub(st, sh(s) + ' 超时，星光替他走完这回合');
     fxBegin(st);
     try {
       for (let k = 0; k < 40 && st.phaseId === pid && !st.over; k++) {
