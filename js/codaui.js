@@ -270,4 +270,5 @@
 
   NMC.screens = NMC.screens || {};
   NMC.screens.coda = codaScreen;
+  NMC.codaPossible = possible;
 })();

@@ -27,7 +27,7 @@
     kids.flat(9).forEach(c => { if (c === null || c === undefined || c === false) return; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return el;
   }
-  function show(...nodes) { document.body.classList.remove('fullgame'); document.querySelectorAll('.lfx').forEach(e => e.remove()); $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
+  function show(...nodes) { document.body.classList.remove('fullgame'); document.querySelectorAll('.lfx, .fpill').forEach(e => e.remove()); $app.replaceChildren(...nodes.flat(9).filter(x => x !== null && x !== undefined && x !== false)); }
   // ---------- 文字效果 ----------
   // 引擎文本里可以写 {r:红字} {g:绿} {y:金} {b:蓝} {d:暗淡删除} {big:大字} {shake:抖动} {glow:发光} {wave:波浪}，可嵌套。
   // 只生成文本节点和 span，不用 innerHTML，玩家昵称里写什么都不会变成代码。
@@ -289,6 +289,7 @@
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
     if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
+    if (NMC.fpvScreen && NMC.fpvScreen(p)) return; // 手牌类游戏：第一视角牌桌（可在牌桌上切回平面）
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
     const v = p.view || { options: [], info: [] };
@@ -1087,7 +1088,7 @@
     rp.style.left = ((e.clientX || r.left + r.width / 2) - r.left) + 'px'; rp.style.top = ((e.clientY || r.top + r.height / 2) - r.top) + 'px';
     g.appendChild(rp); document.body.appendChild(g); setTimeout(() => g.remove(), 560);
   }, true);
-  NMC.ui = { h, rt, show, toast, cardEl, pileEl, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
+  NMC.ui = { h, rt, show, toast, cardEl, pileEl, cardPop, cardInfo, logOverlay, plain, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
 })();
