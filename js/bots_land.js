@@ -90,6 +90,9 @@
     }
     // 2) 不是我的回合：偶尔主动谈交易
     if (!v.myTurn) return propose(C) || null;
+    // 等骰子滚完、棋子走完再动手（3D 骰子大约要两三秒）
+    if (st.ev && st.ev.dice && st.ev.id !== mem.evSeen) { mem.evSeen = st.ev.id; mem.waitUntil = C.now + 3200; }
+    if (mem.waitUntil && C.now < mem.waitUntil) return null;
     const step = st.step, cash = st.cash[s], res = RESERVE[P];
     if (step === 'jail') return [cash > 300 + res || st.round >= st.maxRound - 1 ? 'bail' : 'wait'];
     if (step === 'roll' || step === 'end') {

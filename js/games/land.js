@@ -360,9 +360,9 @@
       if (id !== 'bail') return '无效操作';
       if (st.cash[s] < BAIL) return '钱不够保释';
       add(st, s, -BAIL); st.jail[s] = 0; NMC.pub(st, sh(s) + ' 交了 ' + BAIL + ' 保释');
-      return roll(st, s);
+      return roll(st, s, a[1]);
     }
-    if (step === 'roll') { if (id !== 'roll') return '先掷骰子'; return roll(st, s); }
+    if (step === 'roll') { if (id !== 'roll') return '先掷骰子'; return roll(st, s, a[1]); }
     if (step === 'buy') {
       const q = SQ[st.pos[s]];
       if (id === 'skip') { NMC.pub(st, sh(s) + ' 没买' + lotName(q.i)); st.step = 'end'; return null; }
@@ -392,8 +392,18 @@
     nextTurn(st);
     return null;
   }
-  function roll(st, s) {
+  // 甩手机的力度和方向（6个数：起点左右、方向、力度、三个旋转），只影响3D骰子怎么滚；点数永远由房主的随机数决定
+  function throwOf(str) {
+    const raw = String(str || '').split(',').map(Number);
+    const rnd = () => (R.int(2001) - 1000) / 1000;
+    const out = [0, 1, 2, 3, 4, 5].map(k => { const x = raw[k]; return Number.isFinite(x) ? Math.max(-1, Math.min(1, x)) : rnd(); });
+    out[2] = Number.isFinite(raw[2]) ? Math.max(0.3, Math.min(1, raw[2])) : 0.55 + R.int(400) / 1000;
+    return out.map(x => Math.round(x * 1000) / 1000);
+  }
+  G.throwOf = throwOf;
+  function roll(st, s, thr) {
     const d = [1 + R.int(6), 1 + R.int(6)];
+    if (st.fx) st.fx.thr = throwOf(thr);
     st.dice = d;
     NMC.pub(st, sh(s) + ' 掷出 ' + d[0] + '+' + d[1] + '=' + (d[0] + d[1]));
     const to = (st.pos[s] + d[0] + d[1]) % NSQ;
