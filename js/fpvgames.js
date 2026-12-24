@@ -9,6 +9,7 @@
   .fpv { position:relative; width:100%; height:100vh; height:100dvh; overflow:hidden; background:#120d1e; color:#f7efdc; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .fpv .fcv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
   .fpv .flay { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .fpv .flay > * { touch-action:none; } /* 桌上的小标签也算牌桌：在上面往上滑不进全屏 */
   .fseat { position:absolute; left:0; top:0; display:flex; align-items:center; flex-wrap:wrap; justify-content:center; column-gap:4px; max-width:132px; padding:2px 9px 3px; border-radius:12px; background:rgba(20,14,34,.78); border:1.5px solid var(--sc); font-size:12px; line-height:1.3; white-space:nowrap; will-change:transform; }
   .fseat b { font-size:12px; max-width:112px; overflow:hidden; text-overflow:ellipsis; } .fseat i { font-style:normal; font-size:11px; opacity:.95; max-width:118px; overflow:hidden; text-overflow:ellipsis; } .fseat i:empty { display:none; } .fseat u { display:none; text-decoration:none; font-size:20px; line-height:1; }
   .fseat.cur { background:rgba(120,78,10,.9); border-color:#ffd166; box-shadow:0 0 14px rgba(255,209,102,.6); } .fseat.out { opacity:.6; }
@@ -21,6 +22,7 @@
   .fseat.edge[data-side=t] i { display:none; } .fseat.edge[data-side=t]::before { content:'▲'; font-size:10px; opacity:.8; }
   .flab { position:absolute; left:0; top:0; padding:1px 7px; border-radius:9px; font-size:11px; font-weight:700; line-height:1.45; white-space:nowrap; background:rgba(15,10,26,.66); color:#ffe9b8; }
   .flab.say { padding:4px 10px; border-radius:14px; font-size:13px; background:#fffaf0; color:#2a1c22; box-shadow:0 3px 10px rgba(0,0,0,.4); } .flab.say .rt * { color:inherit; }
+  .flab.say.chat { max-width:190px; white-space:normal; font-size:12px; line-height:1.35; font-weight:600; border-bottom-left-radius:4px; }
   .flab.warn { background:#b3242f; color:#fff; } .flab.go { background:#ffd166; color:#3a2206; } .flab.tap { cursor:pointer; padding:5px 9px; border:1px solid rgba(255,209,102,.7); }
   .fpv .ftop { position:absolute; left:0; right:0; top:0; padding:calc(6px + env(safe-area-inset-top)) 8px 12px; background:linear-gradient(180deg,rgba(10,7,20,.86) 60%,transparent); pointer-events:none; }
   .fpv .ftop > * { pointer-events:auto; }
@@ -322,6 +324,15 @@
   // iPhone 每次打开网页都要在点击里重新申请体感权限：上次开过的话，进桌后的第一次点击顺便打开
   document.addEventListener('click', () => { const T = F.table; if (T && T.root.isConnected && !T.look.on && LS.get('nmc_gyro', 0) === 1 && !motion.tried) { motion.tried = true; motion(T, true); } });
 
+  // 聊天气泡：谁说话，话就冒在谁头上，几秒后消失（完整记录还在 💬 里）
+  function chatter(p, T, me, N) {
+    const C = S.chat, ui = S.ui, out = []; if (!C || !C.all || !C.all.length || S.mode === 'local') return out;
+    const seen = ui.fchat || (ui.fchat = { last: C.all[C.all.length - 1].id, on: {} }), now = Date.now();
+    C.all.forEach(m => { if (m.id <= seen.last) return; seen.last = m.id; if (m.s !== me && m.s < N) { seen.on[m.s] = { id: m.id, t: now, text: (m.to !== null ? '🔒' : '') + m.text }; setTimeout(() => { if (T.root.isConnected && S.fpvRer) S.fpvRer(); }, 7100); } });
+    Object.keys(seen.on).forEach(s => { const m = seen.on[s]; if (now - m.t > 7000) { delete seen.on[s]; return; } const q = T.front(+s, -1.2); out.push({ key: 'chat' + s, cls: 'say chat', t: m.text.replace(/[{}]/g, ''), p: [q.x, 5.3, q.z] }); });
+    return out;
+  }
+
   function screen(p, A, v, T) {
     const ui = S.ui, me = A.me(v, p), N = A.N(v);
     S.deadline = p.deadline; S.fpvRer = p.rerender;
@@ -332,8 +343,9 @@
     if (ui.fkey !== key) { ui.fkey = key; ui.fsel = []; ui.fpend = false; }
     const base = range(N).map(s => ({ s, name: nmOf(s), ava: ava(s) }));
     // 新的一局（公开记录变短）：重新摆桌
-    const lt = p.logTotal || p.log.length; if (lt < (ui.flt || 0)) { T.reset(); ['ffx', 'fev', 'fex', 'fwon', 'ftn', 'flg', 'fplay', 'fcur'].forEach(k => { delete ui[k]; }); } ui.flt = lt;
-    if (T.prepare({ id: p.gameId, me, n: N, seats: base })) ['ffx', 'fev', 'fwon', 'flg'].forEach(k => { delete ui[k]; });
+    const lt = p.logTotal || p.log.length; if (lt < (ui.flt || 0)) { T.reset(); ['ffx', 'fev', 'fex', 'fwon', 'ftn', 'flg', 'fplay', 'fcur', 'trk', 'fpeek'].forEach(k => { delete ui[k]; }); } ui.flt = lt;
+    const env = A.env ? A.env(p, v) : {};
+    if (T.prepare(Object.assign({ id: p.gameId, me, n: N, seats: base }, env))) ['ffx', 'fev', 'fwon', 'flg', 'trk'].forEach(k => { delete ui[k]; });
     const send = ids => { if (ui.fpend) return; ui.fpend = true; setTimeout(() => { ui.fpend = false; }, 900); p.onAct(ids); };
     const ctx = { me, ui, key, can: !!v.canAct && !v.locked, need: v.pick || 1, sel: ui.fsel, label: p.phase.label, name: s => nmOf(s), ava, send, banner,
       set: ids => { ui.fsel = ids; p.rerender(); },
@@ -341,7 +353,8 @@
     if (!ctx.can) T.lookBack();
     const B = A.build(p, v, T, ctx);
     B.seats.forEach((x, s) => Object.assign(x, base[s]));
-    T.set(Object.assign({ id: p.gameId, me, n: N }, B));
+    B.labels = (B.labels || []).concat(chatter(p, T, me, N));
+    T.set(Object.assign({ id: p.gameId, me, n: N, cards: [], gests: [] }, env, B));
 
     // 顶栏
     top.replaceChildren(...[h('b', { text: A.title }), h('span', { class: 'sub' }, rt(B.sub || '')), h('span', { class: 'timer', id: 'timer' }),
@@ -390,4 +403,5 @@
     return true;
   };
   NMC.fpvGames = AD;
+  NMC.fpvKit = { range, row, backs, myFan, listOverlay, plain };
 })();

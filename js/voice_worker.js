@@ -1,6 +1,7 @@
 // 语音线程：文字 -> 拼音 -> 声学模型 -> 波形。全部在手机本地算，不联网、不上传。
 // 主线程发 {t:'init', files:{...}}，之后发 {t:'say', id, text}；回 {t:'pcm', id, pcm(Float32Array 16kHz), ms}。
-/* global ort, NMCG2P, importScripts */
+/* global importScripts */
+var ort; // 浏览器里由 importScripts 填上
 let g2p, dict, enc, est, voc;
 const SR = 16000, N = 1024, HOP = 256;
 
@@ -8,23 +9,28 @@ self.onmessage = async e => {
   const d = e.data;
   try {
     if (d.t === 'init') { await init(d); self.postMessage({ t: 'ready' }); }
-    else if (d.t === 'say') { const t0 = performance.now(); const pcm = await synth(d.text, d.id); self.postMessage({ t: 'pcm', id: d.id, pcm, ms: performance.now() - t0 }, [pcm.buffer]); }
+    else if (d.t === 'say') { const t0 = performance.now(); const pcm = await synth(d.text); self.postMessage({ t: 'pcm', id: d.id, pcm, ms: performance.now() - t0 }, [pcm.buffer]); }
   } catch (err) { self.postMessage({ t: 'err', id: d.id, stage: d.t, msg: String((err && err.message) || err) }); }
 };
 
 async function init(d) {
+  if (d.ort) { ort = d.ort; return start(d); } // node 里录音（tools/voice/build.js）直接给现成的运行库
   importScripts(d.ortUrl, d.g2pUrl);
   ort.env.wasm.numThreads = 1; ort.env.wasm.simd = true; ort.env.logLevel = 'error';
   const u = URL.createObjectURL(new Blob([d.files['ort.wasm']], { type: 'application/wasm' }));
   ort.env.wasm.wasmPaths = { 'ort-wasm-simd.wasm': u, 'ort-wasm.wasm': u };
+  await start(d);
+  URL.revokeObjectURL(u);
+}
+async function start(d) {
   dict = JSON.parse(new TextDecoder().decode(d.files['dict.json']));
-  g2p = NMCG2P.make(dict); dict.lexicon = '';
-  const opt = { executionProviders: ['wasm'], graphOptimizationLevel: 'all' };
+  g2p = (d.g2p || self.NMCG2P).make(dict); dict.lexicon = '';
+  const opt = { executionProviders: [d.ep || 'wasm'], graphOptimizationLevel: 'all' };
+  if (d.ort) opt.intraOpNumThreads = 1;
   enc = await ort.InferenceSession.create(new Uint8Array(d.files['encoder.onnx']), opt);
   est = await ort.InferenceSession.create(new Uint8Array(d.files['estimator.onnx']), opt);
   voc = await ort.InferenceSession.create(new Uint8Array(d.files['vocoder.onnx']), opt);
-  URL.revokeObjectURL(u);
-  await synth('你好。', 0); // 先跑一次热身，第一句就不会慢
+  await synth('你好。'); // 先跑一次热身，第一句就不会慢
 }
 
 const T = (type, data, dims) => new ort.Tensor(type, data, dims);
@@ -96,3 +102,5 @@ function polish(y) {
   for (let i = 0; i < y.length; i++) y[i] *= g * Math.min(1, (i + 1) / fade, (y.length - i) / fade);
   return y;
 }
+
+if (typeof module !== 'undefined') module.exports = { init, synth, SR };

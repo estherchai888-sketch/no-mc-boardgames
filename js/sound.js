@@ -1,5 +1,5 @@
 // 声音：轮到你时“叮咚↗”提示音；主持人公开宣布时用中文女声朗读。
-// 念什么由 narrate.js 决定（把记录改写成口语）；怎么念：下载过自然语音包就用 voice.js，否则用系统自带的 speechSynthesis。
+// 念什么由 narrate.js 决定（把记录改写成口语）；怎么念：默认用网站自带的录音（voice.js 的 clips），下载过完整语音包就现场合成，都不行才用系统自带的 speechSynthesis。
 // 右上角 🔊 按钮循环切换：🔊 铃声+朗读 → 🔔 只要铃声 → 🔇 全部静音，记在这台手机上。
 (function () {
   const NMC = window.NMC;
@@ -68,11 +68,17 @@
   function say(parts) {
     if (!parts.length) return;
     queue = queue.filter(p => /出局|是猎人|恭喜|获胜/.test(p.text)).slice(-3).concat(parts.map(p => Object.assign({}, p))); // 出局、胜负这种大事不丢
+    if (!useVoice()) queue.forEach(prep); // 录音文件小，整批一起先下载
     if (!busy) next();
   }
   // 提前合成下一句，句子之间就不会卡顿
-  function prep(p) { if (p && !p.pcm && useVoice()) { p.pcm = ready().then(ok => (ok ? NMC.voice.synth(p.text) : null)).catch(() => null); } return p && p.pcm; }
-  // 语音包刚打开要几秒启动；最多等 8 秒，等不到这句先用系统朗读
+  function prep(p) {
+    if (!p || p.pcm || !NMC.voice) return p && p.pcm;
+    const own = useVoice() ? ready().then(ok => (ok ? NMC.voice.synth(p.text).then(d => ({ data: d, rate: 16000 })) : null)).catch(() => null) : Promise.resolve(null);
+    p.pcm = own.then(x => { if (x) return x; const ac = audio(); return ac ? NMC.voice.clips(ac, p.text) : null; }).catch(() => null);
+    return p.pcm;
+  }
+  // 语音包刚打开要几秒启动；最多等 8 秒，等不到这句先用网站自带的录音
   function ready() { return NMC.voice.state === 'ready' ? Promise.resolve(true) : Promise.race([NMC.voice.load(), new Promise(r => setTimeout(() => r(false), 8000))]); }
   async function next() {
     const p = queue.shift(); if (!p) { busy = false; return; }
@@ -81,9 +87,9 @@
     if (g !== gen) return;
     if (queue[0]) prep(queue[0]);
     const done = () => { if (g !== gen) return; src = null; clearTimeout(timer); timer = setTimeout(() => { if (g === gen) next(); }, p.gap || 300); };
-    const ac = pcm && pcm.length ? audio() : null;
+    const ac = pcm && pcm.data.length ? audio() : null;
     if (ac) {
-      const buf = ac.createBuffer(1, pcm.length, 16000); buf.getChannelData(0).set(pcm);
+      const buf = ac.createBuffer(1, pcm.data.length, pcm.rate); buf.getChannelData(0).set(pcm.data);
       src = ac.createBufferSource(); src.buffer = buf; src.connect(ac.destination); src.onended = done; src.start();
       timer = setTimeout(done, buf.duration * 1000 + 1500); // 万一浏览器没有触发 onended
     } else sysSay(p.text, done);
@@ -102,8 +108,9 @@
       speechSynthesis.speak(u);
     } catch (e) { done(); }
   }
-  function speak(lines, o) { if (mode === 'all') say(NMC.narrate.batch(lines, o || {})); }
-  function preview(text) { stop(); say(NMC.narrate.batch([text], {})); }
+  const batch = (lines, o) => NMC.narrate.batch(lines, Object.assign({ plain: !useVoice() }, o)); // 录音里没有昵称，只念座位号
+  function speak(lines, o) { if (mode === 'all') say(batch(lines, o)); }
+  function preview(text) { stop(); say(batch([text])); }
 
   // ---------- 接到对局画面上 ----------
   // 每次渲染对局时调用：新出现的公开记录朗读出来；轮到你（且不是大家同时操作）时响一声。
@@ -117,13 +124,10 @@
     const newPhase = enter ? now.phaseId === 1 : seen.ph !== now.phaseId; // 中途进来不补念；刚开局念开场白
     const from = enter ? (newPhase ? 0 : total) : seen.n;
     if (mode === 'all' && enter && useVoice()) NMC.voice.load(); // 一进对局就先把语音启动好
-    if (mode === 'all' && enter && newPhase && NMC.voice && NMC.voice.state === 'none' && NMC.ui && NMC.ui.toast) { // 只提示一次
-      try { if (!localStorage.getItem('nmc_voicetip')) { localStorage.setItem('nmc_voicetip', '1'); NMC.ui.toast('想要更像真人的主持人声音？回首页点右上角「🎙️ 声音」'); } } catch (e) { /* 隐私模式 */ }
-    }
     seen.key = key; seen.n = total; seen.ph = now.phaseId;
     if (total > from || newPhase) {
       const fresh = Math.min(6, total - from, p.log.length);
-      const parts = mode === 'all' ? NMC.narrate.batch(fresh ? p.log.slice(-fresh) : [], { gameId: p.gameId, names: p.names, from: total - fresh, label: newPhase ? now.label : null }) : [];
+      const parts = mode === 'all' ? batch(fresh ? p.log.slice(-fresh) : [], { gameId: p.gameId, names: p.names, from: total - fresh, label: newPhase ? now.label : null }) : [];
       say(parts);
     }
     const v = p.view, ph = p.phase || {};

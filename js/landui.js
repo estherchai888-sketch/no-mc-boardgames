@@ -100,6 +100,7 @@
     const de = document.documentElement;
     de.classList.toggle('mxon', on);
     de.classList.toggle('mxrot', on && window.innerHeight > window.innerWidth);
+    if (!on && NMC.dice3d && (NMC.dice3d.shaking || NMC.dice3d.playing)) NMC.dice3d.hide();
   }
   window.addEventListener('resize', orient);
   setInterval(orient, 600);
@@ -187,10 +188,17 @@
           if (m.fw || m.back) { let c = m.from, g = 0; while (c !== m.to && g++ < 40) { c = m.fw ? (c + 1) % 28 : (c + 27) % 28; seq.push({ s: m.s, cell: c }); } }
           else seq.push({ s: m.s, cell: m.to }, { s: m.s, cell: m.to });
         });
-        ui.mAnim = seq.length ? { id: E.id, t0: now, seq, base } : null;
-        const at = seq.length ? now + seq.length * STEP_MS : now;
+        // 3D 物理骰子：先滚完，棋子再走
+        let wait = 0;
+        if (E.dice && E.thr && NMC.dice3d && NMC.dice3d.ok()) {
+          const pl = NMC.dice3d.plan(E.thr, E.dice);
+          if (pl && NMC.dice3d.play(pl, (E.mvs[0] || {}).s === me)) wait = pl.dur + 250;
+        } else if (NMC.dice3d && NMC.dice3d.shaking) NMC.dice3d.hide();
+        ui.mRollUntil = now + wait;
+        ui.mAnim = seq.length ? { id: E.id, t0: now + wait, seq, base } : null;
+        const at = (seq.length ? now + seq.length * STEP_MS : now) + wait;
         ui.mFlo = {}; E.money.forEach((d, s) => { if (d) ui.mFlo[s] = { d, at }; });
-        ui.mDiceAt = E.dice ? now : ui.mDiceAt;
+        ui.mDiceAt = E.dice ? now + wait : ui.mDiceAt;
         ui.mCard = E.card ? { k: E.card, at } : null;
         ui.mBan = E.text ? { t: E.text, at: at + (E.card ? 2600 : 0) } : null;
       }
@@ -236,14 +244,24 @@
     });
 
     // ----- 操作区 -----
+    // 甩手机掷骰：3D 物理骰子能用就进“摇一摇”，不能用（老手机、没加载完）就直接掷
+    const throwDice = id => {
+      const D = NMC.dice3d;
+      if (!D || !D.ok()) { if (D) D.preload(); return send([id]); }
+      D.askMotion();
+      D.shake({ onThrow: t => { ui.mPend = false; send([id + '|' + t.join(',')]); } });
+    };
+    if (NMC.dice3d) { NMC.dice3d.preload(); if (NMC.dice3d.shaking && !(myTurn && (X.step === 'roll' || X.step === 'jail'))) NMC.dice3d.hide(); }
+    const rolling = ui.mRollUntil && now < ui.mRollUntil;
     const inc = X.offers.filter(o => o.to === me);
     const out = X.offers.filter(o => o.from === me);
     let prompt = '', btns = [];
     const q = SQ[X.pos[me]];
     if (X.out[me]) prompt = '你已经破产了，可以继续看大家玩。';
     else if (!myTurn) prompt = '等 ' + who(p, X, X.cur) + ' 行动… 随时可以点左边的人或「交易」去谈买卖。';
-    else if (X.step === 'jail') { prompt = '{r:你在拘留所}。交 ¥50 保释后照常掷骰，或者蹲一回合。'; btns = [h('button', { class: 'go', disabled: !has('bail'), text: '交¥50 保释并掷骰', onclick: () => send(['bail']) }), h('button', { text: '蹲一回合', onclick: () => send(['wait']) })]; }
-    else if (X.step === 'roll') { prompt = '{y:轮到你了}！掷骰子前也可以盖楼、抵押或谈交易。'; btns = [h('button', { class: 'go', text: '🎲 掷骰子', onclick: () => send(['roll']) })]; }
+    else if (rolling) { prompt = '🎲 骰子滚动中…'; }
+    else if (X.step === 'jail') { prompt = '{r:你在拘留所}。交 ¥50 保释后照常掷骰，或者蹲一回合。'; btns = [h('button', { class: 'go', disabled: !has('bail'), text: '交¥50 保释，甩手机掷骰', onclick: () => throwDice('bail') }), h('button', { text: '蹲一回合', onclick: () => send(['wait']) })]; }
+    else if (X.step === 'roll') { prompt = '{y:轮到你了}！掷骰子前也可以盖楼、抵押或谈交易。'; btns = [h('button', { class: 'go', text: NMC.dice3d && NMC.dice3d.ok() ? '🎲 甩手机掷骰子' : '🎲 掷骰子', onclick: () => throwDice('roll') })]; }
     else if (X.step === 'buy') {
       const can = has('buy');
       prompt = '走到 {y:' + lotName(q.i) + '}，没人买。地价 ¥' + q.p + (q.t === 'lot' ? '，租金 ¥' + q.r0 + ' 起，凑齐' + DIST[q.d].name + '翻倍还能盖楼。' : '，地铁站收 ¥25/¥60。') + (can ? '' : ' {r:钱不够}');
@@ -263,11 +281,11 @@
     if (myTurn && X.step === 'pick') btns = [h('div', { class: 'mbtns chips' }, btns)];
     // 别人发给我的交易：直接在这里接受/拒绝
     const offerBox = inc.length ? offerCard(p, X, inc[0], true, send, inc.length) : null;
-    const dice = X.dice ? h('div', { class: 'mdice' }, die(X.dice[0], ui.mDiceAt && now - ui.mDiceAt < 600), die(X.dice[1], ui.mDiceAt && now - ui.mDiceAt < 600)) : null;
+    const dice = X.dice && !rolling ? h('div', { class: 'mdice' }, die(X.dice[0], ui.mDiceAt && now - ui.mDiceAt < 600), die(X.dice[1], ui.mDiceAt && now - ui.mDiceAt < 600)) : null;
     const canManage = SQ.some(x => X.own[x.i] === me);
     const nBuild = opts.filter(o => o.id.startsWith('build|')).length;
     const act = h('div', { class: 'mact' },
-      h('div', { class: 'mtop' }, dice, h('div', { class: 'mnews' }, rt(p.log.length ? p.log[p.log.length - 1] : ''))),
+      h('div', { class: 'mtop' }, dice, h('div', { class: 'mnews' }, rt(rolling ? '🎲 ' + who(p, X, X.cur) + ' 掷骰子…' : p.log.length ? p.log[p.log.length - 1] : ''))),
       offerBox || h('div', { class: 'mprompt' }, rt(prompt)),
       offerBox ? h('div', { class: 'mprompt', style: '-webkit-line-clamp:1' }, rt(prompt)) : null,
       btns.length ? h('div', { class: 'mbtns' }, btns) : null,
@@ -312,7 +330,7 @@
     placeTokens(X, ui, toks);
     U.tickTimer();
     // 动画进行中时，到点再刷新一次，让飘字/卡片按时出现
-    const pend = [ui.mCard && ui.mCard.at, ui.mBan && ui.mBan.at].filter(t => t && t > now);
+    const pend = [ui.mCard && ui.mCard.at, ui.mBan && ui.mBan.at, ui.mRollUntil, ...Object.values(ui.mFlo || {}).map(f => f.at)].filter(t => t && t > now);
     if (pend.length) { clearTimeout(ui.mReT); ui.mReT = setTimeout(() => { if (document.querySelector('.mx')) p.rerender(); }, Math.min(...pend) - now + 30); }
   }
 

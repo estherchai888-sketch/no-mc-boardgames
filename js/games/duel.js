@@ -44,6 +44,7 @@
       const ph = st.phase, my = ph.key === 'turn' && s === st.cur && !st.over;
       const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
       const me = s === 0 || s === 1 ? col(st, s) : 0;
+      v.fp = { side: [st.black, 1 - st.black], cur: st.cur, last: st.last, moves: st.moves };
       v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' 对 ' + CE[2] + NMC.seatShort(1 - st.black) + ' · 第' + (st.moves + 1) + '手' + (me ? turnTag(st, s) : ''), w: N, h: N, style: 'go' + waitCls(st, s), cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : '') + (i === st.last ? ' last' : '') + (st.line.includes(i) ? ' win' : '')) }];
       if (st.over) return v;
       if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; if (me) v.waitMsg = '还没轮到你，等对手落子'; return v; }
@@ -110,6 +111,7 @@
       const v = { title: ph.label, info: [], options: [], pick: 1, canAct: my, locked: false, selected: null, hint: '', compact: true };
       const lm = my ? moves(st.bd, col(st, s)) : [];
       const seated = s === 0 || s === 1;
+      v.fp = { side: [st.black, 1 - st.black], cur: st.cur, last: st.last, cnt: [cnt(st, 1), cnt(st, 2)] };
       v.boards = [{ label: CE[1] + NMC.seatShort(st.black) + ' {b:' + cnt(st, 1) + '}　' + CE[2] + NMC.seatShort(1 - st.black) + ' {b:' + cnt(st, 2) + '}' + (seated ? turnTag(st, s) : ''), w: N, h: N, style: 'rev' + waitCls(st, s), cells: st.bd.map((c, i) => (c === 1 ? 'b' : c === 2 ? 'w' : lm.includes(i) ? 'hint' : '') + (i === st.last ? ' last' : '') + (st.flipped.includes(i) ? ' flip' : '')) }];
       if (st.over) return v;
       if (!my) { v.hint = '等 ' + NMC.seatName(st, st.cur) + ' 落子。'; if (seated) v.waitMsg = '还没轮到你，等对手落子'; return v; }
