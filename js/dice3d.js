@@ -5,7 +5,7 @@
 // 贴图是一开始就转好的，所以整段滚动里点数前后一致，看起来就是真骰子滚出来的。
 (function () {
   const NMC = window.NMC;
-  const LIBS = [['NMC3', 'vendor/three-nmc.min.js?v=20261224a'], ['NMCPHYS', 'vendor/cannon-nmc.min.js?v=20261224d']];
+  const LIBS = [['NMC3', 'vendor/three-nmc.min.js?v=20261224b'], ['NMCPHYS', 'vendor/cannon-nmc.min.js?v=20261224d']];
   const AW = 10, AD = 4.6, HALF = 0.36, FPS = 60, MAXF = 7 * FPS;
   const LABEL = [1, 6, 2, 5, 3, 4]; // 面的顺序：+x -x +y -y +z -z（和 three.js 的 BoxGeometry 材质顺序一致），对面加起来是7
   const AX = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];

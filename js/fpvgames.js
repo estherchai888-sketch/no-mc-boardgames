@@ -9,6 +9,7 @@
   .fpv { position:relative; width:100%; height:100vh; height:100dvh; overflow:hidden; background:#120d1e; color:#f7efdc; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
   .fpv .fcv { position:absolute; inset:0; width:100%; height:100%; touch-action:none; display:block; }
   .fpv .flay { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .fpv .flay > * { touch-action:none; } /* 桌上的小标签也算牌桌：在上面往上滑不进全屏 */
   .fseat { position:absolute; left:0; top:0; display:flex; align-items:center; flex-wrap:wrap; justify-content:center; column-gap:4px; max-width:132px; padding:2px 9px 3px; border-radius:12px; background:rgba(20,14,34,.78); border:1.5px solid var(--sc); font-size:12px; line-height:1.3; white-space:nowrap; will-change:transform; }
   .fseat b { font-size:12px; max-width:112px; overflow:hidden; text-overflow:ellipsis; } .fseat i { font-style:normal; font-size:11px; opacity:.95; max-width:118px; overflow:hidden; text-overflow:ellipsis; } .fseat i:empty { display:none; } .fseat u { display:none; text-decoration:none; font-size:20px; line-height:1; }
   .fseat.cur { background:rgba(120,78,10,.9); border-color:#ffd166; box-shadow:0 0 14px rgba(255,209,102,.6); } .fseat.out { opacity:.6; }
