@@ -34,24 +34,30 @@
   // 先把“3号（小明）”换成一个占位字，后面的句式就不会被昵称里的字带偏
   const P0 = 0xE000, P = '[\\uE000-\\uE0FF]';
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  function seatsIn(t, names) {
-    (names || []).forEach((n, s) => {
+  function seatsIn(t, names, plain) {
+    names = (names || []).map(strip); // 昵称里的表情也去掉，才对得上
+    names.forEach((n, s) => {
       const c = String.fromCharCode(P0 + s), k = (s + 1) + '号';
-      if (n) [k + '（' + n + '）', n + '(' + k + ')', k + n].forEach(x => { t = t.replace(new RegExp('(^|\\D)' + esc(x), 'g'), (_, a) => a + c); });
+      [k + '（' + n + '）', n + '(' + k + ')', k + n].forEach(x => { t = t.replace(new RegExp('(^|\\D)' + esc(x), 'g'), (_, a) => a + c); });
     });
+    // 森林之战会换号码，“小北(4号)”里的号码不是座位顺序；只念号码时把前面的昵称去掉
+    if (plain) names.forEach(n => { if (n) t = t.replace(new RegExp(esc(n) + '\\((\\d+)号\\)', 'g'), (_, a) => String.fromCharCode(P0 + +a - 1)); });
+    // “小北、东东 胜”这种只写昵称的赢家，也认成座位
+    const w = /^(对局结束：)?(\S+) 胜/.exec(t);
+    if (w) { const a = w[2].split('、').map(x => { const s = names.indexOf(x); return !x || s < 0 || /^\d+号$/.test(x) ? x : String.fromCharCode(P0 + s); }); t = t.replace(w[2], () => a.join('、')); }
     return t.replace(/(\d+)号(?!牌|楼|房)/g, (m, a) => (+a >= 1 && +a <= 200 ? String.fromCharCode(P0 + +a - 1) : m));
   }
   // 纯中文、不太长的昵称跟着座位号一起念；字母、符号昵称只念座位号
   function seatsOut(t, names, withName) {
     return t.replace(new RegExp(P, 'g'), c => {
-      const s = c.charCodeAt(0) - P0, n = names && names[s];
+      const s = c.charCodeAt(0) - P0, n = names && strip(names[s]);
       return cnInt(s + 1) + '号' + (withName && n && /^\p{Script=Han}{1,4}$/u.test(n) ? n : '');
     });
   }
-  const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join('，') + '和' + a[a.length - 1]);
+  const list = a => (a.length < 2 ? a.join('') : a.slice(0, -1).join('，') + '，和' + a[a.length - 1]);
 
   function strip(t) {
-    return String(t || '').replace(/🎲/g, '掷出').replace(/👻暗影/g, '成为暗影').replace(/(\d)⚡/g, '$1点能量').replace(/\{[a-z]+:/g, '').replace(/[{}【】]/g, '')
+    return String(t || '').replace(/🎲 ?骰子/g, '骰子').replace(/🎲/g, '掷出').replace(/👻暗影/g, '成为暗影').replace(/(\d)⚡/g, '$1点能量').replace(/\{[a-z]+:/g, '').replace(/[{}【】]/g, '')
       .replace(/[①-⑳]/g, '').replace(/\p{Extended_Pictographic}|\uFE0F|\u200D|[♀♂]/gu, '').replace(/　/g, ' ').replace(/ +/g, ' ').trim();
   }
 
@@ -75,7 +81,7 @@
     return '投票结果出来了。' + top.join('，') + (none ? '，还有' + none + '个人弃票' : '') + '。';
   }
   const roles = s => s.split('、').map(x => { const m = /^(.*?)×(\d+)$/.exec(x); return m ? m[2] + '个' + m[1] : '1个' + x; }).join('、');
-  const reason = s => (s ? s.replace(/（屠边）/, '').replace(/^[（\s。]+|[）\s。]+$/g, '') : '');
+  const reason = s => (s ? s.replace(/数子.*?([黑白])胜.*$/, '数子完成，$1棋胜出').replace(/(\d+) ?比 ?(\d+)(?=）?$)/, '$1，比$2').replace(/（屠边）/, '').replace(/^[（\s。]+|[）\s。]+$/g, '').replace(/（/g, '，') : '');
   function win(who, why) {
     who = who.trim(); why = reason(why);
     const w = why ? why + '。' : '';
@@ -110,7 +116,7 @@
     R('^(?:对局结束：)?平局', () => '游戏结束，这一局打成了平手。'),
     R('^对局结束：(.+)$', m => '游戏结束，' + m[1]),
     R('^([^，。：]+?) ?胜(?:$|[　 （]+(.*)$)', m => win(m[1], m[2])),
-    R('^揭晓：(.+)$', m => '揭晓答案。' + m[1].replace(/^([同异]词)：/, '是$1。').replace(/(词|地点|卧底|间谍)：/g, '$1是').replace(/本局没有间谍/, '这一局，没有间谍！').replace(/；/g, '，')),
+    R('^揭晓：(.+)$', m => '揭晓答案。' + m[1].replace(/^([同异]词)：/, '是$1。').replace(/(词|地点|卧底|间谍)：/g, '$1是，').replace(/本局没有间谍/, '这一局，没有间谍！').replace(/；/g, '，')),
     R('^@ (?:掉线太久|超时)，没写提示', m => m[1] + '超时了，没有写提示。'),
     // 超时代打：连着好几条时只说一次（见 batch）
     R('^@ (?:行动超时|超时|掉线太久|太久没)', m => ({ once: 'idle', text: [m[1] + '有一会儿没动了，我先帮忙走一步。', m[1] + '超时了，这一步我来代劳。'] })),
@@ -129,7 +135,7 @@
     R('^撞牌作废：(.+)$', m => '撞牌了！' + list(m[1].split('、')) + '，作废。'),
     R('^@ 用 (\\d+) (拿走|吃下) ([+-]?\\d+) 分', m => m[1] + '用' + m[2] + '，' + m[3] + (m[4].replace('+', '')) + '分。'),
     // 牛头
-    R('^(.+?) 的 (\\d+) 太小，吃掉第(\\d+)排 (\\d+)头', m => m[1] + '的' + m[2] + '太小了，收走第' + m[3] + '排，吃下' + m[4] + '头牛。'),
+    R('^(.+?) 的 (\\d+) 太小，吃掉第(\\d+)排 (\\d+)头', m => m[1] + '的牌太小了，收走第' + m[3] + '排，吃下' + m[4] + '头牛。'),
     R('^(.+?) 的 (\\d+) 是第(\\d+)排第6张，吃掉 (\\d+) 头', m => '哎呀，' + m[1] + '正好是第' + m[3] + '排的第6张，吃下' + m[4] + '头牛！'),
     R('^第(\\d+)手结束：', m => '第' + m[1] + '手结束，大家看看自己吃了多少牛。'),
     // 骷髅船长、马戏团
@@ -146,7 +152,7 @@
     R('^@ (质疑|质疑阻挡) → @ (没有|真的有)(.+?)，(.+)$', m => m[1] + '不相信！翻开一看，' + m[3] + m[4] + m[5] + '。' + m[6] + '。'),
     R('^@ 翻开了(\\S+?) 出局', m => m[1] + '翻开了' + m[2] + '，出局了。'),
     // 破译
-    R('^提示：(.+)$', m => '提示是，' + m[1].replace(/ \/ /g, '，').replace(/（空）/g, '空白')),
+    R('^提示：(.+)$', () => '提示已经发出来了，请看屏幕。'),
     R('^暗号是 ([\\d-]+)，(破译\\S\\S)', m => '暗号是，' + m[1] + '。' + m[2] + '！'),
     // 禁闭逃杀、森林之战、通用轮次
     R('^当前生命：', () => '大家的生命值，请看屏幕。'),
@@ -158,6 +164,16 @@
     R('^@ (?:红方|黑方|白方) .*(将军|将死|绝杀)', m => m[1] + '，' + m[2] + '！'),
     // 星城大亨
     R('^@ 掷出 \\d+\\+\\d+=(\\d+)(.*)$', m => m[1] + '掷出' + m[2] + '点' + m[3]),
+    R('^@ 走到 @ 的(.+?)，交租 (\\d+)', m => m[1] + '走到' + m[3] + '，要给' + m[2] + '交租，' + m[4] + '。'),
+    R('^@ 走到 @ 的(.+?)，用免租券免掉了 (\\d+) 租金', m => m[1] + '走到' + m[3] + '，用免租券，免掉了' + m[4] + '租金。'),
+    R('^@ 抽到机会卡(.+)$', m => m[1] + '抽到机会卡，' + m[2] + '。'),
+    R('^@ 抵押了 (.+) 还债', m => m[1] + '抵押了' + m[2] + '，拿来还债。'),
+    R('^@ 强拆了 @ 在(.+?)的一栋楼', m => m[1] + '强拆了' + m[2] + '的一栋楼。'),
+    R('^@ 强行用(.+?)换走了 @ 的(.+)$', m => m[1] + '强行换地！换走了' + m[3] + '的一块地。'),
+    R('^成交：@ 给.*?，换 @ 的', m => '成交！' + m[1] + '和' + m[2] + '，完成了一笔交易。'),
+    // 森林之战
+    R('^@ 出价 (\\d+) 血拍「(.+?)」', m => m[1] + '出价' + m[2] + '血，拍' + m[3] + '。'),
+    R('^\\S+ 和 \\S+ 互换号码：现在 @，@', m => '有两个人互换了号码，现在是' + m[1] + '，和' + m[2] + '。'),
     // 围棋、飞行棋：不念坐标
     R('^@ [A-T]\\d+，提(\\d+)子', m => m[1] + '提掉了' + m[2] + '颗子。'),
     R('^@ 把 \\S+ 那块 \\d+ 子标成死子', m => m[1] + '标了一块死子，请对方确认一下。'),
@@ -180,8 +196,9 @@
   function finish(t, names, withName, rooms) {
     t = t.replace(/ ?\(\d+,\d+\) ?/g, '').replace(new RegExp('([\\d是]) ?\\d (?=' + CHAR + ')', 'g'), '$1').replace(new RegExp('\\d (?=' + CHAR + ')', 'g'), '');
     t = t.replace(/ ?\+(\d+)金/g, '，得到$1枚金币');
+    t = t.replace(new RegExp('(' + P + ')“', 'g'), '$1拿到的是“').replace(/“([^”]*)”/g, '，$1，'); // 词语单独念，前后停一下
     t = t.replace(/（([^）]*)）/g, '，$1，');
-    t = t.replace(new RegExp('(' + P + ')、(?=' + P + ')', 'g'), '$1和');
+    t = t.replace(new RegExp('(' + P + ')、(?=' + P + ')', 'g'), '$1，和');
     t = t.replace(/(\p{Script=Han})·(?=\p{Script=Han})/gu, '$1'); // “夜市·奶茶店”连着念
     t = numbers(t, rooms);
     t = seatsOut(t, names, withName);
@@ -194,7 +211,7 @@
   // 一条记录 -> { text, once }；i 是这条记录在整局里的序号
   function line(raw, o) {
     o = o || {};
-    const t = seatsIn(strip(raw), o.names);
+    const t = seatsIn(strip(raw), o.names, o.plain);
     if (!t || boardMove(o.gameId, t)) return null;
     let out = t, once = null;
     for (const [re, f] of RULES) {
@@ -206,7 +223,7 @@
     if (!out) return null;
     // 出局、胜利这种大事连昵称一起念，平常的行动只念座位号，不啰嗦
     const big = /出局|恭喜|间谍是|正是间谍|是猎人/.test(out);
-    out = finish(out, o.names, big, o.gameId === 'lockdown');
+    out = finish(out, o.names, big && !o.plain, o.gameId === 'lockdown');
     if (!out) return null;
     if (!/[。！？…]$/.test(out)) out += '。';
     return { text: out, once };
@@ -232,7 +249,7 @@
     o = o || {};
     const said = new Set(); let parts = [];
     lines.forEach((raw, k) => {
-      const x = line(raw, { gameId: o.gameId, names: o.names, i: (o.from || 0) + k });
+      const x = line(raw, { gameId: o.gameId, names: o.names, plain: o.plain, i: (o.from || 0) + k });
       if (!x || said.has(x.once || x.text)) return;
       said.add(x.once || x.text); parts.push(x.text);
     });
@@ -249,6 +266,18 @@
     return out;
   }
 
-  NMC.narrate = { line, cue, batch, cnInt };
+  // ---------- 录好的小音频 ----------
+  // 网站里放着提前合成好的短句（voice/ 目录），一句话按逗号拆开，每段一个文件；文件名由文字算出来。
+  // 改了台词或加了新记录，要重新跑 tools/voice/build.js 补录，否则那一句会退回系统朗读（test/voice.js 会报出来）。
+  const SAMPLES = ['天亮了。昨晚是个平安夜，没有人出局。', '等一下，3号是猎人！3号开枪，带走了5号。', '游戏结束。这一局的赢家是，2号，恭喜！']; // 首页试听
+  const clauses = t => t.match(/[^，。！？…]+(?:…+|[，。！？])?/g) || [];
+  function clipName(c) {
+    let a = 0x811c9dc5, b = 0x1b873593;
+    for (let i = 0; i < c.length; i++) { const x = c.charCodeAt(i); a = Math.imul(a ^ x, 0x01000193); b = Math.imul(b + x, 0x5bd1e995); b ^= b >>> 13; }
+    const h = n => (n >>> 0).toString(16).padStart(8, '0'), k = h(a) + h(b).slice(0, 4);
+    return k.slice(0, 2) + '/' + k.slice(2) + '.mp3';
+  }
+
+  NMC.narrate = { SAMPLES, line, cue, batch, cnInt, clauses, clipName };
   if (typeof module !== 'undefined') module.exports = NMC;
 })(typeof window !== 'undefined' ? window : globalThis);

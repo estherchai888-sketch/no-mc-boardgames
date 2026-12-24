@@ -6,6 +6,9 @@
     '出局了': 'chu1 ju2 le5', '出局': 'chu1 ju2', '平票': 'ping2 piao4', '弃票': 'qi4 piao4', '得分': 'de2 fen1', '还有': 'hai2 you3',
     '两个': 'liang3 ge4', '都是': 'dou1 shi4', '大家都': 'da4 jia1 dou1', '好了': 'hao3 le5', '了': 'le5', '的': 'de5', '地下': 'di4 xia4',
     '选得': 'xuan3 de5', '数子': 'shu3 zi3', '落石': 'luo4 shi2', '亮明了': 'liang4 ming2 le5', '抢到': 'qiang3 dao4', '玩得': 'wan2 de5',
+    // 口语里的轻声、口语音（听写要念准）
+    '咳嗽': 'ke2 sou5', '抽屉': 'chou1 ti5', '玫瑰': 'mei2 gui5', '骆驼': 'luo4 tuo5', '馄饨': 'hun2 tun5', '胳膊': 'ge1 bo5', '嚼口香糖': 'jiao2 kou3 xiang1 tang2', '剥鸡蛋': 'bao1 ji1 dan4',
+    '嘴巴': 'zui3 ba5', '蘑菇': 'mo2 gu5', '窟窿': 'ku1 long5', '衣服': 'yi1 fu5', '头发': 'tou2 fa5', '簸箕': 'bo4 ji5', '一会儿': 'yi2 hui4 er5',
   };
   const PUN = { '，': ',', '。': '.', '！': '!', '？': '?' };
   const tone = p => p.slice(-1);
