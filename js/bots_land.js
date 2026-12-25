@@ -94,7 +94,7 @@
     if (st.ev && st.ev.dice && st.ev.id !== mem.evSeen) { mem.evSeen = st.ev.id; mem.waitUntil = C.now + 3200; }
     if (mem.waitUntil && C.now < mem.waitUntil) return null;
     const step = st.step, cash = st.cash[s], res = RESERVE[P];
-    if (step === 'jail') return [cash > 300 + res || st.round >= st.maxRound - 1 ? 'bail' : 'wait'];
+    if (step === 'jail') return [cash >= LG().BAIL && (cash > 300 + res || st.round >= st.maxRound - 1) ? 'bail' : 'wait'];
     if (step === 'roll' || step === 'end') {
       const m = manage(C); if (m) return m;
       if (step === 'end') { const p = propose(C); if (p) return p; }
@@ -114,6 +114,37 @@
       return ['bankrupt'];
     }
     return null;
+  };
+  // 保险：发出去之前先自己验一遍，不合法的操作不发（免得被游戏拒绝、卡一下）
+  LA.legal = function (C, ids) {
+    const st = C.st, s = C.s, v = C.v;
+    if (!ids || ids.length !== 1 || st.over || st.out[s]) return false;
+    const a = String(ids[0]).split('|'), id = a[0];
+    if (id === 'offer') {
+      const L = x => (x ? String(x).split(',').filter(Boolean).map(Number) : []);
+      const o = { from: s, to: +a[1], gl: L(a[2]), gc: +a[3] || 0, gt: +a[4] || 0, wl: L(a[5]), wc: +a[6] || 0, wt: +a[7] || 0 };
+      if (!(o.to >= 0 && o.to < st.n) || o.to === s) return false;
+      if (o.gc && o.wc) { const d = o.gc - o.wc; if (d > 0) { o.gc = d; o.wc = 0; } else { o.wc = -d; o.gc = 0; } }
+      if (!o.gl.length && !o.wl.length && !o.gc && !o.wc && !o.gt && !o.wt) return false;
+      if (LG().validOffer(st, o)) return false;
+      return st.offers.filter(x => x.from === s && x.to !== o.to).length < 4;
+    }
+    if (id === 'acc' || id === 'dec' || id === 'cancel') {
+      const o = st.offers.find(x => x.id === +a[1]);
+      if (!o) return false;
+      if (id === 'cancel') return o.from === s;
+      if (o.to !== s) return false;
+      return id === 'dec' || !LG().validOffer(st, o);
+    }
+    if (!v.myTurn) return false;
+    return (v.options || []).some(o => o.id === ids[0] && !o.disabled);
+  };
+  // 自己的回合里万一想做的事不合法，就退回一个一定合法的选项
+  LA.fallback = function (C) {
+    const opts = (C.v.options || []).filter(o => !o.disabled).map(o => o.id);
+    if (!C.v.myTurn || !opts.length) return null;
+    for (const id of ['wait', 'skip', 'end', 'roll', 'back']) if (opts.includes(id)) return [id];
+    return C.st.step === 'debt' ? [opts.find(x => /^(sell|mort)/.test(x)) || 'bankrupt'] : [opts[0]];
   };
   // 盖楼、赎回
   function manage(C) {
@@ -245,7 +276,7 @@
     const lots = LG().LOTS;
     const okLot = i => i !== null && lots.includes(i);
     const claim = C.W.claim || (C.W.claim = {});
-    const go = (text, off) => reply(C, text, priv ? m.s : null, null, off ? { fn: () => { if (!st.over) C.W.act(s, [off]); } } : null);
+    const go = (text, off) => reply(C, text, priv ? m.s : null, null, off ? { fn: () => { if (!st.over && LA.legal(Object.assign({}, C, { v: C.g.view(st, s) }), [off])) C.W.act(s, [off]); } } : null);
     if (okLot(want)) {
       if (st.own[want] !== s) { if (priv) reply(C, nameOf(want) + '不是我的' + (st.own[want] !== null ? '，是' + sh(st.own[want]) + '的' : '') + '。', m.s); return true; }
       if (!LG().tradable(st, want)) { go('那块盖着楼呢，不卖。'); return true; }

@@ -186,4 +186,25 @@ console.log('机器人整局 20 局 ✓ 交易 ' + trades + ' 笔，聊天 ' + c
   assert(tries > 5 && ok > tries / 3, '机器人应该把地报价卖给真人：' + ok + '/' + tries);
   console.log('真人选项谈交易 ✓ ' + ok + '/' + tries + ' 次机器人发来了交易');
 }
+// 9) 机器人不做会被拒的操作：最后几轮在拘留所、钱不够保释就蹲着；欠钱时不去接 / 发不起的交易
+{
+  const mk = () => { const st = fresh(3); const M = B.newMind('aggro'); return { st, M }; };
+  const ctxOf = (st, M, s) => ({ W: { mind: x => (x === s ? M : null), now: 0, pace: 500 }, st, g: G, s, v: G.view(st, s), M, mem: M.mem, P: {}, pk: 'aggro', brain: B.BR.land, now: 0 });
+  const LA = B.BR.land;
+  const { st, M } = mk();
+  st.step = 'jail'; st.round = st.maxRound; st.cash[0] = 30;
+  let C = ctxOf(st, M, 0);
+  assert.deepStrictEqual(LA.act(C), ['wait'], '钱不够保释应该蹲着');
+  st.cash[0] = 60; C = ctxOf(st, M, 0);
+  assert.deepStrictEqual(LA.act(C), ['bail'], '最后一轮钱够应该保释');
+  st.cash[0] = 30; C = ctxOf(st, M, 0);
+  assert(!LA.legal(C, ['bail']), '保险应该拦下钱不够的保释');
+  assert.deepStrictEqual(LA.fallback(C), ['wait']);
+  // 发不起的交易、已经失效的交易都拦下
+  assert(!LA.legal(C, ['offer|1||100|0||0|0']), '现金不够不能发交易');
+  st.offers.push({ id: 99, from: 1, to: 0, gl: [], gc: 0, gt: 0, wl: [], wc: 100, wt: 0, round: 1 });
+  assert(!LA.legal(C, ['acc|99']), '付不起的交易不能接');
+  assert(LA.legal(C, ['dec|99']), '可以拒绝');
+  console.log('机器人合法性保险 ✓');
+}
 console.log('星城大亨全部通过');
