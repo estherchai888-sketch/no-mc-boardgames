@@ -3,7 +3,7 @@
 // 星城大亨竖着拿时整页转了90度，“往上”跟着画面走。退出用系统的返回手势。
 (function () {
   const NMC = window.NMC;
-  const { h, toast, LS } = NMC.ui;
+  const { h, toast } = NMC.ui;
   const de = document.documentElement;
   const SLOP = 6, NEED = 56; // 超过 SLOP 才判断方向；松手时要往上拖够 NEED 像素
   const enter = de.requestFullscreen || de.webkitRequestFullscreen;
@@ -21,11 +21,12 @@
   html.nmcfs .mx { padding-bottom:var(--ib); }
   html.nmcfs body:not(.fullgame) #app { padding-top:calc(14px + var(--it)); }
   html.nmcfs .gdin { padding-top:calc(16px + var(--it)); padding-right:calc(16px + var(--ir)); }
-  .fstip { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:65; pointer-events:none; padding:7px 16px; border-radius:20px; font-size:14px; font-weight:700; white-space:nowrap; color:#2a0d16; background:linear-gradient(180deg,#f3dc95,#c99a2e); box-shadow:0 6px 22px rgba(0,0,0,.55); animation:fstip 3.6s ease both; }
-  .fstip i { display:inline-block; font-style:normal; margin-right:6px; animation:fsup .9s ease-in-out infinite; }
-  @keyframes fstip { 0% { opacity:0; } 10%, 85% { opacity:1; } 100% { opacity:0; } }
-  @keyframes fsup { 0% { transform:translateY(4px); opacity:.3; } 60%, 100% { transform:translateY(-3px); opacity:1; } }
-  @media (prefers-reduced-motion: reduce) { .fstip i { animation:none; } }
+  .fstip { position:fixed; left:50%; bottom:calc(205px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:65; pointer-events:none; display:flex; flex-direction:column; align-items:center; padding:10px 24px 12px; border-radius:22px; font-size:17px; font-weight:700; letter-spacing:1px; white-space:nowrap; color:#fff; background:rgba(8,12,28,.74); border:1px solid rgba(255,255,255,.28); text-shadow:0 1px 3px #000; animation:fstip 3s ease both; }
+  .fstip svg { display:block; width:44px; height:44px; margin-bottom:2px; animation:fsup .6s cubic-bezier(.3,0,.4,1) infinite alternate; }
+  @media (orientation:landscape) and (max-height:520px) { .fstip { left:auto; right:calc(10px + env(safe-area-inset-right)); bottom:24px; transform:none; padding:8px 12px 9px; font-size:14px; } } /* 横屏靠右，竖屏抬高：不和星光的问候气泡叠在一起 */
+  @keyframes fstip { 0% { opacity:0; } 8%, 88% { opacity:.88; } 100% { opacity:0; } }
+  @keyframes fsup { from { transform:translateY(5px); } to { transform:translateY(-9px); } }
+  @media (prefers-reduced-motion: reduce) { .fstip svg { animation:none; } }
   ` }));
 
   function onChange() {
@@ -86,16 +87,16 @@
   }, { capture: true });
   document.addEventListener('touchcancel', () => { st = null; }, { capture: true });
 
-  // 提示：首页最多出现3次；每次进星城大亨还没全屏时也提示一下
+  // 半透明提示，停留3秒：每次打开网页、每次进星城大亨时，只要还没全屏就出现
   function tip() {
     if (!enter || isFs() || bare() || !matchMedia('(pointer: coarse)').matches) return false;
     document.querySelectorAll('.fstip').forEach(e => e.remove());
-    const t = h('div', { class: 'fstip' }, h('i', { text: '⬆' }), '往上滑，进入全屏');
-    document.body.appendChild(t); setTimeout(() => t.remove(), 3600);
+    const t = h('div', { class: 'fstip' });
+    t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11l7-7 7 7M5 19l7-7 7 7"/></svg><span>上滑进入全屏</span>';
+    document.body.appendChild(t); setTimeout(() => t.remove(), 3000);
     return true;
   }
-  const seen = LS.get('nmc_fstip', 0);
-  if (seen < 3) setTimeout(() => { if (tip()) LS.set('nmc_fstip', seen + 1); }, 900);
+  setTimeout(tip, 600);
   let land = false;
   new MutationObserver(() => { const on = de.classList.contains('mxon'); if (on && !land) tip(); land = on; }).observe(de, { attributes: true, attributeFilter: ['class'] });
 })();
