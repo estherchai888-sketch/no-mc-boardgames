@@ -255,7 +255,7 @@
     if (!document.getElementById('stagecss')) { const st = document.createElement('style'); st.id = 'stagecss'; st.textContent = CSS; document.head.appendChild(st); }
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box = document.createElement('div'), cv = document.createElement('canvas'), tip = document.createElement('i');
-    box.className = 'stage'; box.setAttribute('aria-hidden', 'true'); tip.textContent = '点一下跳过'; box.append(cv, tip); document.body.appendChild(box);
+    box.className = 'stage'; box.setAttribute('aria-hidden', 'true'); tip.textContent = o.short ? '' : '点一下跳过'; box.append(cv, tip); document.body.appendChild(box);
     const t0 = o.short ? SKIP : 0; let t = calm ? ACT0 + 2.2 : t0, shown = false, last = 0, raf = 0, dead = false, rung = 0; const hit = (SHOWS[id].hit || []).filter(x => x > t0 - ACT0);
     const reveal = () => { if (!shown) { shown = true; if (o.onReveal) o.onReveal(); } };
     const stop = now => { if (dead) return; dead = true; reveal(); cancelAnimationFrame(raf); if (cur === stop) cur = null; if (now) box.remove(); else { box.classList.add('out'); setTimeout(() => box.remove(), 220); } if (o.done) o.done(); };
@@ -267,7 +267,7 @@
         draw(cv, id, t, o.name, calm ? 0 : t0);
       } catch (e) { console.error(e); return stop(true); } // 特效出错绝不能挡住游戏
       if (calm) { setTimeout(() => stop(), o.short ? 500 : 1200); return; }
-      if (last) t += Math.min(.05, (now - last) / 1000); last = now; // 牌桌加载卡一下也不跳过剧情
+      if (last) t += Math.min(o.short ? .3 : .1, (now - last) / 1000); last = now; // 完整版卡一下也不跳过剧情；短版宁可跳帧也不让熟手多等
       if (hit.length > rung && t - ACT0 > hit[rung]) { rung++; if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* 不支持 */ } }
       if (t > REVEAL) reveal();
       if (t > REVEAL + .15) box.classList.add('go'); // 牌桌一露出来就能操作
@@ -275,6 +275,7 @@
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
+    if (o.short) setTimeout(() => stop(), 2500); // 牌桌加载再卡，短版也准时让开
     box.addEventListener('click', e => { e.stopPropagation(); stop(); });
     return true;
   }
