@@ -343,7 +343,7 @@
     if (ui.fkey !== key) { ui.fkey = key; ui.fsel = []; ui.fpend = false; }
     const base = range(N).map(s => ({ s, name: nmOf(s), ava: ava(s) }));
     // 新的一局（公开记录变短）：重新摆桌
-    const lt = p.logTotal || p.log.length; if (lt < (ui.flt || 0)) { T.reset(); ['ffx', 'fev', 'fex', 'fwon', 'ftn', 'flg', 'fplay', 'fcur', 'trk', 'fpeek'].forEach(k => { delete ui[k]; }); } ui.flt = lt;
+    const lt = p.logTotal || p.log.length; if (lt < (ui.flt || 0)) { T.reset(); ['ffx', 'fev', 'fex', 'fwon', 'ftn', 'flg', 'fplay', 'fcur', 'trk'].forEach(k => { delete ui[k]; }); } ui.flt = lt;
     const env = A.env ? A.env(p, v) : {};
     if (T.prepare(Object.assign({ id: p.gameId, me, n: N, seats: base }, env))) ['ffx', 'fev', 'fwon', 'flg', 'trk'].forEach(k => { delete ui[k]; });
     const send = ids => { if (ui.fpend) return; ui.fpend = true; setTimeout(() => { ui.fpend = false; }, 900); p.onAct(ids); };
