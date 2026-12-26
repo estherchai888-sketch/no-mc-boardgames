@@ -298,10 +298,14 @@
   const avatar = (s, num) => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(num || s + 1) });
 
   // ---------- 全局状态 ----------
-  // 开局先演小剧场（js/intro.js）；同一款游戏接着再来一局就快放
-  let staged = null;
-  function showtime(gameId, n) { const m = modeOf(gameId, n), id = m ? m.id : gameId; if (NMC.intro) NMC.intro.play(id, { fast: staged === id }); staged = id; }
-  const lead = first => (first && NMC.intro ? NMC.intro.END * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
+  // 顺序：开场小剧场（js/intro.js）→ 星光讲解（js/howto.js）→ 开始玩。第一次玩某款游戏才走全套；玩过的只闪过短版开场，不用点
+  const showId = (gameId, n) => { const m = modeOf(gameId, n); return m ? m.id : gameId; };
+  let taught = false; // 刚看完整套开场和讲解，开局时不再演短版
+  function showtime(gameId, n) {
+    if (taught) { taught = false; return; }
+    if (NMC.intro && !NMC.intro.on && !NMC.howto.busy) NMC.intro.play(showId(gameId, n), { short: true }); // 还在听讲解的人不打断
+  }
+  const lead = first => (first && NMC.intro ? NMC.intro.SHORT * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
   // ---------- 中途退出 ----------
@@ -311,7 +315,7 @@
     if (!S.mode) return;
     document.querySelectorAll('.overlay').forEach(e => e.remove());
     const solo = S.mode === 'host' && H.solo, away = S.mode === 'client';
-    const text = away ? '你的座位会交给机器人继续玩，其他人不受影响。这局结束前，用房间码 ' + C.code + ' 还能回来接着玩。'
+    const text = away && !C.last ? '还没开局，你会离开这个房间。' : away ? '你的座位会交给机器人继续玩，其他人不受影响。这局结束前，用房间码 ' + C.code + ' 还能回来接着玩。'
       : S.mode === 'host' && !solo ? '你是房主，牌局在你这台手机上运行。你退出后房间会解散，其他人也不能继续玩。' : '这局会直接结束，不记战绩。';
     const go = () => (S.mode === 'client' ? clientLeave() : S.mode === 'host' ? hostClose() : S.mode === 'local' ? localQuit() : null);
     const ov = h('div', { class: 'overlay exitov', onclick: e => { if (e.target === ov) ov.remove(); } }, h('div', { class: 'ovin' },
@@ -321,11 +325,14 @@
   }
   // 离开对局：把挂在页面最外层的弹窗、浮层和正在念的话都收掉
   function clearGame() {
+    NMC.howto.leave(); taught = false;
     document.querySelectorAll('.overlay, .ldzoomov, .solopill, .fpill, .lfx, .ldfx, .hto').forEach(e => e.remove());
     document.documentElement.classList.remove('mxon', 'mxrot'); // 星城大亨转过的画面转回来
     chatHide(); S.fpvRer = null; S.deadline = Infinity;
     if (NMC.sound) NMC.sound.stop();
   }
+  // 讲解顶栏的“退出”：已经在房间或牌局里就先问一句；还没开始就直接回首页
+  function quitLesson() { if (S.mode) return askExit(); clearGame(); home(); }
   // 最后一条消息要留一点时间发出去，马上断开的话对方收不到
   function closePeer(peer) { if (peer) setTimeout(() => { try { peer.destroy(); } catch (e) { /* 忽略 */ } }, 500); }
 
@@ -697,7 +704,8 @@
     NMC.howto.game(gameId);
   }
   let L = null, localLoop = null;
-  function localBegin(gameId, names) {
+  function localBegin(gameId, names) { NMC.howto.before(gameId, showId(gameId, names.length), quitLesson, t => { taught = t; localDeal(gameId, names); }); }
+  function localDeal(gameId, names) {
     const g = NMC.games[gameId];
     L = { g, names, st: g.setup(names, { usedWords: LS.get('nmc_used', []) }), seatIdx: 0, stage: 'handoff', turnStart: 0, phaseId: -1, matchId: rid(10) };
     S.mode = 'local'; keepAwake();
@@ -868,6 +876,11 @@
       chatPost(s, d.text, d.to, NMC.bots.cleanAct(d.act));
       return;
     }
+    if (d.t === 'learn') { // 第一次玩的人在房间里听讲解：房主看得到，可以等他一下
+      const x = H.seats.find(y => y.conn === conn);
+      if (x && !H.st) { x.learn = !!d.on; hostLobby(); }
+      return;
+    }
     if (d.t === 'leave') {
       const s = H.seats.findIndex(x => x.conn === conn);
       if (s > 0 && !H.st) { H.seats.splice(s, 1); H.ver++; hostRefresh(true); }
@@ -988,7 +1001,8 @@
         h('button', { class: 'pri', text: lack ? '等 ' + lack + ' 人加入…' : '开始游戏（' + here + '人）', disabled: !!lack, onclick: hostStartGame }),
         h('button', { text: '规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '解散房间', onclick: hostClose }))] });
-    NMC.howto.game(g.id);
+    document.querySelectorAll('.seat').forEach((el, s) => { if (H.seats[s] && H.seats[s].learn) el.firstChild.append(' 📖 在听讲解'); });
+    NMC.howto.game(g.id, showId(g.id, planned), quitLesson, () => {});
   }
   function hostStartGame() {
     const names = H.seats.map(x => x.name);
@@ -1020,7 +1034,8 @@
       h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始（1个你 + ' + (n - 1) + '个机器人）', onclick: () => soloBegin(gameId, n) }), h('button', { text: '返回', onclick: home }))] });
     NMC.howto.game(gameId);
   }
-  function soloBegin(gameId, n) {
+  function soloBegin(gameId, n) { NMC.howto.before(gameId, showId(gameId, n), quitLesson, t => { taught = t; soloDeal(gameId, n); }); }
+  function soloDeal(gameId, n) {
     const g = NMC.games[gameId];
     const ps = NMC.bots.assign(n - 1);
     const bots = NMC.rng.shuffle(BOT_NAMES).slice(0, n - 1).map((name, i) => ({ name, ava: AVAS[(AVAS.indexOf(myAva()) + 1 + i) % AVAS.length], token: 'bot' + i, conn: null, bot: { p: ps[i] } }));
@@ -1127,7 +1142,7 @@
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '离开房间', onclick: clientLeave }))] });
-      NMC.howto.game(g.id);
+      NMC.howto.game(g.id, showId(g.id, S.curN), quitLesson, on => { if (C && C.conn && C.conn.open) C.conn.send({ t: 'learn', on }); });
       return;
     }
     if (d.t === 'view') {
