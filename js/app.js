@@ -287,7 +287,7 @@
   // ---------- 全局状态 ----------
   // 开局先演小剧场（js/intro.js）；同一款游戏接着再来一局就快放
   let staged = null;
-  function curtainUp(gameId, n) { const m = modeOf(gameId, n), id = m ? m.id : gameId; if (NMC.intro) NMC.intro.play(id, { fast: staged === id }); staged = id; }
+  function showtime(gameId, n) { const m = modeOf(gameId, n), id = m ? m.id : gameId; if (NMC.intro) NMC.intro.play(id, { fast: staged === id }); staged = id; }
   const lead = first => (first && NMC.intro ? NMC.intro.END * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
@@ -669,7 +669,7 @@
     S.mode = 'local'; keepAwake();
     NMC.howto.live();
     clearInterval(localLoop); localLoop = setInterval(localTick, 300);
-    localRender(); curtainUp(gameId, names.length);
+    localRender(); showtime(gameId, names.length);
   }
   function localEnterPhaseIfNew() {
     const st = L.st;
@@ -933,7 +933,7 @@
     H.st = H.g.setup(names, { usedWords: LS.get('nmc_used', []), goal: H.opts && H.opts.goal });
     H.matchId = rid(10); H.phaseId = -1; H.ver++;
     H.chat = []; H.chatSeq = 0; H.minds = []; H.bw = null;
-    NMC.howto.live(); keepAwake(); hostRefresh(); curtainUp(H.g.id, names.length);
+    NMC.howto.live(); keepAwake(); hostRefresh(); showtime(H.g.id, names.length);
   }
   function hostClose() {
     H.seats.forEach(x => { if (x.conn) try { x.conn.send({ t: 'full', msg: '房主已解散房间' }); } catch (e) { /* 忽略 */ } });
@@ -1069,7 +1069,7 @@
     }
     if (d.t === 'view') {
       const fresh = d.matchId !== C.match && d.phase.phaseId === 1 && !d.over; C.match = d.matchId; // 中途进来、掉线回来不演
-      C.last = d; renderPack(d, false); NMC.howto.live(); if (fresh) curtainUp(d.gameId, d.names.length); return;
+      C.last = d; renderPack(d, false); NMC.howto.live(); if (fresh) showtime(d.gameId, d.names.length); return;
     }
     if (d.t === 'ink') { // 画家的新笔画：接到手里这份画上（顺序有保证；换了阶段的旧笔画不要）
       const lx = C.last && C.last.view && C.last.view.lx;

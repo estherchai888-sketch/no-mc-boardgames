@@ -1,6 +1,6 @@
 // 开场小剧场的剧本：每款游戏一出。剧场工具在 intro.js。
 // 坐标：x 以舞台正中为 0（两边约 ±46），y 以台口地板为 0、往上是负数（演到 -88 左右，再上面是招牌）。
-// 单位约等于屏宽的百分之一。play(s) 的 s 是开演后的秒数，演到 2.85 秒合幕。
+// 单位约等于屏宽的百分之一。play(s) 的 s 是开演后的秒数，演到 2.85 秒收场。
 (function () {
   const { SHOWS, T } = NMC.intro;
   const { cl, seg, mix, eo, ei, eio, back, el, bnc, hop, rnd, at, paper, flat, ink, txt, face, head, pup, pow, spray, smiles, cloud, moon, sun, tree, hills, stars, cir, ell, box, star, HEART, HATS, PAL } = T;

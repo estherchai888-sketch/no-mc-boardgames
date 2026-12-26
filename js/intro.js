@@ -1,11 +1,11 @@
-// 开场小剧场：每次开局先演一出3秒多的纸片小戏，大幕合上再拉开，后面就是牌桌。点一下跳过。
-// 这里是剧场本身（幕布、舞台、观众、招牌、画纸片的工具）；每款游戏演什么写在 introshows.js。
+// 开场小剧场：每次开局先演一出3秒多的纸片小戏，最后画面从中间破开一颗星星，后面就是牌桌。点一下跳过。
+// 这里是剧场本身（进出场、舞台、观众、招牌、画纸片的工具）；每款游戏演什么写在 introshows.js。
 // 画面完全由时间 t 决定，不存状态，所以可以快放、可以停在任意一帧截图（见 frame）。
 (function () {
   const NMC = window.NMC;
   const FONT = '"PingFang SC","Noto Sans CJK SC","Microsoft YaHei","WenQuanYi Zen Hei",sans-serif';
-  // 时间表（秒）：拉幕 → 演 ACT 秒 → 合幕 → 拉开，露出牌桌
-  const OPEN = .2, ACT0 = .45, ACT = 2.85, SHUT = ACT0 + ACT, REVEAL = SHUT + .36, END = REVEAL + .55;
+  // 时间表（秒）：圆圈打开进场 → 演 ACT 秒 → 从 REVEAL 起露出牌桌
+  const ACT0 = .2, ACT = 2.85, REVEAL = ACT0 + ACT, END = REVEAL + .6;
   const PAL = ['#ef5350', '#ffb300', '#43a047', '#1e88e5', '#8e44ad', '#ff7043'];
 
   // ---------- 缓动 ----------
@@ -141,30 +141,12 @@
   let S = null;
   function measure(w, h) {
     const land = w > h * .95, u = land ? h / 138 : Math.min(w / 100, h / 185), fy = h * (land ? .87 : .76);
-    return { w, h, land, u, fy, top: -fy / u, bot: (h - fy) / u, vw: w / u, side: land ? Math.max(8, w / u / 2 - 78) : 6.5 };
+    return { w, h, land, u, fy, top: -fy / u, bot: (h - fy) / u, vw: w / u };
   }
-  // 两片幕布。o: 0 合上 → 1 拉开；y0-y1 上下范围；keep 是拉开后留在两边的宽度
-  function drapes(o, y0, y1, keep, t) {
-    const X = S.vw / 2, wide = mix(X + 1.5, keep, o), n = Math.max(5, Math.round(X / 9)), fw = wide / n;
-    if (wide <= .2) return;
-    [-1, 1].forEach(k => {
-      c.save(); c.scale(k, 1);
-      c.fillStyle = 'rgba(20,0,10,.3)'; c.fillRect(X - wide - 2, y0, 3, y1 - y0);
-      for (let i = 0; i < n; i++) {
-        const x = X - wide + i * fw + Math.sin(t * 7 + i) * .25 * (1 - Math.abs(o - .5));
-        c.fillStyle = '#c2273a'; c.fillRect(x, y0, fw + .4, y1 - y0);
-        c.fillStyle = '#e2485a'; c.fillRect(x + fw * .18, y0, fw * .26, y1 - y0);
-        c.fillStyle = '#8e1528'; c.fillRect(x + fw * .72, y0, fw * .3, y1 - y0);
-      }
-      c.fillStyle = '#ffcf5c'; c.fillRect(X - wide, y1 - 5, wide, 1.6); c.fillRect(X - wide, y1 - 2.6, wide, .8);
-      c.restore();
-    });
-  }
-  function valance(dy) {
-    const X = S.vw / 2, n = Math.max(5, Math.round(S.vw / 20)), w = S.vw / n; c.save(); c.translate(0, dy);
-    for (let i = 0; i < n; i++) { const x = -X + i * w; paper(`M${f1(x)} ${f1(S.top - 4)}H${f1(x + w)}V${f1(S.top + 9)}Q${f1(x + w / 2)} ${f1(S.top + 21)} ${f1(x)} ${f1(S.top + 9)}Z`, i % 2 ? '#d5354a' : '#c2273a', 0); ink(`M${f1(x)} ${f1(S.top + 8)}Q${f1(x + w / 2)} ${f1(S.top + 20)} ${f1(x + w)} ${f1(S.top + 8)}`, '#ffcf5c', 1.5); }
-    for (let i = 0; i <= n; i++) paper(cir(-X + i * w, S.top + 9, 1.9), '#ffcf5c', 0);
-    c.restore();
+  // 横屏时舞台两边渐渐暗下去，灯光只打在中间，还没上场的演员藏在暗处
+  function dusk() {
+    const X = S.vw / 2; if (!S.land || X < 70) return;
+    [-1, 1].forEach(k => { const g = c.createLinearGradient(k * 60, 0, k * 96, 0); g.addColorStop(0, 'rgba(26,10,40,0)'); g.addColorStop(1, 'rgba(26,10,40,.97)'); c.fillStyle = g; c.fillRect(k > 0 ? 60 : -X - 1, S.top - 1, X - 59, -S.top + 2); });
   }
   function apron() { // 台口：木板、脚灯
     const X = S.vw / 2;
@@ -187,7 +169,7 @@
     }
   }
   function sign(name, s, hard) { // 招牌从天上吊下来
-    if (s <= 0) return; const ch = [...name], sz = Math.min(12.5, 76 / ch.length), W = ch.length * sz + 9, y = S.top + (S.land ? 25 : 36), dy = (1 - bnc(s * 1.5)) * -52;
+    if (s <= 0) return; const ch = [...name], sz = Math.min(12.5, 76 / ch.length), W = ch.length * sz + 9, y = S.top + (S.land ? 17 : 30), dy = (1 - bnc(s * 1.5)) * -52;
     at(0, y + dy, Math.sin(s * 5) * .05 * Math.max(0, 1 - s * .6), 1, () => {
       ink(`M${-W * .36} -9L${-W * .3} -60M${W * .36} -9L${W * .3} -60`, '#f3dfb0', .9);
       paper(box(-W / 2, -9.5, W, 19, 4), hard ? '#3a2350' : '#fff1c9', 1.3); ink(box(-W / 2 + 1.6, -7.9, W - 3.2, 15.8, 3), hard ? '#ffcf5c' : '#f0a93b', .7);
@@ -230,7 +212,9 @@
     c = cv.getContext('2d'); S = measure(cv._w, cv._h); const k = cv.width / cv._w;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
     c.setTransform(k * S.u, 0, 0, k * S.u, cv.width / 2, S.fy * k);
-    if (t < REVEAL) {
+    const R = Math.hypot(S.vw / 2, S.bot - S.top), cy = (S.top + S.bot) / 2, inn = eio(t / .34) * R; // 圆圈从中间打开
+    if (!M.jaws || t < REVEAL) {
+      if (inn < R) { c.save(); c.beginPath(); c.arc(0, cy, inn, 0, 7); c.clip(); }
       const key = id + cv.width + 'x' + cv.height;
       if (layers.key !== key) {
         layers.key = key;
@@ -238,7 +222,7 @@
           const g = c.createLinearGradient(0, S.top, 0, 0); g.addColorStop(0, M.sky[0]); g.addColorStop(1, M.sky[1]); c.fillStyle = g; c.fillRect(-S.vw / 2, S.top, S.vw, -S.top + 1);
           if (M.set) M.set(); c.fillStyle = M.floor || '#c98f56'; c.fillRect(-S.vw / 2, -7, S.vw, 8); c.fillStyle = 'rgba(70,30,10,.28)'; c.fillRect(-S.vw / 2, -7, S.vw, 1);
         });
-        layers.front = layer(cv, apron);
+        layers.front = layer(cv, () => { dusk(); apron(); });
       }
       const hits = (M.hit || []).reduce((a, x) => Math.max(a, s > x ? 1 - (s - x) * 4 : 0), 0);
       c.save(); if (hits) c.translate(Math.sin(t * 90) * 1.6 * hits, Math.cos(t * 77) * 1.6 * hits); // 撞击时台子一震
@@ -247,13 +231,14 @@
       if (M.hard) striker(s - .35, M.hard);
       c.restore();
       const g = c.createRadialGradient(0, -50, 30, 0, -50, Math.max(S.vw, -S.top) * .75); g.addColorStop(0, 'rgba(30,5,40,0)'); g.addColorStop(1, 'rgba(30,5,40,.5)'); c.fillStyle = g; c.fillRect(-S.vw / 2, S.top, S.vw, -S.top);
-      blit(layers.front); drapes(eio(seg(t, OPEN, .95)), S.top, 3, S.side, t); valance(0);
-      sign(name, s - .25, M.hard); crowd(t, seg(s, 1.5, 1.8));
+      blit(layers.front);
+      sign(name, s - .2, M.hard); crowd(t, seg(s, 1.5, 1.8));
+      if (inn < R) { c.restore(); ink(cir(0, cy, inn), '#fffaf0', 3); ink(cir(0, cy, inn + 2.4), '#ffcf5c', 2); }
     }
-    if (M.jaws) { if (t > SHUT - .5) jaws(t < REVEAL ? ei(seg(t, SHUT - .5, SHUT)) : 1 - eio(seg(t, REVEAL, END))); }
-    else if (t >= SHUT) { // 大幕：合上，再拉开露出牌桌
-      const o = t < REVEAL ? 1 - eio(seg(t, SHUT, REVEAL - .06)) : eio(seg(t, REVEAL, END));
-      drapes(o, S.top - 2, S.bot + 2, -2, t); valance(t < REVEAL ? 0 : -30 * eio(seg(t, REVEAL, END)));
+    if (M.jaws) { if (t > REVEAL - .55) jaws(t < REVEAL ? ei(seg(t, REVEAL - .55, REVEAL - .1)) : 1 - eio(seg(t, REVEAL, END))); }
+    else if (t > REVEAL) { // 破开一颗转着变大的星星，里面就是牌桌
+      const q = seg(t, REVEAL, END), k = (back(q * 3) * 1.6 + ei(q) * R / 4.2) || .01;
+      at(0, cy, q * 1.2, k, () => { const d = star(5, 10, 5.4); paper(d, '#ffcf5c', Math.min(1.6, 3 / k)); c.globalCompositeOperation = 'destination-out'; at(0, 0, 0, Math.max(.01, 1 - 2.4 / k / 5.4), () => flat(d, '#000')); });
     }
   }
   function size(cv, w, h, dpr) { const k = Math.min(dpr, Math.sqrt(1.5e6 / (w * h))); cv._w = w; cv._h = h; cv.width = Math.round(w * k); cv.height = Math.round(h * k); layers.key = ''; } // 像素封顶，中低端手机也能跑满帧
@@ -282,7 +267,7 @@
       if (calm) { setTimeout(() => stop(), 1200); return; }
       if (last) t += Math.min(.05, (now - last) / 1000) * speed; last = now; // 牌桌加载卡一下也不跳过剧情
       if (hit.length > rung && t - ACT0 > hit[rung]) { rung++; if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* 不支持 */ } }
-      if (t > REVEAL + .15) box.classList.add('go'); // 幕布一拉开就能操作
+      if (t > REVEAL + .15) box.classList.add('go'); // 牌桌一露出来就能操作
       if (t >= END) return stop(true);
       raf = requestAnimationFrame(step);
     };
