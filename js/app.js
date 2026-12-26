@@ -179,16 +179,38 @@
 
   // 滑动选人数：滑块跟手，松手带一点惯性，再吸到最近的一格；也可以直接点数字或用键盘方向键
   // 滑块和牌面共用同一个连续位置 pos（第几格，可以是小数）：onPos 每帧收到它，onPick 只在最近的那一格变了才调用
+  // 样式跟着这段代码走，不放在 index.html 里：手机缓存着旧网页时，新代码也不会变成没有样式的纯文字
+  document.head.appendChild(h('style', { text: `
+  .cbar { width:100%; box-sizing:border-box; padding:0 0 6px; color:#cfc5a5; font-size:12px; }
+  .chead { display:flex; justify-content:space-between; align-items:baseline; padding:0 2px; line-height:18px; } .chead b { color:#f3dc95; font-size:13px; } .chead span { white-space:nowrap; }
+  .ctrack { position:relative; display:flex; height:50px; margin:0 14px; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; outline:none; }
+  .ctrack::before { content:''; position:absolute; left:-14px; right:-14px; top:2px; height:30px; border-radius:15px; background:linear-gradient(180deg,#080c22,#151d47); box-shadow:inset 0 0 0 1px rgba(217,180,90,.45), inset 0 2px 7px rgba(0,0,0,.7); }
+  .cfill { position:absolute; left:0; right:0; top:14px; height:6px; transform-origin:0 50%; will-change:transform; border-radius:3px; background:linear-gradient(90deg,rgba(217,180,90,.15),#e2c06a); pointer-events:none; }
+  .ctrack > span { position:relative; flex:1 1 0; min-width:0; height:50px; box-sizing:border-box; padding-top:33px; text-align:center; white-space:nowrap; font-size:12px; line-height:15px; font-variant-numeric:tabular-nums; pointer-events:none; display:flex; justify-content:center; }
+  .ctrack > span::before { content:''; position:absolute; left:50%; top:15px; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:#f3dc95; box-shadow:0 0 5px rgba(255,225,150,.8); opacity:.75; }
+  .ctrack > span.on { color:#ffe7a8; font-weight:900; }
+  .ctrack > i { position:absolute; top:0; left:0; height:34px; width:calc(100% / var(--n)); will-change:transform; pointer-events:none; font-style:normal; }
+  .ctrack em { position:absolute; left:50%; top:0; width:58px; height:34px; margin-left:-29px; box-sizing:border-box; display:flex; align-items:center; justify-content:space-between; padding:0 6px; border-radius:17px; font-style:normal; font-size:14px; font-weight:900; color:#2a0d16; white-space:nowrap;
+    background:linear-gradient(180deg,#fff0bd,#e2c06a 45%,#b48a2c); border:1px solid #fff1c4; box-shadow:0 3px 9px rgba(0,0,0,.65), 0 0 14px rgba(255,220,140,.5); transition:transform .15s; }
+  .ctrack em::before, .ctrack em::after { content:''; width:5px; height:5px; border:solid #7a5312; border-width:0 0 2px 2px; transform:rotate(45deg); flex:none; } .ctrack em::after { transform:rotate(225deg); }
+  .ctrack em.lo::before, .ctrack em.hi::after { opacity:.2; }
+  .ctrack.drag { cursor:grabbing; } .ctrack.drag em { transform:scale(1.12); } .ctrack:focus-visible em { outline:2px solid #fff; outline-offset:2px; }
+  .cbar.hint em { animation:cnudge 1.5s ease-in-out 1s 2; } @keyframes cnudge { 0%, 60%, 100% { transform:none; } 25% { transform:translateX(16px); } 45% { transform:translateX(-3px); } }
+  .tarot.off { opacity:.35; filter:grayscale(.8); }
+  @media (max-height:540px) { .homex .chead { display:none; } }
+  @media (orientation:landscape) and (max-height:520px) { .chead { display:none; } .homex .cbar { padding-bottom:2px; } }
+  @media (prefers-reduced-motion: reduce) { .cbar.hint em { animation:none; } }
+  ` }));
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function countBar(stops, cur, onPos, onPick) {
+  function countBar(stops, cur, onPos, onPick, note) {
     const last = stops.length - 1, lim = x => Math.min(last, Math.max(0, x));
     let at = Math.max(0, stops.indexOf(cur)), pos = at, goal = at, raf = 0, t0 = 0, drag = false, box = null, trail = [];
-    const nums = stops.map(n => h('span', { text: n ? String(n) : '不限' })), lab = h('em'), knob = h('i', null, lab);
-    const track = h('div', { class: 'ctrack', role: 'slider', tabindex: '0', 'aria-label': '几个人玩', style: '--n:' + stops.length }, knob, nums);
-    const place = () => { knob.style.transform = 'translateX(' + pos * 100 + '%)'; };
+    const nums = stops.map(n => h('span', { text: n ? String(n) : '不限' })), lab = h('em'), knob = h('i', null, lab), fill = h('div', { class: 'cfill' }), tip = h('span');
+    const track = h('div', { class: 'ctrack', role: 'slider', tabindex: '0', 'aria-label': '几个人玩', style: '--n:' + stops.length }, fill, nums, knob);
+    const place = () => { knob.style.transform = 'translateX(' + pos * 100 + '%)'; fill.style.transform = 'scaleX(' + (pos + .5) / stops.length + ')'; };
     function mark() {
       nums.forEach((e, i) => { e.className = i === at ? 'on' : ''; });
-      lab.textContent = stops[at] ? stops[at] + '人' : '不限'; // 选中的字写在滑块上，跟着滑块一起走
+      lab.textContent = stops[at] ? stops[at] + '人' : '不限'; lab.className = at === 0 ? 'lo' : at === last ? 'hi' : ''; tip.textContent = (note && note(stops[at])) || '左右滑动'; // 选中的字写在滑块上，跟着滑块一起走
       track.setAttribute('aria-valuemin', 0); track.setAttribute('aria-valuemax', last); track.setAttribute('aria-valuenow', at); track.setAttribute('aria-valuetext', stops[at] ? stops[at] + '人' : '不限人数');
     }
     function step(t) {
@@ -209,12 +231,13 @@
       const a = trail[0], b = trail[trail.length - 1], dt = b[0] - a[0], v = dt > 15 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / dt : 0;
       to(Math.round(lim(goal + v * 110)));
     };
-    track.addEventListener('pointerdown', e => { if (e.button) return; drag = true; box = track.getBoundingClientRect(); trail = []; try { track.setPointerCapture(e.pointerId); } catch (x) { /* 忽略 */ } track.classList.add('drag'); move(e); });
+    track.addEventListener('pointerdown', e => { if (e.button) return; drag = true; bar.classList.remove('hint'); box = track.getBoundingClientRect(); trail = []; try { track.setPointerCapture(e.pointerId); } catch (x) { /* 忽略 */ } track.classList.add('drag'); move(e); });
     track.addEventListener('pointermove', e => { if (drag) move(e); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => track.addEventListener(t, end));
     track.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); to(Math.round(goal) + d); } });
     place(); mark();
-    return { el: h('div', { class: 'cbar' }, h('b', { text: '人数' }), track), set: n => { const i = stops.indexOf(n); if (i >= 0) { at = pos = goal = i; place(); mark(); onPos(pos); } } };
+    const bar = h('div', { class: 'cbar' }, h('div', { class: 'chead' }, h('b', { text: '几个人玩？' }), tip), track);
+    return { el: bar, set: n => { const i = stops.indexOf(n); if (i >= 0) { at = pos = goal = i; place(); mark(); onPos(pos); } }, mark };
   }
   // 牌面跟着滑块翻：a、b 是相邻两格的样子，f 是走到两格之间的哪里（0~1）。走到一半时牌正好侧对着你，这时换内容
   function turn(els, f, two) {
@@ -264,9 +287,30 @@
   // ---------- 全局状态 ----------
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
+  // ---------- 发现新版本就换上 ----------
+  // GitHub Pages 会让手机把网页存 10 分钟，更新后可能是“旧网页配新代码”。每次打开都问一下服务器现在的网页，
+  // 和正在用的不一样（样式或脚本版本号变了）就刷新一次；正在房间、对局或填字时不打断，等回到首页再刷
+  let stale = '';
+  function swapNew() {
+    if (!stale || S.mode || document.querySelector('.overlay, .gdrawer, .hto') || (document.activeElement && document.activeElement.tagName === 'INPUT')) return;
+    try { if (sessionStorage.getItem('nmc_swap') === stale) return; sessionStorage.setItem('nmc_swap', stale); } catch (e) { return; } // 同一个新版本只刷一次，不会反复刷
+    location.reload();
+  }
+  async function checkNew() {
+    if (!/^https?:$/.test(location.protocol)) return;
+    try {
+      const r = await fetch(location.href, { cache: 'no-cache' }); if (!r.ok) return;
+      const d = new DOMParser().parseFromString(await r.text(), 'text/html'), css = x => (x.querySelector('style') || {}).textContent;
+      const src = x => [...x.querySelectorAll('script[src]')].map(e => e.getAttribute('src')), mine = new Set(src(document)), next = src(d);
+      if (!d.getElementById('app') || (css(d) === css(document) && next.every(x => mine.has(x)))) return;
+      stale = next.join() + css(d).length; swapNew();
+    } catch (e) { /* 没网就用手上的版本 */ }
+  }
+  if (document.readyState === 'complete') checkNew(); else window.addEventListener('load', checkNew);
+
   // ---------- 首页 ----------
   function home() {
-    S.mode = null; S.curN = 0;
+    S.mode = null; S.curN = 0; swapNew();
     const params = new URLSearchParams(location.search);
     const roomFromLink = params.get('room');
     const nameIn = h('input', { placeholder: '昵称', value: myName(), maxlength: 10 });
@@ -280,10 +324,14 @@
     const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
     const cards = {};
     const maxN = Math.max(...allIds.map(id => entryGame(id).max)), STOPS = [0].concat(Array.from({ length: maxN - 1 }, (_, i) => i + 2));
-    const bar = countBar(STOPS, homeN, pos => allIds.forEach(id => cards[id](pos)), n => { homeN = n; });
+    const bar = countBar(STOPS, homeN, pos => allIds.forEach(id => cards[id](pos)), n => { homeN = n; }, n => { // 这一类没有合适的，就指一条路
+      const can = c => c[1].some(id => modeMeta(id, n).ok), other = cats.find(can);
+      return !n ? '' : can(cats[tab]) ? '亮着的牌 ' + n + ' 人都能玩' : other ? n + ' 人看看「' + other[0] + '」' : '';
+    });
+    if (!homeN) bar.el.classList.add('hint'); // 还没选过人数：滑块自己轻轻晃两下，告诉人可以滑
     const tabBtns = cats.map((c, i) => h('button', { class: 'htab' + (i === tab ? ' on' : ''), text: c[0], onclick: () => setTab(i) }));
     const grids = cats.map((c, i) => h('div', { class: 'tarots n' + c[1].length, style: i === tab ? '' : 'display:none' }, c[1].map(id => tarot(id, !!PARTY[id], allIds.indexOf(id)))));
-    function setTab(i) { tab = i; LS.set('nmc_tab', i); tabBtns.forEach((b, k) => b.classList.toggle('on', k === i)); grids.forEach((g, k) => { g.style.display = k === i ? '' : 'none'; if (k === i) { g.classList.remove('tabin'); void g.offsetWidth; g.classList.add('tabin'); } }); }
+    function setTab(i) { tab = i; LS.set('nmc_tab', i); bar.mark(); tabBtns.forEach((b, k) => b.classList.toggle('on', k === i)); grids.forEach((g, k) => { g.style.display = k === i ? '' : 'none'; if (k === i) { g.classList.remove('tabin'); void g.offsetWidth; g.classList.add('tabin'); } }); }
     const avaBtn = h('button', { class: 'avabtn', text: myAva(), title: '换头像', onclick: () => {
       const pop = h('div', { class: 'overlay avaov', onclick: e => { if (e.target === pop) pop.remove(); } }, h('div', { class: 'avapop' }, h('b', { text: '选一个头像' }),
         h('div', { class: 'avapick' }, AVAS.map(a => h('button', { class: a === myAva() ? 'sel' : null, text: a, onclick: () => { LS.set('nmc_ava', a); avaBtn.textContent = a; pop.remove(); } })))));
@@ -306,7 +354,7 @@
         const M = modeMeta(id, n), key = M.name + M.range + M.note;
         return made[key + M.ok] || (made[key + M.ok] = { M, key, nodes: [h('div', { class: 'troman', text: ROMAN[k] }),
           h('div', { class: 'tart' }, NMC.art(M.icon, 46)),
-          h('div', { class: 'tname' }, h('h3', { text: M.name })),
+          h('div', { class: 'tname' }, h('h3', { class: M.name.length > 5 ? 'long' : null, text: M.name })),
           h('div', { class: 'ttags' }, h('span', { text: M.range }), party ? h('span', { class: 'q', text: '安静' }) : h('span', { text: M.note }))] });
       });
       let shown = null;
