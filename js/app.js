@@ -249,11 +249,12 @@
   }
   const FIRST_N = 3; // 第一次来默认几个人；滑过以后记住上次选的（localStorage 的 nmc_homen）
   let homeN = LS.get('nmc_homen', 0);
-  // 首页每个人数一种背景色，从 2 人开始往后排；人数比颜色多时从头循环
-  const TINTS = ['#8c2552', '#1f55a8', '#1b7350', '#6233a3', '#a34b1a', '#11707f', '#9c2331', '#3d3fb3', '#5f7019', '#8f2b8b', '#86650f'];
+  // 首页背景色随人数升温：2 人是安静的深夜蓝，人越多越暖、越亮，到 12 人是热闹的篝火橙。
+  // 按色相环一格一格走（蓝 → 紫 → 酒红 → 橙），都压在暗调上，和牌面的星夜蓝、金边、小剧场的红幕布同一套。从 2 人开始往后排
+  const TINTS = ['#014271', '#1c3b88', '#3b3589', '#503084', '#622b7a', '#71276c', '#7d255a', '#862447', '#8c2730', '#8e2f12', '#844002'];
   // 两层颜色叠着，滑到两格之间就调上面那层的透明度：颜色跟着手指连续变，手机也不用每帧重画整页
   function tintBack(stops) {
-    const lay = [h('div'), h('div')], on = [-1, -1], paint = (k, i) => { if (on[k] !== i) { on[k] = i; lay[k].style.setProperty('--hc', TINTS[(stops[i] - 2) % TINTS.length]); } };
+    const lay = [h('div'), h('div')], on = [-1, -1], paint = (k, i) => { if (on[k] !== i) { on[k] = i; lay[k].style.setProperty('--hc', TINTS[Math.min(TINTS.length, stops[i] - 1) - 1]); } };
     return { el: h('div', { class: 'hback' }, lay), to: pos => { const i = Math.floor(pos); paint(0, i); paint(1, Math.min(stops.length - 1, i + 1)); lay[1].style.opacity = (pos - i).toFixed(3); } };
   }
 

@@ -206,8 +206,8 @@
   .avaov { display:flex; align-items:center; justify-content:center; } .avapop { background:#1f232c; border:1px solid #d9b45a; border-radius:14px; padding:14px; max-width:300px; }
   .hresume { display:flex; gap:6px; align-items:center; font-size:13px; background:#2a2410; border:1px solid #6b5a22; border-radius:10px; padding:4px 8px; margin-bottom:4px; } .hresume span { flex:1; }
   .tarots { height:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(2,minmax(0,1fr)); gap:8px; padding:4px 0 10px; } /* 每个标签都是3×2格，牌一样大 */
-  .tabin .tarot { animation:dealin .42s cubic-bezier(.25,1.4,.5,1) both; } .tabin .tarot:nth-child(2) { animation-delay:.05s; } .tabin .tarot:nth-child(3) { animation-delay:.1s; } .tabin .tarot:nth-child(4) { animation-delay:.15s; } .tabin .tarot:nth-child(5) { animation-delay:.2s; } .tabin .tarot:nth-child(6) { animation-delay:.25s; }
-  @keyframes dealin { from { opacity:0; transform:translateX(30px) rotate(6deg) scale(.9,1.06); } to { opacity:1; transform:none; } }
+  .tabin .tarot { animation:dealin .42s cubic-bezier(.25,1.4,.5,1) backwards; } .tabin .tarot:nth-child(2) { animation-delay:.05s; } .tabin .tarot:nth-child(3) { animation-delay:.1s; } .tabin .tarot:nth-child(4) { animation-delay:.15s; } .tabin .tarot:nth-child(5) { animation-delay:.2s; } .tabin .tarot:nth-child(6) { animation-delay:.25s; }
+  @keyframes dealin { from { opacity:0; transform:translateX(30px) rotate(6deg) scale(.9,1.06); } }
   .htabs { display:flex; gap:5px; padding:2px 0 6px; } .htab { flex:1; padding:6px 0; font-size:13px; border-radius:20px; background:#141a36; border-color:rgba(217,180,90,.35); color:#cfc5a5; white-space:nowrap; }
   .htab.on { background:linear-gradient(180deg,#e2c06a,#b48a2c); color:#2a0d16; font-weight:900; border-color:#f3dc95; }
   .tarot { transition:transform .15s, opacity .25s; }
@@ -498,7 +498,7 @@
 <script src="js/bots_land.js?v=20261224bf"></script>
 <script src="js/guide.js?v=20261226sd"></script>
 <script src="js/howto.js?v=20261226sy"></script>
-<script src="js/app.js?v=20261226u"></script>
+<script src="js/app.js?v=20261227a"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261224a"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
