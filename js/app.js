@@ -9,15 +9,9 @@
   const CATS = [['推理', ['coda', 'decode', 'undercover', 'spy', 'moqi', 'unique']], ['策略', ['land', 'bid', 'bull', 'coup', 'gems', 'skull']], ['身份', ['wolf', 'onenight', 'letter', 'forest', 'lockdown']], ['棋类', ['go', 'xiangqi', 'chess', 'gomoku', 'sgomoku', 'reversi']], ['休闲', ['ludo', 'planes']], ['团建', ['drawguess', 'forget', 'relay', 'ghost']]];
 
   // 一个入口、按人数分成两种玩法的游戏：首页滑动选人数时，牌面跟着换成对应的玩法。
-  // to：这种玩法最多几人（不写就是到这款游戏的上限）；id：玩法自己的介绍和规则（js/guide.js）；tag：没有独立介绍时，牌上显示的玩法名
-  // main：没选人数时默认显示的那一种。以后加新的两种玩法的游戏，在这里补一行就行
-  const MODES = {
-    undercover: [{ to: 2, id: 'samediff' }, { id: 'undercover', main: 1 }],
-    spy: [{ to: 2, id: 'spy2' }, { id: 'spy', main: 1 }],
-    wolf: [{ to: 3, id: 'dual' }, { id: 'wolf', main: 1 }],
-    decode: [{ to: 3, tag: '合作闯关' }, { tag: '两队对抗', main: 1 }],
-    drawguess: [{ to: 2, tag: '合作闯关' }, { tag: '抢答比分', main: 1 }],
-  };
+  // 小人数版有自己名字和规则的，写在 js/guide.js 的 small 里（谁是卧底、地点间谍、狼人杀）；
+  // 名字相同、只是玩法不同的写在这里：n 人以内是 lo，再多是 hi
+  const SPLIT = { decode: { n: 3, lo: '合作', hi: '对抗' }, drawguess: { n: 2, lo: '合作', hi: '抢答' } };
 
   // ---------- 小工具 ----------
   const LS = {
@@ -165,13 +159,12 @@
       tags: G.tags.map(t => (/人$/.test(t) ? range : t)), desc: q ? NMC.QUICK[id].blurb : g.desc };
   }
   const entryGame = id => NMC.games['q_' + id] || NMC.games[id];
-  // 这款游戏在 n 人时是哪种玩法：{ k 第几种, from, to, id, tag }；只有一种玩法的返回 null
+  // 这款游戏在 n 人时是哪种玩法：{ from, to, id, tag }，没选人数算人多的那种；只有一种玩法的返回 null
   function modeOf(id0, n) {
-    const id = (NMC.games[id0] && NMC.games[id0].base) || id0, list = MODES[id], g = entryGame(id);
-    if (!list) return null;
-    let from = g.min;
-    const all = list.map((m, k) => { const x = { k, from, to: m.to || g.max, id: m.id || id, tag: m.tag, main: m.main }; from = x.to + 1; return x; });
-    return (n ? all.find(m => n <= m.to) : all.find(m => m.main)) || all[all.length - 1];
+    const id = (NMC.games[id0] && NMC.games[id0].base) || id0, sm = (NMC.GUIDE[id] || {}).small, sp = SPLIT[id], g = entryGame(id);
+    if (!sm && !sp) return null;
+    const cut = (sm || sp).n;
+    return n && n <= cut ? { from: g.min, to: cut, id: sm ? sm.id : id, tag: sp && sp.lo } : { from: cut + 1, to: g.max, id, tag: sp && sp.hi };
   }
   // 首页牌面和详情用的介绍：选了人数 n 就换成那种玩法的名字、图标、人数
   function modeMeta(id, n) {
@@ -179,10 +172,10 @@
     const range = m ? m.from + (m.to > m.from ? '-' + m.to : '') + '人' : g.min + (g.max > g.min ? '-' + g.max : '') + '人';
     const M = m && m.id !== id ? guideMeta(m.id) : base, tags = M.tags.map(t => (/^\d+(-\d+)?人$/.test(t) ? range : t));
     return { id: M.id, icon: M.icon, desc: M.desc, ok, range, name: M.title.replace(/（.*/, ''), tags: m && m.tag ? [m.tag].concat(tags) : tags,
-      note: MODES[id] && !n ? MODES[id].length + '种玩法' : m && m.tag ? m.tag : M.tags.find(t => !/人$|分钟/.test(t)) || '' };
+      note: !n && modeOf(id) ? '2种玩法' : m && m.tag ? m.tag : M.tags.find(t => !/人$|分钟/.test(t)) || '' };
   }
   // 房间标题：两种玩法的游戏按人数显示玩法名
-  const roomTitle = (g, n) => { const m = modeOf(g.id, Math.min(g.max, Math.max(g.min, n))); return m && m.id !== (g.base || g.id) ? guideMeta(m.id).title.replace(/（.*/, '') : g.name; };
+  const roomTitle = (g, n) => { const m = n >= g.min && modeOf(g.id, n); return m && m.id !== (g.base || g.id) ? guideMeta(m.id).title.replace(/（.*/, '') : g.name; };
 
   // 滑动选人数：按住左右滑，滑块跟手，松手吸到最近的一格；也可以直接点数字或用键盘方向键
   function countBar(stops, cur, onPick) {
@@ -236,10 +229,26 @@
       h('div', { class: 'card dim', text: '长按任意一张牌，可以随时查看它的功能。星光会替大家发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
     ];
   }
-  function rulesOverlay(id) {
+  // 人数少时会自动换规则的游戏：两套规则都能看，默认打开现在人数用的那套
+  // n：想看几个人的规则，不传就按当前房间或对局的人数
+  function rulesNodes(id0, n) {
+    const id = guideMeta(id0).id, sm = (NMC.GUIDE[id] || {}).small;
+    if (!sm) return guideNodes(id);
+    const body = h('div'), name = x => guideMeta(x).title.replace(/（.*/, '');
+    const lo = sm.n + 1, hi = NMC.games['q_' + id] ? NMC.games['q_' + id].max : NMC.games[id].max;
+    const btns = [[id, lo + '-' + hi + '人'], [sm.id, sm.n + '人']].map(([x, r]) => h('button', { 'data-rule': x, onclick: () => pick(x) }, h('b', { text: name(x) }), h('div', { class: 'dim', style: 'color:inherit', text: r + '规则' })));
+    function pick(x) {
+      btns.forEach(b => b.classList.toggle('sel', b.dataset.rule === x));
+      body.replaceChildren(...guideNodes(x).filter(Boolean));
+      if (x === id) { body.querySelector('.htitle').textContent = name(id) + '（' + lo + '-' + hi + '人）'; body.querySelectorAll('.tag').forEach(t => { if (/人$/.test(t.textContent)) t.textContent = lo + '-' + hi + '人'; }); }
+    }
+    pick((n || S.curN) === sm.n ? sm.id : id);
+    return [h('div', { class: 'row rulesw', style: 'flex-wrap:nowrap;margin-bottom:10px' }, btns), body];
+  }
+  function rulesOverlay(id, n) {
     document.querySelectorAll('.overlay').forEach(e => e.remove());
     const close = () => ov.remove();
-    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, NMC.howto.has(id) ? h('button', { style: 'width:100%;margin-bottom:10px', text: '👆 怎么操作？看图示指南', onclick: () => NMC.howto.show(id) }) : null, guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, NMC.howto.has(id) ? h('button', { style: 'width:100%;margin-bottom:10px', text: '👆 怎么操作？看图示指南', onclick: () => NMC.howto.show(id) }) : null, rulesNodes(id, n), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
     document.body.appendChild(ov);
   }
   const SEATC = ['#e5636b', '#f0a64b', '#d8c34a', '#4cc38a', '#4aa8e0', '#9b7bf0'];
@@ -250,7 +259,7 @@
 
   // ---------- 首页 ----------
   function home() {
-    S.mode = null;
+    S.mode = null; S.curN = 0;
     const params = new URLSearchParams(location.search);
     const roomFromLink = params.get('room');
     const nameIn = h('input', { placeholder: '昵称', value: myName(), maxlength: 10 });
@@ -302,7 +311,7 @@
         if (key === was) return;
         shown = key;
         // 只有真的换了玩法、而且这张牌正在屏幕上，才翻面；其余直接换字
-        if (dir && MODES[id] && M.ok && el.offsetParent) flip(fr, dir, () => face(M)); else { fr._draw = () => face(M); face(M); }
+        if (dir && modeOf(id) && M.ok && el.offsetParent) flip(fr, dir, () => face(M)); else { fr._draw = () => face(M); face(M); }
       }
       cards[id] = setCount;
       setCount(homeN, 0);
@@ -324,10 +333,10 @@
         art.replaceChildren(NMC.art(M.icon, 84)); title.textContent = M.name + '（' + M.range + '）';
         tags.replaceChildren(...M.tags.map(t => h('span', { class: 'tag', text: t }))); desc.textContent = M.desc;
       }
-      const pickN = MODES[id] ? countBar(Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i), n || modeOf(id, 0).from, v => {
+      const pickN = modeOf(id) ? countBar(Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i), n || modeOf(id).from, v => {
         const from = modeOf(id, n), to = modeOf(id, v), dir = v >= (n || from.from) ? 1 : -1;
         n = v; setN(v); bar.set(v);
-        if (from.k !== to.k) [art, title, tags, desc].forEach(e => flip(e, dir, face)); else face();
+        if (from.to !== to.to) [art, title, tags, desc].forEach(e => flip(e, dir, face)); else face();
       }) : null;
       const go = (fn, gid, name) => () => { if (name && !needName()) return; dr.remove(); fn(gid, n || undefined); };
       const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, din);
@@ -341,7 +350,7 @@
             : [h('button', { class: 'pri', text: '每人一台手机', onclick: go(hostCreate, id, true) }),
               h('button', { text: g.openInfo ? '一台手机对下' : '一台手机传着玩', onclick: go(localSetup, id) })],
           h('button', { text: '🤖 单人测试（机器人补位）', onclick: go(soloSetup, party ? id : g.id, true) }),
-          h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('button', { text: '👆 操作指南', onclick: () => NMC.howto.show(id) }), h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(modeMeta(id, n).id) }))),
+          h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('button', { text: '👆 操作指南', onclick: () => NMC.howto.show(id) }), h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id, n) }))),
       ]);
       face();
       document.body.appendChild(dr);
@@ -355,7 +364,7 @@
 
   function rulesPage(id) {
     const g = NMC.games[id];
-    show(guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: home }));
+    show(rulesNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: home }));
   }
 
   // ---------- 战绩 ----------
@@ -392,6 +401,7 @@
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
+    S.curN = (p.names || p.board || []).length;
     if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
     if (NMC.fpvScreen && NMC.fpvScreen(p)) return; // 手牌类游戏：第一视角牌桌（可在牌桌上切回平面）
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
@@ -836,6 +846,7 @@
   }
   function hostLobby() {
     const g = H.g, planned = Math.max(H.seats.length, H.opts.want || 0); // 首页滑的人数只是打算，来的人更多就按实际人数
+    S.curN = planned;
     H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) : null, want: planned }); });
     const link = location.origin + location.pathname + '?room=' + H.code;
     const ready = H.seats.length >= g.min && H.seats.length <= g.max;
@@ -990,8 +1001,8 @@
     if (d.t === 'full') { C.alive = false; show(h('h1', { text: d.msg }), h('button', { text: '返回首页', onclick: clientLeave })); return; }
     if (d.t === 'err') { toast(d.msg); return; }
     if (d.t === 'lobby') {
-      const g = NMC.games[d.gameId];
-      fitShow({ top: [h('h1', { text: g.name, style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
+      const g = NMC.games[d.gameId]; S.curN = d.want || d.names.length;
+      fitShow({ top: [h('h1', { text: roomTitle(g, S.curN), style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
         h('div', { class: 'card' }, h('div', { class: d.names.length > 4 ? 'seats' : '' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
