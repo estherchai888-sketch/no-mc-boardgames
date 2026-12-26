@@ -357,7 +357,7 @@
     T.set(Object.assign({ id: p.gameId, me, n: N, cards: [], gests: [] }, env, B));
 
     // 顶栏
-    top.replaceChildren(...[h('b', { text: A.title }), h('span', { class: 'sub' }, rt(B.sub || '')), h('span', { class: 'timer', id: 'timer' }),
+    top.replaceChildren(...[U.exitBtn(), h('b', { text: A.title }), h('span', { class: 'sub' }, rt(B.sub || '')), h('span', { class: 'timer', id: 'timer' }),
       B.extraBtn ? h('button', { class: 'qbtn', text: B.extraBtn.t, onclick: B.extraBtn.on }) : null,
       h('button', { class: 'qbtn', text: '🎯', title: '回正：以现在的姿势为正前方，看回自己的牌', onclick: () => T.recenter() }),
       NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
@@ -393,7 +393,7 @@
     if (LS.get('nmc_view', '3d') === '2d') { S.fpvRer = p.rerender; pill(p); return false; }
     if (F.state !== 'ok') {
       S.fpvRer = p.rerender;
-      if (!document.querySelector('.fload')) show(h('div', { class: 'fload' }, h('span', { text: '🖐' }), h('div', { text: '正在摆牌桌…' }), h('button', { text: '不等了，用平面界面', onclick: () => { LS.set('nmc_view', '2d'); S.fpvRer(); } })));
+      if (!document.querySelector('.fload')) show(h('div', { class: 'fload' }, h('span', { text: '🖐' }), h('div', { text: '正在摆牌桌…' }), h('button', { text: '不等了，用平面界面', onclick: () => { LS.set('nmc_view', '2d'); S.fpvRer(); } }), U.exitBtn('')));
       F.load(() => { if (document.querySelector('.fload') && S.fpvRer) S.fpvRer(); });
       return true;
     }

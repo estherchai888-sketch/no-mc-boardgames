@@ -316,7 +316,7 @@
 
     const cb = document.querySelector('.chatbtn .cbadge');
     const chatB = h('button', { class: 'qbtn', onclick: () => { const b = document.querySelector('.chatbtn'); if (b) b.click(); } }, '💬 聊天', cb ? h('span', { class: 'mbd', text: cb.textContent }) : null);
-    const bar = h('div', { class: 'mbar' }, h('b', { text: '🏙️ 星城大亨' }),
+    const bar = h('div', { class: 'mbar' }, U.exitBtn(), h('b', { text: '🏙️ 星城大亨' }),
       h('span', { class: 'sub' }, rt('第' + X.round + '/' + X.maxRound + '轮 · ' + (myTurn ? '{y:你的回合}' : '轮到 ' + who(p, X, X.cur)) + (X.round === X.maxRound ? ' · {r:最后一轮}' : ''))),
       h('span', { class: 'timer', id: 'timer' }), chatB,
       document.querySelector('.solopill') ? h('button', { class: 'qbtn', text: '🤖', title: '单人测试菜单', onclick: () => document.querySelector('.solopill').click() }) : null,

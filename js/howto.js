@@ -313,7 +313,7 @@
       speak();
     }
     const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'htoin' },
-      h('div', { class: 'htotop' }, h('b', { text: title }), NMC.sound ? NMC.sound.toggleBtn('htoskip') : null, h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
+      h('div', { class: 'htotop' }, o.quit ? h('button', { class: 'htoskip exitb', text: '退出', title: '不玩了，离开这局', onclick: o.quit }) : null, h('b', { text: title }), NMC.sound ? NMC.sound.toggleBtn('htoskip') : null, h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
     // 左右滑翻页（整页转了90度时方向跟着换）；往上滑留给全屏
     let t0 = null;
     pg.addEventListener('touchstart', e => { t0 = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
@@ -337,7 +337,7 @@
     const skipLook = o.auto && mem().look; // 看四周的办法每桌都一样，自动弹出时只教一次
     const pages = [{ icon: NMC.GUIDE[id] && NMC.GUIDE[id].icon, title: gameName(id), text: INTRO + g.goal, say: goalSay(g) }].concat(g.c.map(conv), g.look && !skipLook ? [conv(LOOK)] : []);
     pages[pages.length - 1].note = '完整规则在对局里随时能看，点“规则”、📖 或 ⋯。';
-    play(gameName(id) + ' · 操作指南', pages, { back: o.back, done: o.done, onEnd: () => { const m = mem(); m.g[id] = m.met = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
+    play(gameName(id) + ' · 操作指南', pages, { back: o.back, done: o.done, quit: o.quit, onEnd: () => { const m = mem(); m.g[id] = m.met = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
   }
 
   // ---------- 回顾 ----------
@@ -372,8 +372,10 @@
   const known = id0 => { const id = baseId(id0); return !G[id] || !!mem().g[id]; };
   const tellLive = () => { const o = opened(); if (o && !o.querySelector('.htolive')) { o.querySelector('.htotop').after(U().h('div', { class: 'htolive', text: SAY.live })); talk(say('live'), 'add'); } };
   // 第一次玩：先演完整的开场，露出后面时星光正好开讲，讲完（或跳过）才叫 then。演出时画面还是原来那页，牌局没开始，谁都不会被催
-  function lesson(id0, show, done, then) {
-    const go = () => { bye(); if (opened()) opened().remove(); playGame(baseId(id0), { auto: true, done, onEnd: then }); if (live) tellLive(); };
+  let course = 0; // 正在上第几课；中途退出就作废，演了一半的开场收场时不会再把讲解打开
+  function lesson(id0, show, done, quit, then) {
+    const no = ++course;
+    const go = () => { if (no !== course) return; bye(); if (opened()) opened().remove(); playGame(baseId(id0), { auto: true, done, quit, onEnd: then }); if (live) tellLive(); };
     if (!NMC.intro || !NMC.intro.play(show, { onReveal: go })) go();
   }
   NMC.howto = {
@@ -389,17 +391,19 @@
     known,
     get busy() { return !!opened(); },
     // 一台手机玩（传着玩、单人测试）：点了开始，第一次玩就先上课再开局；玩过的直接开局
-    before(id0, show, then) { if (known(id0)) return then(false); live = false; lesson(id0, show, '开始玩', () => then(true)); },
+    before(id0, show, quit, then) { if (known(id0)) return then(false); live = false; lesson(id0, show, '开始玩', quit, () => then(true)); },
     // 进入设置页或房间。房间里反正要等人，第一次玩的人趁这时看开场、听讲解，熟手不用等他；玩过的只打个招呼。
     // learn(true/false)：开始听、听完了，告诉房主
-    game(id0, show, learn) {
+    game(id0, show, quit, learn) {
       const id = baseId(id0); if (room === id) return;
       room = id; greeted = true; live = false;
       if (!learn || known(id0)) return hi('game', 5000);
-      learn(true); lesson(id0, show, null, () => learn(false));
+      learn(true); lesson(id0, show, null, quit, () => learn(false));
     },
     // 开局了：招呼收起来；还在听讲解的提醒一声，不强行关掉
     live() { live = true; bye(); tellLive(); },
+    // 离开对局或房间：开场、讲解一起收掉，不算听完
+    leave() { course++; room = null; live = false; if (NMC.intro) NMC.intro.stop(); bye(); if (opened()) opened().remove(); hush(); },
     show: id => playGame(baseId(id), { back: true }), // 对局中途也能翻看；这时有新的主持词，会接在她正说的那句后面
     has: id => !!G[baseId(id)],
     list,

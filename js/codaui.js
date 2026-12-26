@@ -252,7 +252,7 @@
     const dock = h('div', { class: 'cdock' }, h('div', { class: 'cprompt' }, rt(prompt)), pad, btns.length ? h('div', { class: 'cbtns' }, btns) : null);
 
     const sub = X.over ? '对局结束' : (X.cur === me ? '{y:轮到你}' : '轮到 ' + (X.cur + 1) + '号') + ' · 牌池 ' + X.pool + ' 张';
-    const bar = h('div', { class: 'sbar' }, h('b', { text: '🔢 数字密码' }), h('span', { class: 'sub' }, rt(sub)),
+    const bar = h('div', { class: 'sbar' }, U.exitBtn(), h('b', { text: '🔢 数字密码' }), h('span', { class: 'sub' }, rt(sub)),
       NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
       h('button', { class: 'qbtn', text: '📜', onclick: () => logOverlay(p.log) }),
       h('button', { class: 'qbtn', text: '📖 规则', onclick: () => U.rulesOverlay(p.gameId) }));
