@@ -166,10 +166,26 @@
       h('div', { class: 'card dim', text: '长按任意一张牌，可以随时查看它的功能。星光会替大家发牌、计时和结算。每个阶段都有倒计时，超时按默认处理。选好后要点“确认”，确认后不能改。' }),
     ];
   }
-  function rulesOverlay(id) {
+  // 人数少时会自动换规则的游戏：两套规则都能看，默认打开现在人数用的那套
+  // n：想看几个人的规则，不传就按当前房间或对局的人数
+  function rulesNodes(id0, n) {
+    const id = guideMeta(id0).id, sm = (NMC.GUIDE[id] || {}).small;
+    if (!sm) return guideNodes(id);
+    const body = h('div'), name = x => guideMeta(x).title.replace(/（.*/, '');
+    const lo = sm.n + 1, hi = NMC.games['q_' + id] ? NMC.games['q_' + id].max : NMC.games[id].max;
+    const btns = [[id, lo + '-' + hi + '人'], [sm.id, sm.n + '人']].map(([x, r]) => h('button', { 'data-rule': x, onclick: () => pick(x) }, h('b', { text: name(x) }), h('div', { class: 'dim', style: 'color:inherit', text: r + '规则' })));
+    function pick(x) {
+      btns.forEach(b => b.classList.toggle('sel', b.dataset.rule === x));
+      body.replaceChildren(...guideNodes(x).filter(Boolean));
+      if (x === id) { body.querySelector('.htitle').textContent = name(id) + '（' + lo + '-' + hi + '人）'; body.querySelectorAll('.tag').forEach(t => { if (/人$/.test(t.textContent)) t.textContent = lo + '-' + hi + '人'; }); }
+    }
+    pick((n || S.curN) === sm.n ? sm.id : id);
+    return [h('div', { class: 'row rulesw', style: 'flex-wrap:nowrap;margin-bottom:10px' }, btns), body];
+  }
+  function rulesOverlay(id, n) {
     document.querySelectorAll('.overlay').forEach(e => e.remove());
     const close = () => ov.remove();
-    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, NMC.howto.has(id) ? h('button', { style: 'width:100%;margin-bottom:10px', text: '👆 怎么操作？看图示指南', onclick: () => NMC.howto.show(id) }) : null, guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
+    const ov = h('div', { class: 'overlay' }, h('div', { class: 'ovin' }, NMC.howto.has(id) ? h('button', { style: 'width:100%;margin-bottom:10px', text: '👆 怎么操作？看图示指南', onclick: () => NMC.howto.show(id) }) : null, rulesNodes(id, n), h('button', { class: 'pri', style: 'width:100%', text: '看懂了，回到游戏', onclick: close })));
     document.body.appendChild(ov);
   }
   const SEATC = ['#e5636b', '#f0a64b', '#d8c34a', '#4cc38a', '#4aa8e0', '#9b7bf0'];
@@ -180,7 +196,7 @@
 
   // ---------- 首页 ----------
   function home() {
-    S.mode = null;
+    S.mode = null; S.curN = 0;
     const params = new URLSearchParams(location.search);
     const roomFromLink = params.get('room');
     const nameIn = h('input', { placeholder: '昵称', value: myName(), maxlength: 10 });
@@ -252,7 +268,7 @@
 
   function rulesPage(id) {
     const g = NMC.games[id];
-    show(guideNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: home }));
+    show(rulesNodes(id), h('button', { class: 'pri', style: 'width:100%', text: '返回', onclick: home }));
   }
 
   // ---------- 战绩 ----------
@@ -289,6 +305,7 @@
   // p: {view, board, log, phase:{label,kind,endEarly,phaseId,earlyCount,activeCount,earlyMine}, deadline, mySeat, onAct, onEarly, extra, title}
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
+    S.curN = (p.names || p.board || []).length;
     if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
     if (NMC.fpvScreen && NMC.fpvScreen(p)) return; // 手牌类游戏：第一视角牌桌（可在牌桌上切回平面）
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
@@ -732,7 +749,7 @@
     if (H.solo) soloPill();
   }
   function hostLobby() {
-    const g = H.g;
+    const g = H.g; S.curN = H.seats.length;
     H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) : null }); });
     const link = location.origin + location.pathname + '?room=' + H.code;
     const ready = H.seats.length >= g.min && H.seats.length <= g.max;
@@ -887,7 +904,7 @@
     if (d.t === 'full') { C.alive = false; show(h('h1', { text: d.msg }), h('button', { text: '返回首页', onclick: clientLeave })); return; }
     if (d.t === 'err') { toast(d.msg); return; }
     if (d.t === 'lobby') {
-      const g = NMC.games[d.gameId];
+      const g = NMC.games[d.gameId]; S.curN = d.names.length;
       fitShow({ top: [h('h1', { text: g.name, style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
         h('div', { class: 'card' }, h('div', { class: d.names.length > 4 ? 'seats' : '' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [

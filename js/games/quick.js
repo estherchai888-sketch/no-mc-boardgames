@@ -23,7 +23,7 @@
     },
     samediff: {
       name: '同词还是异词', min: 2, max: 2, minutes: 0, blurb: '两人的词可能一样也可能不一样，轮流描述，看谁先判断对。',
-      talk: '轮流描述自己的词，随时可以口头喊出判断“同词”或“异词”，最后一起揭晓。',
+      talk: '轮流用一句话描述自己的词，有把握就喊“同词”或“异词”，每人只能喊一次。喊对你赢，喊错对方赢。每人说完三句还没人喊，就数“三二一”同时喊。',
       deal(n, opt) {
         const p = NMC.drawPair(opt && opt.usedWords);
         const same = R.int(2) === 0;
