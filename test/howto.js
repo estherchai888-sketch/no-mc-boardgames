@@ -19,7 +19,7 @@ require('../js/guide.js');
   assert(g[b].goal && g[b].steps.length >= 3 && g[b].example && g[b].tips.length, b + ' 的规则不完整');
 });
 // 星光的每一句都念得出来，而且有录音
-const N = global.NMC.narrate, lines = H.allLines(), miss = new Set();
+const N = global.NMC.narrate, lines = H.allLines().concat(N.cue('选棋盘大小')), miss = new Set();
 lines.forEach(t => { assert(/^[\p{Script=Han}，。！？]+[。！？]$/u.test(t), '念不出：' + t); N.clauses(t).forEach(c => { if (!fs.existsSync(path.join(__dirname, '../voice', N.clipName(c)))) miss.add(c); }); });
 if (process.argv[2] === '--lines') console.log(lines.join('\n'));
 assert(!miss.size, '有 ' + miss.size + ' 小句还没录音：' + [...miss].slice(0, 10).join(' '));

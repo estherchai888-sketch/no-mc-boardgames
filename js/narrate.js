@@ -238,6 +238,7 @@
     if (/^第\d+天 · 讨论$|^讨论$/.test(label)) return pick(['现在开始讨论，大家畅所欲言。', '接下来是讨论时间，谁先来说说？']);
     if (/^第\d+天 · 投票$|^投票$|^第\d+轮投票$/.test(label)) return pick(['好，讨论结束。请大家投票。', '时间到。想清楚了，就请投票吧。']);
     if (/^查看(身份|词语)$/.test(label)) return '请看一下自己的' + label.slice(2) + '，记住以后点确认，别让旁边的人看见。';
+    if (label === '选棋盘大小') return '先选一下棋盘的大小吧。';
     if (label === '猎人开枪') return '猎人，请决定要不要开枪。';
     return null;
   }
@@ -251,7 +252,7 @@
     lines.forEach((raw, k) => {
       const x = line(raw, { gameId: o.gameId, names: o.names, plain: o.plain, i: (o.from || 0) + k });
       if (!x || said.has(x.once || x.text)) return;
-      said.add(x.once || x.text); parts.push(x.text);
+      said.add(x.once || x.text); parts.push(parts.length ? x.text.replace(/^欢迎大家。/, '') : x.text); // 一句欢迎就够了
     });
     // 积压太多时只留最新的几条，主持人不追着念旧闻
     while (parts.length > 1 && parts.join('').length > MAX) parts.shift();

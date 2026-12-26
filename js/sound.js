@@ -13,16 +13,31 @@
   // ---------- 叮咚↗ ----------
   let ctx = null;
   function audio() {
-    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); ctx.onstatechange = () => { if (ctx.state === 'running') wake(); }; }
+    if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } // iPhone 接完电话、切回网页时是 interrupted
     return ctx;
   }
-  // 手机浏览器要求先有一次触摸才能出声：第一次点屏幕时顺手解锁声音和朗读
-  const unlock = () => {
+  // 手机浏览器要求先有一次触摸才能出声：第一次碰屏幕就解锁声音和朗读，排着队的话马上说出来。
+  // 点、按键、上滑进全屏都算；手指刚按下时浏览器还不认，所以抬手时也要试
+  let touched = false;
+  const unlock = e => {
+    if (e.type !== 'pointerdown') touched = true;
+    if (mode === 'all') session('playback');
     audio();
-    if (window.speechSynthesis && !unlock.done) { unlock.done = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* 忽略 */ } }
+    if (touched && !ctx) wake();
+    if (window.speechSynthesis && touched && !unlock.done) { unlock.done = true; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { /* 忽略 */ } }
   };
-  document.addEventListener('pointerdown', unlock, { passive: true });
+  ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'].forEach(k => document.addEventListener(k, unlock, { passive: true, capture: true }));
+  document.addEventListener('visibilitychange', () => { if (ctx && document.visibilityState === 'visible') audio(); });
+  // iPhone 侧面的静音键会把网页声音一起关掉。星光要一直听得到，所以开着朗读时按“媒体播放”出声；玩家自己选了静音就照常
+  const session = t => { try { if (navigator.audioSession && navigator.audioSession.type !== t) navigator.audioSession.type = t; } catch (e) { /* 不支持 */ } };
+  // 浏览器还没允许出声（刚打开、还没碰过屏幕）。手机系统的音量网页读不到，只能让玩家自己试听
+  const blocked = () => { const ac = audio(); return ac ? ac.state !== 'running' : !touched; };
+  let ready = false; const waiting = [];
+  function wake() { // 稍等一下再开口：如果这一下正好点进了别的页面，就直接说新页面的话
+    setTimeout(() => { if (blocked()) return; ready = true; waiting.splice(0).forEach(f => f()); if (!busy && queue.length) next(); }, ready ? 0 : 120);
+  }
+  const onReady = f => { if (ready || !blocked()) f(); else waiting.push(f); };
 
   function tone(ac, freq, t0, dur, vol) {
     const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
@@ -57,16 +72,18 @@
   }
   if (window.speechSynthesis) { voice = pickVoice(); speechSynthesis.addEventListener && speechSynthesis.addEventListener('voiceschanged', () => { voice = pickVoice(); }); }
   // ---------- 说话队列 ----------
+  // 浏览器还不让出声时，话留在队列里，玩家一碰屏幕就说，不会漏。
   // 一句一句说，句间留气口。来了新消息：正在说的那句说完，再接新的；还没说的旧消息丢掉，不会话说一半被掐断，也不会越积越多。
-  let queue = [], busy = false, src = null, gen = 0, timer = null;
+  let queue = [], busy = false, opened = false, src = null, gen = 0, timer = null;
   function stop() {
     gen++; queue = []; busy = false; clearTimeout(timer);
     if (src) { try { src.stop(); } catch (e) { /* 已经停了 */ } src = null; }
     if (window.speechSynthesis) speechSynthesis.cancel();
   }
-  function say(parts) {
+  // add：接在后面说，不顶掉还没说的
+  function say(parts, add) {
     if (!parts.length) return;
-    queue = queue.filter(p => /出局|是猎人|恭喜|获胜/.test(p.text)).slice(-3).concat(parts.map(p => Object.assign({}, p))); // 出局、胜负这种大事不丢
+    queue = (add ? queue : queue.filter(p => /出局|是猎人|恭喜|获胜/.test(p.text)).slice(-3)).concat(parts.map(p => Object.assign({}, p))); // 出局、胜负这种大事不丢
     queue.forEach(prep); // 录音文件小，整批一起先下载
     if (!busy) next();
   }
@@ -78,8 +95,9 @@
     return p.pcm;
   }
   async function next() {
+    if (blocked()) { busy = false; return; } // 等 wake 再继续
     const p = queue.shift(); if (!p) { busy = false; return; }
-    busy = true; const g = gen;
+    busy = opened = true; const g = gen;
     const pcm = await prep(p);
     if (g !== gen) return;
     if (queue[0]) prep(queue[0]);
@@ -107,28 +125,34 @@
   }
   const batch = (lines, o) => NMC.narrate.batch(lines, Object.assign({ plain: true }, o)); // 录音里没有昵称，只念座位号
   function speak(lines, o) { if (mode === 'all') say(batch(lines, o)); }
-  // 星光在主页和房间里说话（整句已经是口语）。浏览器还没允许出声时先记着，等玩家点第一下再说
-  let pend = null, mine = false;
-  function talk(lines) { hush(); if (mode !== 'all') return; pend = lines; if (!blocked()) flushTalk(); }
-  function flushTalk() { const l = pend; pend = null; if (l) { mine = true; say(l.map(text => ({ text, gap: 260 }))); } }
-  // 收声。soft：已经开口的让她说完，只取消还没开口的
-  function hush(soft) { pend = null; if (mine && !soft) { mine = false; stop(); } }
-  document.addEventListener('click', flushTalk);
-  // iPhone 侧面的静音键会把网页声音一起关掉；听写这种必须听到的，改成按“媒体播放”出声
-  const session = t => { try { if (navigator.audioSession) navigator.audioSession.type = t; } catch (e) { /* 不支持 */ } };
-  function preview(text) { session('playback'); stop(); say(batch([text])); }
-  // 浏览器还没允许出声（刚刷新、还没点过屏幕）。手机系统的音量网页读不到，只能让玩家自己试听
-  const blocked = () => { const ac = audio(); return !ac || ac.state !== 'running'; };
+  // 星光在主页、房间和指南里说话（整句已经是口语）。how：不填 = 翻页了，马上换成新的；soft = 正在说的那句说完再接；add = 排在后面
+  let mine = false;
+  function talk(lines, how) {
+    if (mode !== 'all') return;
+    const parts = lines.map(text => ({ text, gap: 260 }));
+    if (how === 'add') return say(parts, true);
+    // 第一次碰屏幕就翻页或点进游戏：那句“我是星光”还没说出口，先补上
+    const first = !opened && queue.length && !/我是星光/.test(lines.join('')) ? [queue[0]] : [];
+    if (how !== 'soft') stop();
+    mine = true; say(first.concat(parts));
+  }
+  // 收声：只收星光自己聊天的话，不打断主持。这次打开网页还没开过口的，至少留一句招呼
+  function hush() {
+    if (!mine) return;
+    if (!opened) { queue = queue.slice(0, 1); return; }
+    mine = false; stop();
+  }
+  const drop = re => { queue = queue.filter(p => !re.test(p.text)); }; // 过时的话不说了
+  function preview(text) { mine = false; session('playback'); stop(); say(batch([text])); }
 
   // ---------- 接到对局画面上 ----------
   // 每次渲染对局时调用：新出现的公开记录朗读出来；轮到你（且不是大家同时操作）时响一声。
   const seen = { key: null, n: 0, bell: null, ph: null };
   function hook(p) {
     if (!p || !p.view) return;
-    if (p.gameId !== 'forget') session('auto');
-    hush();
+    if (mode !== 'all' && p.gameId !== 'forget') session('auto'); // 听写静音了也要念，别的游戏听玩家的
     const total = p.logTotal || (p.log ? p.log.length : 0);
-    const key = (p.gameId || '') + '|' + (p.matchKey || '');
+    const key = (p.gameId || '') + '|' + (p.matchId || '');
     const now = p.phase || {}; // 当前阶段
     const enter = seen.key !== key || total < seen.n;
     const newPhase = enter ? now.phaseId === 1 : seen.ph !== now.phaseId; // 中途进来不补念；刚开局念开场白
@@ -137,8 +161,9 @@
     if (total > from || newPhase) {
       const fresh = Math.min(6, total - from, p.log.length);
       const parts = mode === 'all' ? batch(fresh ? p.log.slice(-fresh) : [], { gameId: p.gameId, names: p.names, from: total - fresh, label: newPhase ? now.label : null }) : [];
-      say(parts);
-    }
+      if (parts.length) { mine = false; say(parts); }
+    } else if (enter && !p.over && mode === 'all' && p.gameId !== 'forget') talk(NMC.HOWTO.say('back'), 'soft'); // 中途刷新、掉线回来：不补念旧的，说一声还在
+    if (p.over) return;
     const v = p.view, ph = p.phase || {};
     const nSeats = (p.names || []).length;
     const turnBased = ph.activeCount !== undefined && nSeats > 1 && ph.activeCount < nSeats;
@@ -152,7 +177,8 @@
     mode = m;
     try { localStorage.setItem(KEY, mode); } catch (x) { /* 忽略 */ }
     document.querySelectorAll('[data-snd]').forEach(b => { b.textContent = ICON[mode]; b.title = TIP[mode]; });
-    if (mode !== 'all') { pend = null; stop(); }
+    session(mode === 'all' ? 'playback' : 'auto');
+    if (mode !== 'all') { mine = false; stop(); }
   }
   function toggleBtn(cls) {
     const b = document.createElement('button');
@@ -161,10 +187,10 @@
       e.stopPropagation();
       setMode(MODES[(MODES.indexOf(mode) + 1) % MODES.length]);
       if (NMC.ui && NMC.ui.toast) NMC.ui.toast(ICON[mode] + ' ' + TIP[mode]);
-      if (mode !== 'off') bell();
+      if (mode === 'all') talk(NMC.HOWTO.say('on')); else if (mode !== 'off') bell();
     });
     return b;
   }
 
-  NMC.sound = { talk, hush, get talking() { return busy; }, bell, speak, preview, stop, hook, toggleBtn, setMode, blocked, get mode() { return mode; } };
+  NMC.sound = { talk, drop, onReady, hush, get talking() { return busy; }, bell, speak, preview, stop, hook, toggleBtn, setMode, blocked, get mode() { return mode; } };
 })();
