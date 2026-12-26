@@ -1,11 +1,12 @@
 // 开场小剧场：每次开局先演一出3秒多的纸片小戏，最后画面从中间破开一颗星星，后面就是牌桌。点一下跳过。
+// 第一次玩某款游戏演完整的，演完接星光讲解；玩过以后只闪过最精彩的结尾（o.short，约1.5秒），不用点。
 // 这里是剧场本身（进出场、舞台、观众、招牌、画纸片的工具）；每款游戏演什么写在 introshows.js。
 // 画面完全由时间 t 决定，不存状态，所以可以快放、可以停在任意一帧截图（见 frame）。
 (function () {
   const NMC = window.NMC;
   const FONT = '"PingFang SC","Noto Sans CJK SC","Microsoft YaHei","WenQuanYi Zen Hei",sans-serif';
   // 时间表（秒）：圆圈打开进场 → 演 ACT 秒 → 从 REVEAL 起露出牌桌
-  const ACT0 = .2, ACT = 2.85, REVEAL = ACT0 + ACT, END = REVEAL + .6;
+  const ACT0 = .2, ACT = 2.85, REVEAL = ACT0 + ACT, END = REVEAL + .6, SKIP = 1.95; // SKIP：短版直接从这里演起
   const PAL = ['#ef5350', '#ffb300', '#43a047', '#1e88e5', '#8e44ad', '#ff7043'];
 
   // ---------- 缓动 ----------
@@ -207,12 +208,12 @@
       for (let i = 0; i < 9; i++) flat(ell((rnd(i) * 2 - 1) * X, 24 + rnd(i * 3) * half, 5, 3.4), '#4a7a30');
     }));
   }
-  function draw(cv, id, t, name) {
+  function draw(cv, id, t, name, t0) { // t0：从哪一刻开演（短版从中间演起，进场的圆圈照样打开）
     const M = SHOWS[id], s = t - ACT0; name = name || M.name;
     c = cv.getContext('2d'); S = measure(cv._w, cv._h); const k = cv.width / cv._w;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
     c.setTransform(k * S.u, 0, 0, k * S.u, cv.width / 2, S.fy * k);
-    const R = Math.hypot(S.vw / 2, S.bot - S.top), cy = (S.top + S.bot) / 2, inn = eio(t / .34) * R; // 圆圈从中间打开
+    const R = Math.hypot(S.vw / 2, S.bot - S.top), cy = (S.top + S.bot) / 2, inn = eio((t - (t0 || 0)) / (t0 ? .22 : .34)) * R; // 圆圈从中间打开
     if (!M.jaws || t < REVEAL) {
       if (inn < R) { c.save(); c.beginPath(); c.arc(0, cy, inn, 0, 7); c.clip(); }
       const key = id + cv.width + 'x' + cv.height;
@@ -247,7 +248,7 @@
   let cur = null;
   const CSS = '.stage{position:fixed;inset:0;z-index:200;touch-action:none;cursor:pointer;transition:opacity .2s}.stage canvas{display:block;width:100%;height:100%}.stage.go{pointer-events:none}.stage.out{opacity:0;pointer-events:none}.stage i{position:absolute;right:14px;bottom:calc(12px + env(safe-area-inset-bottom));font:13px/1 sans-serif;color:#ffe9b8;opacity:.8;pointer-events:none}.stage.go i{display:none}';
   const showOf = id => { id = String(id || '').replace(/^q_/, ''); return SHOWS[id] ? id : null; };
-  // o.fast：再来一局时快放；返回是否真的开演
+  // o.short：只演结尾；o.onReveal：露出后面画面的那一刻（跳过也算）叫一次；返回是否真的开演
   function play(gameId, o) {
     const id = showOf(gameId); if (!id) return false; o = o || {};
     if (cur) cur(true);
@@ -255,18 +256,20 @@
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const box = document.createElement('div'), cv = document.createElement('canvas'), tip = document.createElement('i');
     box.className = 'stage'; box.setAttribute('aria-hidden', 'true'); tip.textContent = '点一下跳过'; box.append(cv, tip); document.body.appendChild(box);
-    let t = calm ? ACT0 + 2.2 : 0, last = 0, raf = 0, dead = false, rung = 0; const speed = o.fast ? 1.6 : 1, hit = SHOWS[id].hit || [];
-    const stop = now => { if (dead) return; dead = true; cancelAnimationFrame(raf); if (cur === stop) cur = null; if (now) box.remove(); else { box.classList.add('out'); setTimeout(() => box.remove(), 220); } if (o.done) o.done(); };
+    const t0 = o.short ? SKIP : 0; let t = calm ? ACT0 + 2.2 : t0, shown = false, last = 0, raf = 0, dead = false, rung = 0; const hit = (SHOWS[id].hit || []).filter(x => x > t0 - ACT0);
+    const reveal = () => { if (!shown) { shown = true; if (o.onReveal) o.onReveal(); } };
+    const stop = now => { if (dead) return; dead = true; reveal(); cancelAnimationFrame(raf); if (cur === stop) cur = null; if (now) box.remove(); else { box.classList.add('out'); setTimeout(() => box.remove(), 220); } if (o.done) o.done(); };
     cur = stop;
     const step = now => {
       if (dead) return;
       try {
         if (cv._w !== box.clientWidth || cv._h !== box.clientHeight) size(cv, box.clientWidth, box.clientHeight, window.devicePixelRatio || 1); // 转屏、星城大亨整页转90度
-        draw(cv, id, t, o.name);
+        draw(cv, id, t, o.name, calm ? 0 : t0);
       } catch (e) { console.error(e); return stop(true); } // 特效出错绝不能挡住游戏
-      if (calm) { setTimeout(() => stop(), 1200); return; }
-      if (last) t += Math.min(.05, (now - last) / 1000) * speed; last = now; // 牌桌加载卡一下也不跳过剧情
+      if (calm) { setTimeout(() => stop(), o.short ? 500 : 1200); return; }
+      if (last) t += Math.min(.05, (now - last) / 1000); last = now; // 牌桌加载卡一下也不跳过剧情
       if (hit.length > rung && t - ACT0 > hit[rung]) { rung++; if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) { /* 不支持 */ } }
+      if (t > REVEAL) reveal();
       if (t > REVEAL + .15) box.classList.add('go'); // 牌桌一露出来就能操作
       if (t >= END) return stop(true);
       raf = requestAnimationFrame(step);
@@ -275,6 +278,6 @@
     box.addEventListener('click', e => { e.stopPropagation(); stop(); });
     return true;
   }
-  NMC.intro = { play, SHOWS, T, END, showOf, get on() { return !!cur; }, stop: () => { if (cur) cur(true); },
+  NMC.intro = { play, SHOWS, T, END, SHORT: END - SKIP, showOf, get on() { return !!cur; }, stop: () => { if (cur) cur(true); },
     frame(cv, id, t, w, h, dpr, name) { size(cv, w, h, dpr || 1); draw(cv, id, t, name); } };
 })();

@@ -297,10 +297,14 @@
   const avatar = (s, num) => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(num || s + 1) });
 
   // ---------- 全局状态 ----------
-  // 开局先演小剧场（js/intro.js）；同一款游戏接着再来一局就快放
-  let staged = null;
-  function showtime(gameId, n) { const m = modeOf(gameId, n), id = m ? m.id : gameId; if (NMC.intro) NMC.intro.play(id, { fast: staged === id }); staged = id; }
-  const lead = first => (first && NMC.intro ? NMC.intro.END * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
+  // 顺序：开场小剧场（js/intro.js）→ 星光讲解（js/howto.js）→ 开始玩。第一次玩某款游戏才走全套；玩过的只闪过短版开场，不用点
+  const showId = (gameId, n) => { const m = modeOf(gameId, n); return m ? m.id : gameId; };
+  let taught = false; // 刚看完整套开场和讲解，开局时不再演短版
+  function showtime(gameId, n) {
+    if (taught) { taught = false; return; }
+    if (NMC.intro && !NMC.intro.on && !NMC.howto.busy) NMC.intro.play(showId(gameId, n), { short: true }); // 还在听讲解的人不打断
+  }
+  const lead = first => (first && NMC.intro ? NMC.intro.SHORT * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
   // ---------- 发现新版本就换上 ----------
@@ -677,7 +681,8 @@
     NMC.howto.game(gameId);
   }
   let L = null, localLoop = null;
-  function localBegin(gameId, names) {
+  function localBegin(gameId, names) { NMC.howto.before(gameId, showId(gameId, names.length), t => { taught = t; localDeal(gameId, names); }); }
+  function localDeal(gameId, names) {
     const g = NMC.games[gameId];
     L = { g, names, st: g.setup(names, { usedWords: LS.get('nmc_used', []) }), seatIdx: 0, stage: 'handoff', turnStart: 0, phaseId: -1, matchId: rid(10) };
     S.mode = 'local'; keepAwake();
@@ -845,6 +850,11 @@
       chatPost(s, d.text, d.to, NMC.bots.cleanAct(d.act));
       return;
     }
+    if (d.t === 'learn') { // 第一次玩的人在房间里听讲解：房主看得到，可以等他一下
+      const x = H.seats.find(y => y.conn === conn);
+      if (x && !H.st) { x.learn = !!d.on; hostLobby(); }
+      return;
+    }
     if (d.t === 'leave') {
       const s = H.seats.findIndex(x => x.conn === conn);
       if (s > 0 && !H.st) { H.seats.splice(s, 1); H.ver++; hostRefresh(true); }
@@ -940,7 +950,8 @@
         h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
         h('button', { text: '规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '解散房间', onclick: hostClose }))] });
-    NMC.howto.game(g.id);
+    document.querySelectorAll('.seat').forEach((el, s) => { if (H.seats[s] && H.seats[s].learn) el.firstChild.append(' 📖 在听讲解'); });
+    NMC.howto.game(g.id, showId(g.id, planned), () => {});
   }
   function hostStartGame() {
     const names = H.seats.map(x => x.name);
@@ -974,7 +985,8 @@
       h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始（1个你 + ' + (n - 1) + '个机器人）', onclick: () => soloBegin(gameId, n) }), h('button', { text: '返回', onclick: home }))] });
     NMC.howto.game(gameId);
   }
-  function soloBegin(gameId, n) {
+  function soloBegin(gameId, n) { NMC.howto.before(gameId, showId(gameId, n), t => { taught = t; soloDeal(gameId, n); }); }
+  function soloDeal(gameId, n) {
     const g = NMC.games[gameId];
     const ps = NMC.bots.assign(n - 1);
     const bots = NMC.rng.shuffle(BOT_NAMES).slice(0, n - 1).map((name, i) => ({ name, ava: AVAS[(AVAS.indexOf(myAva()) + 1 + i) % AVAS.length], token: 'bot' + i, conn: null, bot: { p: ps[i] } }));
@@ -1078,7 +1090,7 @@
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }))] });
-      NMC.howto.game(g.id);
+      NMC.howto.game(g.id, showId(g.id, S.curN), on => { if (C && C.conn && C.conn.open) C.conn.send({ t: 'learn', on }); });
       return;
     }
     if (d.t === 'view') {
