@@ -398,7 +398,7 @@
   .gx > .bar .qbtn, .lbar .qbtn { padding:4px 8px; flex:none; white-space:nowrap; } .lbar b, .lbar .dim { white-space:nowrap; }
   @media (max-width:400px) { .gx > .bar b { font-size:14px; } .lbar { gap:5px; padding-left:8px; padding-right:8px; } .lbar b { font-size:15px; } }
   body:has(.exitov) .chatbub { display:none; }
-  .exitov { z-index:95; } /* 盖得住星光的讲解 */
+  .overlay.exitov { z-index:95; } /* 盖得住星光的讲解 */
   .exitb { flex:none; white-space:nowrap; } .exitgo { background:#7a2430; border-color:#e5636b; color:#fff; }
   .overlay { position:fixed; inset:0; background:rgba(8,10,14,.92); z-index:35; overflow:auto; }
   .ovin { max-width:520px; margin:0 auto; padding:14px 14px 40px; }
