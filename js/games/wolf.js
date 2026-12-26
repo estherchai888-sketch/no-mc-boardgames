@@ -73,7 +73,7 @@
     if (r === 'witch') v.info.push('解药：' + (st.antidote ? '{g:还在}' : '已用') + '　毒药：' + (st.poison ? '{g:还在}' : '已用'));
     st.notes[s].slice(-4).forEach(x => v.info.push(x));
     if (st.over) return v;
-    if (k === 'deal') { v.canAct = true; v.hint = '点“你的牌”翻开看身份，记住后确认。'; v.options = [{ id: 'ok', label: '我记住了' }]; return v; }
+    if (k === 'deal') { v.canAct = true; v.hint = '看清你的身份，记住后确认。'; v.options = [{ id: 'ok', label: '我记住了' }]; return v; }
     if (!st.alive[s]) { v.hint = '你已出局，不能再发言或投票（遗言除外）。'; return v; }
     if (k === 'n1') {
       v.canAct = true;
