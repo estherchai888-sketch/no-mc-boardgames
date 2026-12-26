@@ -171,7 +171,7 @@
     const g = entryGame(id), base = guideMeta(id), ok = !n || (n >= g.min && n <= g.max), m = ok && n ? modeOf(id, n) : null;
     const range = m ? m.from + (m.to > m.from ? '-' + m.to : '') + '人' : g.min + (g.max > g.min ? '-' + g.max : '') + '人';
     const M = m && m.id !== id ? guideMeta(m.id) : base, tags = M.tags.map(t => (/^\d+(-\d+)?人$/.test(t) ? range : t));
-    return { id: M.id, icon: M.icon, desc: M.desc, ok, range, name: M.title.replace(/（.*/, ''), tags: m && m.tag ? [m.tag].concat(tags) : tags,
+    return { id: M.id, icon: M.icon, desc: M.desc, ok, range, name: M.title.replace(/（.*/, ''), tags: [...new Set(m && m.tag ? [m.tag].concat(tags) : tags)],
       note: !n && modeOf(id) ? '2种玩法' : m && m.tag ? m.tag : M.tags.find(t => !/人$|分钟/.test(t)) || '' };
   }
   // 房间标题：两种玩法的游戏按人数显示玩法名
@@ -199,6 +199,7 @@
   .homex { isolation:isolate; } .hback, .hback div { position:fixed; inset:0; pointer-events:none; } .hback { z-index:-1; }
   .hback div { background:linear-gradient(180deg, var(--hc) 0%, color-mix(in srgb, var(--hc) 72%, #070a1c) 45%, color-mix(in srgb, var(--hc) 38%, #070a1c) 100%); will-change:opacity; }
   .homex .cbar, .homex .hsub { color:#f4ecd6; } .homex .chead b { color:#ffe9ad; } .homex .htab:not(.on) { background:rgba(8,12,34,.62); color:#efe6c8; }
+  .gdn { font-size:13px; line-height:1.4; color:#ffe9ad; background:rgba(0,0,0,.35); border-radius:10px; padding:6px 10px; } .seat.wait { color:var(--dim); font-style:italic; }
   .tarot.off { opacity:.35; filter:grayscale(.8); }
   @media (max-height:540px) { .homex .chead { display:none; } }
   @media (orientation:landscape) and (max-height:520px) { .chead { display:none; } .homex .cbar { padding-bottom:2px; } }
@@ -390,38 +391,30 @@
       document.querySelectorAll('.tarot.picked').forEach(e => e.classList.remove('picked'));
       const card = [...document.querySelectorAll('.tarot[data-id="' + id + '"]')].find(x => x.offsetParent); if (card) card.classList.add('picked');
       const q = NMC.games['q_' + id], g = q || NMC.games[id];
-      // 人数用首页选的，超出这款游戏的范围时取最近的
-      let n = Math.min(g.max, Math.max(g.min, homeN));
+      // 人数用首页选的，后面开房、传手机、单人测试都直接用它，不再问；超出这款游戏的范围时取最近的，并写清楚
+      const n = Math.min(g.max, Math.max(g.min, homeN));
       const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
       const art = h('div', { class: 'gdart', title: '看开场小剧场', onclick: () => NMC.intro && NMC.intro.play(modeMeta(id, n).id) }), title = h('h2'), tags = h('div', { class: 'row tags', style: 'justify-content:center' }), desc = h('div', { class: 'gddesc' });
       const din = h('div', { class: 'gdin' });
-      let faced = '';
-      function face() {
-        const M = modeMeta(id, n), key = M.name + M.range; if (key === faced) return; faced = key;
-        din.style.setProperty('--tc', (NMC.ARTBG && NMC.ARTBG[M.icon]) || '#3a4a7a');
-        art.replaceChildren(NMC.art(M.icon, 84), h('i', { class: 'gdplay', text: '▶ 看开场' })); title.textContent = M.name + '（' + M.range + '）';
-        tags.replaceChildren(...M.tags.map(t => h('span', { class: 'tag', text: t }))); desc.textContent = M.desc;
-      }
-      const LIST = Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i);
-      const pickN = modeOf(id) ? countBar(LIST, n || modeOf(id).from, pos => {
-        const i = Math.floor(pos), a = LIST[i], b = LIST[i + 1] || a;
-        turn([art, title, tags, desc], pos - i, modeOf(id, a).to !== modeOf(id, b).to);
-      }, v => { n = v; bar.set(v); face(); }) : null;
-      const go = (fn, gid, name) => () => { if (name && !needName()) return; dr.remove(); fn(gid, n || undefined); };
+      const M = modeMeta(id, n);
+      din.style.setProperty('--tc', (NMC.ARTBG && NMC.ARTBG[M.icon]) || '#3a4a7a');
+      art.append(NMC.art(M.icon, 84), h('i', { class: 'gdplay', text: '▶ 看开场' })); title.textContent = M.name + '（' + M.range + '）';
+      tags.append(...M.tags.map(t => h('span', { class: 'tag', text: t }))); desc.textContent = M.desc;
+      const fixed = n === homeN ? null : h('div', { class: 'gdn', text: '你选了 ' + homeN + ' 人，这款' + (g.max === g.min ? '只能 ' + g.min : n < homeN ? '最多 ' + g.max : '最少 ' + g.min) + ' 人，会按 ' + n + ' 人开局' });
+      const go = (fn, gid, name) => () => { if (name && !needName()) return; dr.remove(); fn(gid, n); };
       const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, din);
       din.append(...[
         h('button', { class: 'gdx', text: '✕', onclick: close }),
         h('div', { class: 'troman', text: ROMAN[k] }),
         art, title, tags, desc,
-        h('div', { class: 'gdbtns' }, pickN && pickN.el,
-          party || g.netOnly ? h('button', { class: 'pri', text: '开房间（每人一台手机）', onclick: go(hostCreate, id, true) })
-          : q ? h('button', { class: 'pri', text: '发身份（每人一台手机）', onclick: go(hostCreate, q.id, true) })
-            : [h('button', { class: 'pri', text: '每人一台手机', onclick: go(hostCreate, id, true) }),
+        h('div', { class: 'gdbtns' }, fixed,
+          party || g.netOnly ? h('button', { class: 'pri', text: '开 ' + n + ' 人房间（每人一台手机）', onclick: go(hostCreate, id, true) })
+          : q ? h('button', { class: 'pri', text: '开 ' + n + ' 人房间（每人一台手机）', onclick: go(hostCreate, q.id, true) })
+            : [h('button', { class: 'pri', text: '开 ' + n + ' 人房间（每人一台手机）', onclick: go(hostCreate, id, true) }),
               h('button', { text: g.openInfo ? '一台手机对下' : '一台手机传着玩', onclick: go(localSetup, id) })],
-          h('button', { text: '🤖 单人测试（机器人补位）', onclick: go(soloSetup, party ? id : g.id, true) }),
+          h('button', { text: '🤖 单人测试', onclick: go(soloSetup, party ? id : g.id, true) }),
           h('div', { class: 'row', style: 'flex-wrap:nowrap' }, h('button', { text: '👆 操作指南', onclick: () => NMC.howto.show(id) }), h('button', { text: '📖 新手规则', onclick: () => rulesOverlay(id, n) }))),
       ]);
-      face();
       document.body.appendChild(dr);
       requestAnimationFrame(() => dr.classList.add('open'));
     }
@@ -662,13 +655,12 @@
   function localSetup(gameId, count) {
     const g = NMC.games[gameId];
     const saved = LS.get('nmc_localnames', []);
-    const n = Math.min(g.max, Math.max(g.min, count || LS.get('nmc_localn_' + gameId, g.min)));
+    const n = Math.min(g.max, Math.max(g.min, count)); // 人数在首页选好了，这里不再问
     const ins = Array.from({ length: n }, (_, i) => h('input', { placeholder: (i + 1) + '号的昵称', value: saved[i] || '', maxlength: 10 }));
     const keep = () => { const cur = LS.get('nmc_localnames', []); ins.forEach((x, i) => { cur[i] = x.value.trim().slice(0, 10); }); LS.set('nmc_localnames', cur); };
-    fitShow({ top: [h('h1', { text: g.name + ' · 传手机模式' })], mid: [
+    fitShow({ top: [h('h1', { text: roomTitle(g, n) + ' · 传手机模式' })], mid: [
       h('div', { class: 'card dim', text: '所有人轮流拿这台手机。需要保密的阶段每人都会拿到手机、做同样的操作、拿同样长的时间，别人就无法从动静判断你的身份。轮到别人时请闭眼，不要看屏幕。' }),
-      g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '几个人玩？（' + g.min + '-' + g.max + '人）' }), h('div', { class: 'row' },
-        Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i).map(k => h('button', { class: k === n ? 'sel' : null, text: k + '人', onclick: () => { keep(); LS.set('nmc_localn_' + gameId, k); localSetup(gameId, k); } })))) : null,
+      h('h3', { text: n + ' 人局，填一下昵称' }),
       h('div', { class: 'card' + (n > 4 ? ' seats' : '') }, ins)], dock: [
       h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始', onclick: () => {
         const names = ins.map((x, i) => x.value.trim().slice(0, 10) || ('玩家' + (i + 1)));
@@ -772,7 +764,7 @@
   let H = null;
   function hostCreate(gameId, want) {
     const g = NMC.games[gameId];
-    H = { g, opts: { want: want || 0 }, code: rid(4), seats: [{ name: myName(), ava: myAva(), token: myToken, conn: null }], st: null, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 0, sentVer: -1, matchId: null };
+    H = { g, opts: { want }, code: rid(4), seats: [{ name: myName(), ava: myAva(), token: myToken, conn: null }], st: null, conns: new Map(), deadline: Infinity, phaseId: -1, ver: 0, sentVer: -1, matchId: null };
     S.mode = 'host';
     hostOpenPeer();
   }
@@ -814,7 +806,6 @@
       // 同一个浏览器另开一页加入自己开的房间时，token 和房主一样：不能让它接管房主的座位（否则两边操作同一个座位），当成另一位玩家
       if (s === 0) { token = 'dup:' + token; s = H.seats.findIndex(x => x.token === token); }
       if (s < 0) {
-        if (!H.st && H.seats.length >= H.g.max) { const b = H.seats.map((x, i) => x.bot ? i : -1).filter(i => i > 0).pop(); if (b !== undefined) H.seats.splice(b, 1); } // 满员时真人顶掉一个机器人
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }
         H.seats.push({ name, ava, token, conn }); s = H.seats.length - 1;
       } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
@@ -916,28 +907,32 @@
     if (H.solo) soloPill();
   }
   function hostLobby() {
-    const g = H.g, planned = Math.max(H.seats.length, H.opts.want || 0); // 首页滑的人数只是打算，来的人更多就按实际人数
+    const g = H.g;
+    H.seats = H.seats.filter(x => !x.bot); // 等人时只有真人；机器人是开局那一下才补进来的
+    // 要等几个人：首页选的人数；来的真人更多就按实际人数（最多到这款游戏的上限）
+    const here = H.seats.length, planned = Math.min(g.max, Math.max(here, g.min, H.opts.want || 0)), lack = planned - here;
     S.curN = planned;
-    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) : null, want: planned }); });
+    H.seats.forEach((x, s) => { if (s > 0 && x.conn && x.conn.open) x.conn.send({ t: 'lobby', you: s, code: H.code, gameId: g.id, names: H.seats.map(y => y.name), avatars: H.seats.map(y => y.ava), goal: g.GOAL ? (H.opts.goal || g.GOAL(planned)) : null, want: planned }); });
     const link = location.origin + location.pathname + '?room=' + H.code;
-    const ready = H.seats.length >= g.min && H.seats.length <= g.max;
+    const fillBots = () => { while (H.seats.length < planned) hostAddBot(); hostStartGame(); };
     fitShow({ top: [h('h1', { text: roomTitle(g, planned), style: 'margin:8px 0 2px' })], mid: [
       h('div', { class: 'card', style: 'text-align:center' }, h('div', { class: 'dim', text: '房间码' }), h('div', { class: 'big', text: H.code }),
         h('div', { class: 'row', style: 'justify-content:center' },
           h('button', { text: '复制链接', onclick: async () => { try { await navigator.clipboard.writeText(link); toast('已复制'); } catch (e) { toast('复制失败，请手动复制'); } } }),
           navigator.share ? h('button', { text: '分享', onclick: () => navigator.share({ title: '来玩' + g.name, url: link }).catch(() => {}) }) : null)),
-      h('div', { class: 'card' }, h('h3', { text: '座位（' + H.seats.length + '/' + g.max + '）' }), h('div', { class: 'dim', text: g.min + '人就能开始，最多' + g.max + '人。不用等满，规则按实际人数自动调整。' }), g.variant && g.variant(H.seats.length) ? h('div', { class: 'hint', text: g.variant(H.seats.length) }) : null,
-        h('div', { class: H.seats.length > 4 ? 'seats' : '' }, H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : x.bot ? ' 🤖' : '') }),
-          x.bot ? h('button', { class: 'qbtn', text: '移除', onclick: () => { H.seats.splice(s, 1); H.ver++; hostSave(); hostLobby(); } }) : h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? ' 在线' : ' 离线' })))),
-        H.seats.length < g.max ? h('div', { class: 'row', style: 'margin-top:8px' }, h('button', { text: '＋ 加一个机器人补位', onclick: () => { hostAddBot(); hostLobby(); } }),
-          H.seats.length < g.min ? h('button', { text: '机器人补到' + g.min + '人', onclick: () => { while (H.seats.length < g.min) hostAddBot(); hostLobby(); } }) : null) : null,
-        H.seats.some(x => x.bot) ? h('div', { class: 'dim', style: 'margin-top:6px', text: '机器人由这台手机代为操作，每个机器人有一种随机性格（不会告诉你是哪种），会在自由阶段/讨论时打字聊天、谈交易、结盟或者骗人。真人加入时如果满员，会自动顶掉一个机器人。' }) : null),
+      h('div', { class: 'card' }, h('h3', { text: '座位（' + here + '/' + planned + '）' }),
+        h('div', { class: 'dim', text: lack ? '还差 ' + lack + ' 人，把房间码或链接发给朋友。' : here > (H.opts.want || 0) ? '来了 ' + here + ' 人，就按 ' + here + ' 人开局。' : '人到齐了，可以开始。' }), g.variant && g.variant(planned) ? h('div', { class: 'hint', text: g.variant(planned) }) : null,
+        h('div', { class: planned > 4 ? 'seats' : '' }, H.seats.map((x, s) => h('div', { class: 'seat' }, h('span', { text: (x.ava || '') + ' ' + (s + 1) + '号 ' + x.name + (s === 0 ? '（房主）' : '') }),
+          h('span', { class: 'dim', text: s === 0 || (x.conn && x.conn.open) ? ' 在线' : ' 离线' }))), Array.from({ length: lack }, (_, i) => h('div', { class: 'seat wait' }, h('span', { text: (here + i + 1) + '号 等人加入…' }))))),
+      lack ? h('div', { class: 'card' }, h('div', { class: 'dim', text: '人来不齐？不用干等：' }), h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { text: '🤖 补 ' + lack + ' 个机器人开始', onclick: fillBots }),
+        here >= g.min ? h('button', { text: '就我们 ' + here + ' 人开始', onclick: hostStartGame }) : null)) : null,
       g.GOAL ? h('div', { class: 'card' }, h('h3', { text: '好感印记目标（先到先赢整场）' }), h('div', { class: 'row' },
         [0, 3, 4, 5, 6, 7].map(k => h('button', { class: (H.opts.goal || 0) === k ? 'sel' : null, text: k ? k + '枚' : '默认（2人6/3人5/4人4）', onclick: () => { H.opts.goal = k || null; hostSave(); hostLobby(); } }))),
-        h('div', { class: 'dim', text: '现在' + H.seats.length + '人，目标 ' + (H.opts.goal || g.GOAL(Math.max(g.min, H.seats.length))) + ' 枚。' })) : null,
+        h('div', { class: 'dim', text: planned + '人局，目标 ' + (H.opts.goal || g.GOAL(planned)) + ' 枚。' })) : null,
       h('div', { class: 'card dim', text: '开房的这台手机负责发牌和结算，对局中请不要锁屏或切到别的应用。大家最好连同一个Wi-Fi。' })], dock: [
       h('div', { class: 'row', style: 'margin:8px 0' },
-        h('button', { class: 'pri', text: ready ? '开始游戏（' + H.seats.length + '人）' : '还差' + (g.min - H.seats.length) + '人才能开始', disabled: !ready, onclick: hostStartGame }),
+        h('button', { class: 'pri', text: lack ? '等 ' + lack + ' 人加入…' : '开始游戏（' + here + '人）', disabled: !!lack, onclick: hostStartGame }),
         h('button', { text: '规则', onclick: () => rulesOverlay(g.id) }),
         h('button', { text: '解散房间', onclick: hostClose }))] });
     NMC.howto.game(g.id);
@@ -959,16 +954,14 @@
 
   // ---------- 单人测试：一台手机开房，其他座位由机器人自动出手 ----------
   // 不联网、不记战绩。机器人只看自己座位的 view（和真人看到的一样），在合法选项里随机挑，所以不会偷看别人的牌。
-  const BOT_NAMES = ['小北', '阿南', '西西', '东东', '老周', '小林', '阿杰', '米粒', '豆豆', '七七'];
+  const BOT_NAMES = ['小北', '阿南', '西西', '东东', '老周', '小林', '阿杰', '米粒', '豆豆', '七七', '团子', '阿布'];
   const BOT_SPEEDS = [[500, '快'], [1200, '中'], [2500, '慢']];
   const soloSpeed = () => LS.get('nmc_botms', 1200);
   function soloSetup(gameId, count) {
     const g = NMC.games[gameId];
-    const n = Math.min(g.max, Math.max(g.min, count || LS.get('nmc_solon_' + gameId, g.min)));
-    fitShow({ top: [h('h1', { text: g.name + ' · 单人测试' })], mid: [
+    const n = Math.min(g.max, Math.max(g.min, count));
+    fitShow({ top: [h('h1', { text: roomTitle(g, n) + ' · 单人测试' })], mid: [
       h('div', { class: 'card dim', text: '你坐1号，其他座位由机器人补满。每个机器人有一种随机的隐藏性格，影响它怎么出手、怎么说话；它们只看自己座位能看到的信息，不会偷看。自由阶段和讨论时可以点右侧 💬 跟它们公聊或私聊。不联网，不记战绩。点右侧的 🤖 可以切换座位替别人操作、调速度或退出。' }),
-      g.min < g.max ? h('div', { class: 'card' }, h('h3', { text: '几个人？（' + g.min + '-' + g.max + '人）' }), h('div', { class: 'row' },
-        Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i).map(k => h('button', { class: k === n ? 'sel' : null, text: k + '人', onclick: () => { LS.set('nmc_solon_' + gameId, k); soloSetup(gameId, k); } })))) : null,
       g.variant && g.variant(n) ? h('div', { class: 'card hint', text: g.variant(n) }) : null,
       g.GOAL ? h('div', { class: 'card dim', text: '好感印记目标：' + g.GOAL(n) + ' 枚。' }) : null], dock: [
       h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '开始（1个你 + ' + (n - 1) + '个机器人）', onclick: () => soloBegin(gameId, n) }), h('button', { text: '返回', onclick: home }))] });
@@ -1073,7 +1066,7 @@
     if (d.t === 'err') { toast(d.msg); return; }
     if (d.t === 'lobby') {
       const g = NMC.games[d.gameId]; S.curN = d.want || d.names.length;
-      fitShow({ top: [h('h1', { text: roomTitle(g, S.curN), style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。等待房主开始。' })),
+      fitShow({ top: [h('h1', { text: roomTitle(g, S.curN), style: 'margin:8px 0 2px' })], mid: [h('div', { class: 'card' }, h('div', { text: '已加入房间 ' + d.code + '，你是 ' + (d.you + 1) + '号。' + (d.want > d.names.length ? '还差 ' + (d.want - d.names.length) + ' 人。' : '') + '等待房主开始。' })),
         h('div', { class: 'card' }, h('div', { class: d.names.length > 4 ? 'seats' : '' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
