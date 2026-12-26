@@ -113,6 +113,11 @@
       ['draw', '每次只画一笔', '手指{y:不离开屏幕}算一笔。不满意可以重画，只留最后一笔，然后交上去。'],
       ['vote', '画完投票抓鬼', '先在 💬 里讨论，再投票。鬼被抓到以后，还有一次机会猜题目翻盘。']] },
   };
+  // 其他零碎的话
+  const SAY = {
+    on: '声音打开啦，我接着主持。', back: '欢迎回来，我们继续。', list: '想听我讲哪一个？点一下就行。', live: '已经开局啦，可以先跳过，之后在主页再听我讲。',
+    ear: '我是星光，这个游戏全靠听我念词。先把手机音量调大吧。',
+  };
   const INTRO = '我是星光，这一局由我来主持。';
   const HI = {
     met: ['你好，我是星光，以后由我来当主持人。忘了怎么玩，就点右上角的“❓ 指南”找我。'],
@@ -130,8 +135,10 @@
   }
   const pageSay = c => (c[0] === 'hello' ? spoken(c[1] + '。' + c[2]) : spoken(c[2]));
   const goalSay = g => spoken(INTRO + g.goal);
-  const allLines = () => [...HOME, ...JOIN, LOOK, ...Object.values(G).flatMap(g => g.c)].flatMap(pageSay).concat(Object.values(G).flatMap(goalSay), Object.values(HI).flat().flatMap(spoken));
-  NMC.HOWTO = { HOME, JOIN, LOOK, G, HI, allLines };
+  const say = k => spoken(SAY[k]);
+  const handLine = s => spoken('请把手机交给' + (s + 1) + '号，其他人请转开视线。'); // 一台手机传着玩
+  const allLines = () => [...HOME, ...JOIN, LOOK, ...Object.values(G).flatMap(g => g.c)].flatMap(pageSay).concat(Object.values(G).flatMap(goalSay), Object.values(HI).flat().flatMap(spoken), Object.keys(SAY).flatMap(say), Array.from({ length: 15 }, (_, i) => handLine(i)).flat());
+  NMC.HOWTO = { HOME, JOIN, LOOK, G, HI, say, handLine, allLines };
   if (typeof document === 'undefined') return;
 
   // ---------- 示意图：全部是形状和小动画 ----------
@@ -202,6 +209,7 @@
   .htobub { position:relative; flex:1; min-width:0; background:#fff6dc; color:#2a1d08; border-radius:16px 16px 16px 4px; padding:12px 14px; box-shadow:0 6px 20px rgba(0,0,0,.35); } .htobub .fx-y { color:#a4480a; font-weight:800; } .htobub .fx-r { color:#b3202c; } .htobub .key { color:inherit; } .htobub :is(.fx-g,.fx-b) { color:inherit; }
   .hto :is(.mopen), .htohi .mopen { opacity:0; } .talk .mopen { animation:hmo .32s linear infinite; } .talk .mshut { opacity:0; } @keyframes hmo { 0%,100% { opacity:1; transform:scaleY(1); } 50% { opacity:1; transform:scaleY(.25); } }
   .xgs .eye { animation:heye 4s linear infinite; } @keyframes heye { 0%,94%,100% { transform:none; } 97% { transform:scaleY(.1); } } .xgs .hstar { animation:hpul 1.8s ease-in-out infinite; } .xgs svg :not([transform]) { transform-box:fill-box; transform-origin:center; } .hto .wave { animation:hshk .7s linear infinite; }
+  .htoon { display:block; margin-top:8px; }
   .htohi { position:fixed; left:0; right:0; margin:0 auto; top:calc(8px + env(safe-area-inset-top)); width:min(94vw,440px); z-index:75; display:flex; align-items:flex-end; gap:4px; font-size:15px; line-height:1.5; animation:htoin .3s ease both; } .htohi.low { top:auto; bottom:calc(70px + env(safe-area-inset-bottom)); } .htohi .htoface { width:60px; } .htohi .htobub { padding:9px 12px; }
   .htotx h2 { margin:0 0 4px; font-size:19px; color:#7a3b06; } .htotx p { margin:0; font-size:16.5px; line-height:1.6; } .htotx .dim { margin-top:8px; color:#6b5a36; font-size:13px; }
   .htodots { flex:none; display:flex; justify-content:center; gap:7px; padding:10px 0; } .htodots i { width:8px; height:8px; border-radius:50%; background:#3a4678; } .htodots i.on { width:22px; border-radius:5px; background:#d9b45a; }
@@ -270,7 +278,7 @@
   const save = () => U().LS.set(KEY, M);
 
   // ---------- 翻页 ----------
-  const talk = lines => { if (NMC.sound) NMC.sound.talk(lines); };
+  const talk = (lines, how) => { if (NMC.sound) NMC.sound.talk(lines, how); };
   const hush = () => { if (NMC.sound) NMC.sound.hush(); };
   function starFace(onTap) { // 点一下星光，她再说一遍
     const b = U().h('button', { class: 'htoface xgs', title: '点一下，再听一遍', 'aria-label': '再听一遍', onclick: onTap }); b.innerHTML = '<svg viewBox="16 14 88 98">' + XG + '</svg>'; return b;
@@ -292,7 +300,7 @@
     const pg = h('div', { class: 'htopg' }), dots = h('div', { class: 'htodots' }, pages.length > 1 ? pages.map(() => h('i')) : null);
     const prev = h('button', { text: '上一页', onclick: () => go(-1) }), next = h('button', { class: 'pri', onclick: () => go(1) });
     const end = () => { ov.remove(); hush(); if (o.onEnd) o.onEnd(); };
-    const speak = () => { mouth = Date.now() + plainLen(pages[i].text) * 28; if (!o.quiet) talk(pages[i].say); };
+    const speak = () => { mouth = Date.now() + plainLen(pages[i].text) * 28; talk(pages[i].say); };
     const go = d => { if (i + d >= pages.length) return end(); if (i + d < 0) return; i += d; draw(d); };
     function draw(d) {
       const p = pages[i];
@@ -305,7 +313,7 @@
       speak();
     }
     const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'htoin' },
-      h('div', { class: 'htotop' }, h('b', { text: title }), NMC.sound && !o.quiet ? NMC.sound.toggleBtn('htoskip') : null, h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
+      h('div', { class: 'htotop' }, h('b', { text: title }), NMC.sound ? NMC.sound.toggleBtn('htoskip') : null, h('button', { class: 'htoskip', text: o.back ? '返回' : '跳过', onclick: end })), pg, dots, h('div', { class: 'htonav' }, prev, next)));
     // 左右滑翻页（整页转了90度时方向跟着换）；往上滑留给全屏
     let t0 = null;
     pg.addEventListener('touchstart', e => { t0 = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
@@ -329,7 +337,7 @@
     const skipLook = o.auto && mem().look; // 看四周的办法每桌都一样，自动弹出时只教一次
     const pages = [{ icon: NMC.GUIDE[id] && NMC.GUIDE[id].icon, title: gameName(id), text: INTRO + g.goal, say: goalSay(g) }].concat(g.c.map(conv), g.look && !skipLook ? [conv(LOOK)] : []);
     pages[pages.length - 1].note = '完整规则在对局里随时能看，点“规则”、📖 或 ⋯。';
-    play(gameName(id) + ' · 操作指南', pages, { back: o.back, quiet: o.quiet, onEnd: () => { const m = mem(); m.g[id] = m.met = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
+    play(gameName(id) + ' · 操作指南', pages, { back: o.back, onEnd: () => { const m = mem(); m.g[id] = m.met = 1; if (g.look) m.look = 1; save(); if (o.onEnd) o.onEnd(); } });
   }
 
   // ---------- 回顾 ----------
@@ -339,23 +347,26 @@
     const again = () => { const l = opened(), y = l ? l.querySelector('.htols').scrollTop : 0; return () => list(cats, y); };
     const box = h('div', { class: 'htols' }, h('button', { class: 'pri', text: '🏠 主页怎么用', onclick: () => playHome({ back: true, onEnd: again() }) }),
       cats.map(c => [h('h3', { text: c[0] }), h('div', { class: 'htogr' }, c[1].filter(id => G[id]).map(id => h('button', { 'data-id': id, onclick: () => playGame(id, { back: true, onEnd: again() }) }, NMC.art(NMC.GUIDE[id].icon, 40), h('span', { text: gameName(id) }))))]));
-    const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': '操作指南' }, h('div', { class: 'htoin' }, h('div', { class: 'htotop' }, h('b', { text: '🌟 想听星光讲哪个？' }), h('button', { class: 'htoskip', text: '关闭', onclick: () => ov.remove() })), box));
+    const ov = h('div', { class: 'hto', role: 'dialog', 'aria-modal': 'true', 'aria-label': '操作指南' }, h('div', { class: 'htoin' }, h('div', { class: 'htotop' }, h('b', { text: '🌟 想听星光讲哪个？' }), h('button', { class: 'htoskip', text: '关闭', onclick: () => { ov.remove(); hush(); } })), box));
     document.body.appendChild(ov);
+    if (top === undefined) talk(say('list'));
     if (top) box.scrollTop = top;
   }
 
   // ---------- 打招呼 ----------
-  // 不挡操作的小气泡，几秒后自己收起，点一下马上收起
+  // 不挡操作的小气泡，点一下马上收起，不点的话几秒后自己收起。浏览器还不让出声时一直等着，开口了才开始算时间
   function hi(k, ms) {
     if (opened()) return;
     bye();
     const { h, rt } = U(), t = HI[k][Math.floor(Math.random() * HI[k].length)], name = U().LS.get('nmc_name', '');
     const text = (name ? name.replace(/[{}]/g, '') + '，' : '') + t;
-    const el = h('div', { class: 'htohi' + (k === 'game' ? '' : ' low'), role: 'status', onclick: bye }, starFace(() => {}), h('div', { class: 'htobub' }, rt(text, true)));
-    document.body.appendChild(el); mouth = Date.now() + plainLen(text) * 28; talk(spoken(t));
-    el._t = setTimeout(() => { if (el.isConnected) { el.remove(); if (NMC.sound) NMC.sound.hush(true); } }, ms);
+    const off = NMC.sound && NMC.sound.mode !== 'all', speak = how => { mouth = Date.now() + plainLen(text) * 28; talk(spoken(t), how); };
+    const el = h('div', { class: 'htohi' + (k === 'game' ? '' : ' low'), role: 'status', onclick: bye }, starFace(e => { e.stopPropagation(); speak('cut'); }), h('div', { class: 'htobub' }, rt(text, true), off ? h('button', { class: 'htoon', text: '🔇 我被静音了，点这里打开', onclick: e => { NMC.sound.setMode('all'); e.target.remove(); e.stopPropagation(); speak('cut'); } }) : null));
+    document.body.appendChild(el); speak('soft');
+    const wait = () => { if (el.isConnected) el._t = setTimeout(() => el.remove(), ms); };
+    if (NMC.sound && !off) NMC.sound.onReady(wait); else wait();
   }
-  function bye() { const e = document.querySelector('.htohi'); if (e) { clearTimeout(e._t); e.remove(); hush(); } }
+  function bye() { const e = document.querySelector('.htohi'); if (e) { clearTimeout(e._t); e.remove(); } }
 
   let greeted = false, room = null; // 这次打开网页打过招呼没有；正在哪款游戏的房间里
   NMC.howto = {
@@ -375,8 +386,8 @@
       if (G[id] && !mem().g[id]) { bye(); if (!opened()) playGame(id, { auto: true }); } else hi('game', 5000);
     },
     // 开局了：招呼收起来；还在看指南的提醒一声，不强行关掉
-    live() { bye(); const o = opened(); if (o && !o.querySelector('.htolive')) { hush(); o.querySelector('.htotop').after(U().h('div', { class: 'htolive', text: '已经开局了，可以先跳过，之后在主页再听我讲' })); } },
-    show: id => playGame(baseId(id), { back: true, quiet: !!U().S.mode }), // 对局中途翻看时不出声，免得盖过主持
+    live() { bye(); const o = opened(); if (o && !o.querySelector('.htolive')) { o.querySelector('.htotop').after(U().h('div', { class: 'htolive', text: SAY.live })); talk(say('live'), 'add'); } },
+    show: id => playGame(baseId(id), { back: true }), // 对局中途也能翻看；这时有新的主持词，会接在她正说的那句后面
     has: id => !!G[baseId(id)],
     list,
   };

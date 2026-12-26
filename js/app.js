@@ -405,7 +405,7 @@
   function gameScreen(p) {
     S.curGuide = p.gameId ? guideMeta(p.gameId).id : null;
     S.curN = (p.names || p.board || []).length;
-    if (NMC.sound) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
+    if (NMC.sound && !p.hooked) NMC.sound.hook(p); // 轮到你“叮咚↗”、主持人宣布朗读
     if (NMC.fpvScreen && NMC.fpvScreen(p)) return; // 手牌类游戏：第一视角牌桌（可在牌桌上切回平面）
     if (p.view && p.view.lx && NMC.screens && NMC.screens[p.gameId]) return NMC.screens[p.gameId](p);
     const ui = S.ui;
@@ -638,6 +638,7 @@
   }
   function localRender() {
     const st = L.st, g = L.g;
+    if (NMC.sound) NMC.sound.hook({ gameId: g.id, matchId: L.matchId, names: L.names, view: {}, log: st.log, over: st.over, phase: { label: st.phase.label, phaseId: st.phaseId } });
     if (st.over) {
       clearInterval(localLoop);
       recordMatch(g.id, L.names, st.result, L.matchId);
@@ -655,7 +656,7 @@
     }
     localEnterPhaseIfNew();
     const ph = st.phase;
-    const common = { gameId: g.id, board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
+    const common = { hooked: true, gameId: g.id, board: g.board(st), log: st.log, phase: { label: ph.label, kind: ph.kind, endEarly: null, phaseId: st.phaseId + '-' + L.seatIdx } };
     if (ph.kind === 'public' && g.id === 'letter') {
       const v0 = g.view(st, 0); v0.lx.hand = []; v0.lx.priv = []; v0.lx.me = -1; v0.options = []; v0.canAct = false;
       return gameScreen(Object.assign(common, { view: v0, mySeat: null, deadline: L.deadline, names: L.names, localNext: () => { g.endPhase(st); localRender(); }, rerender: localRender, onAct: () => {} }));
@@ -672,12 +673,13 @@
     const s = L.lap[L.seatIdx];
     if (L.stage === 'handoff' && g.openInfo) { L.stage = 'turn'; L.turnStart = Date.now(); } // 明棋（五子棋、黑白棋）：同一台手机对下，不用交接
     if (L.stage === 'handoff') {
+      const hk = st.phaseId + '-' + L.seatIdx; if (NMC.sound && L.handed !== hk) { L.handed = hk; NMC.sound.drop(/^请把手机交给/); NMC.sound.talk(NMC.HOWTO.handLine(s), 'add'); }
       return fitShow({ mid: [h('div', { style: 'text-align:center;padding-top:40px' },
         h('div', { class: 'dim', text: ph.label }),
         h('div', { class: 'big', style: 'margin:20px 0', text: (s + 1) + '号' }),
         h('div', { style: 'font-size:20px', text: '请把手机交给 ' + L.names[s] }),
         h('div', { class: 'dim', style: 'margin:12px 0 30px', text: '其他人请闭眼或转开视线。' }),
-        h('button', { class: 'pri', text: '我是 ' + (s + 1) + '号 ' + L.names[s] + '，开始', onclick: () => { L.stage = 'turn'; L.turnStart = Date.now(); localRender(); } }))] });
+        h('button', { class: 'pri', text: '我是 ' + (s + 1) + '号 ' + L.names[s] + '，开始', onclick: () => { if (NMC.sound) NMC.sound.drop(/^请把手机交给/); L.stage = 'turn'; L.turnStart = Date.now(); localRender(); } }))] });
     }
     const vs = g.view(st, s);
     const soloTurn = L.lap.length === 1 && vs.canAct && !vs.locked; // 单人回合：做完操作就自动往下走，不显示“完成”以免误触跳过
@@ -1210,6 +1212,7 @@
     const send = isHost ? (ids => hostDoAct(H.solo ? H.me : 0, ids)) : (ids => C.conn && C.conn.send({ t: 'act', ids }));
     chatSync(d, isHost ? ((text, to, act) => chatPost(H.solo ? H.me : 0, text, to, NMC.bots.cleanAct(act))) : ((text, to, act) => C.conn && C.conn.send({ t: 'chat', text, to, act })));
     if (d.over) {
+      if (NMC.sound) NMC.sound.hook(d); // 最后几步和谁赢了，也要念出来
       if (!isHost) recordMatch(d.gameId, d.names, d.result, d.matchId);
       return resultScreen(d.gameId, d.names, d.result, isHost
         ? [h('button', { class: 'pri', text: d.gameId === 'letter' ? '再赛一场（印记清零）' : '再来一局', onclick: hostStartGame }), h('button', { text: H.solo ? '退出测试' : '解散房间', onclick: hostClose })]

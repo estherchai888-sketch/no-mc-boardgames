@@ -277,7 +277,7 @@
       } })));
       let heard = false; const go = () => { heard = true; big.textContent = '🔊 再听一遍'; tip.textContent = '星光念的是几号？'; play(); };
       const big = h('button', { class: 'pri', style: 'width:100%;font-size:20px;padding:16px', text: '🔊 点这里听星光说话', onclick: go });
-      setTimeout(() => { if (cur.root && cur.root.contains(big)) needSound(p, go); }, 60);
+      setTimeout(() => { if (cur.root && cur.root.contains(big) && !needSound(p, go)) NMC.sound.talk(NMC.HOWTO.say('ear'), 'add'); }, 60);
       return { nodes: [h('div', { class: 'ask' }, h('span', { class: 'w', text: '先试试声音' }), h('div', { class: 'dim', text: '我是星光，这个游戏全靠听我念词。先把手机音量调大吧' })), h('div', { class: 'midx' }, big, tip, nums, h('button', { style: 'width:100%;margin-top:16px', text: '🔇 听不到星光', onclick: () => { heard = true; tip.textContent = '星光念的是几号？'; volHelp(play); } }))] };
     });
   }
