@@ -177,42 +177,49 @@
   // 房间标题：两种玩法的游戏按人数显示玩法名
   const roomTitle = (g, n) => { const m = n >= g.min && modeOf(g.id, n); return m && m.id !== (g.base || g.id) ? guideMeta(m.id).title.replace(/（.*/, '') : g.name; };
 
-  // 滑动选人数：按住左右滑，滑块跟手，松手吸到最近的一格；也可以直接点数字或用键盘方向键
-  function countBar(stops, cur, onPick) {
-    let at = Math.max(0, stops.indexOf(cur)), drag = false;
-    const nums = stops.map(n => h('span', { text: n ? String(n) : '不限' })), knob = h('i');
+  // 滑动选人数：滑块跟手，松手带一点惯性，再吸到最近的一格；也可以直接点数字或用键盘方向键
+  // 滑块和牌面共用同一个连续位置 pos（第几格，可以是小数）：onPos 每帧收到它，onPick 只在最近的那一格变了才调用
+  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function countBar(stops, cur, onPos, onPick) {
+    const last = stops.length - 1, lim = x => Math.min(last, Math.max(0, x));
+    let at = Math.max(0, stops.indexOf(cur)), pos = at, goal = at, raf = 0, t0 = 0, drag = false, box = null, trail = [];
+    const nums = stops.map(n => h('span', { text: n ? String(n) : '不限' })), lab = h('em'), knob = h('i', null, lab);
     const track = h('div', { class: 'ctrack', role: 'slider', tabindex: '0', 'aria-label': '几个人玩', style: '--n:' + stops.length }, knob, nums);
-    const say = n => (n ? n + '人' : '不限人数');
-    function paint(pos) {
-      track.style.setProperty('--p', pos);
-      nums.forEach((e, i) => { e.className = i === at ? 'on' : ''; e.textContent = stops[i] ? stops[i] + (i === at ? '人' : '') : '不限'; });
-      track.setAttribute('aria-valuemin', 0); track.setAttribute('aria-valuemax', stops.length - 1); track.setAttribute('aria-valuenow', at); track.setAttribute('aria-valuetext', say(stops[at]));
+    const place = () => { knob.style.transform = 'translateX(' + pos * 100 + '%)'; };
+    function mark() {
+      nums.forEach((e, i) => { e.className = i === at ? 'on' : ''; });
+      lab.textContent = stops[at] ? stops[at] + '人' : '不限'; // 选中的字写在滑块上，跟着滑块一起走
+      track.setAttribute('aria-valuemin', 0); track.setAttribute('aria-valuemax', last); track.setAttribute('aria-valuenow', at); track.setAttribute('aria-valuetext', stops[at] ? stops[at] + '人' : '不限人数');
     }
-    function go(i, pos) { const ch = i !== at; at = i; paint(pos === undefined ? i : pos); if (ch) onPick(stops[i]); }
-    function move(e) {
-      const b = track.getBoundingClientRect(), pos = Math.min(stops.length - 1, Math.max(0, (e.clientX - b.left) / b.width * stops.length - 0.5));
-      go(Math.round(pos), pos);
+    function step(t) {
+      raf = 0;
+      const dt = Math.min(50, t0 ? t - t0 : 16); t0 = t;
+      pos += (goal - pos) * (calm() ? 1 : 1 - Math.exp(-dt / (drag ? 16 : 65))); // 拖动时紧跟手指，松手后缓缓停下
+      if (Math.abs(goal - pos) < .003) pos = goal;
+      const i = Math.round(pos), ch = i !== at; at = i;
+      place(); if (ch) { mark(); onPick(stops[i]); }
+      onPos(pos);
+      if (pos !== goal && track.isConnected) raf = requestAnimationFrame(step); else t0 = 0;
     }
-    const end = () => { if (!drag) return; drag = false; track.classList.remove('drag'); paint(at); };
-    track.addEventListener('pointerdown', e => { if (e.button) return; drag = true; try { track.setPointerCapture(e.pointerId); } catch (x) { /* 忽略 */ } move(e); });
-    track.addEventListener('pointermove', e => { if (!drag) return; track.classList.add('drag'); move(e); });
-    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => track.addEventListener(t, end));
-    track.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); go(Math.min(stops.length - 1, Math.max(0, at + d))); } });
-    paint(at);
-    return { el: h('div', { class: 'cbar' }, h('b', { text: '人数' }), track), set: n => { const i = stops.indexOf(n); if (i >= 0) { at = i; paint(i); } } };
-  }
-  // 换玩法时的翻面：先侧过去，换内容，再翻回来。滑得很快时只会画最后停下的那一种
-  function flip(el, dir, draw) {
-    el._draw = draw;
-    if (el._out) return;
-    if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return draw();
-    if (el._in) el._in.cancel();
-    const side = d => ({ transform: 'perspective(600px) translateX(' + d * 8 + 'px) rotateY(' + d * 85 + 'deg)', opacity: .4 }), flat = { transform: 'perspective(600px) translateX(0) rotateY(0)', opacity: 1 };
-    el._out = el.animate([flat, side(-dir)], { duration: 110, easing: 'ease-in', fill: 'forwards' });
-    el._out.onfinish = () => {
-      el._draw(); el._in = el.animate([side(dir), flat], { duration: 240, easing: 'cubic-bezier(.2,1.3,.4,1)' });
-      el._out.cancel(); el._out = null;
+    const to = x => { goal = lim(x); if (!raf) raf = requestAnimationFrame(step); };
+    const under = e => lim((e.clientX - box.left) / box.width * stops.length - .5);
+    function move(e) { const x = under(e); trail.push([e.timeStamp, x]); trail = trail.filter(p => e.timeStamp - p[0] < 90); to(x); }
+    const end = e => {
+      if (!drag) return; drag = false; track.classList.remove('drag');
+      const a = trail[0], b = trail[trail.length - 1], dt = b[0] - a[0], v = dt > 15 && e.timeStamp - b[0] < 60 ? (b[1] - a[1]) / dt : 0;
+      to(Math.round(lim(goal + v * 110)));
     };
+    track.addEventListener('pointerdown', e => { if (e.button) return; drag = true; box = track.getBoundingClientRect(); trail = []; try { track.setPointerCapture(e.pointerId); } catch (x) { /* 忽略 */ } track.classList.add('drag'); move(e); });
+    track.addEventListener('pointermove', e => { if (drag) move(e); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => track.addEventListener(t, end));
+    track.addEventListener('keydown', e => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d) { e.preventDefault(); to(Math.round(goal) + d); } });
+    place(); mark();
+    return { el: h('div', { class: 'cbar' }, h('b', { text: '人数' }), track), set: n => { const i = stops.indexOf(n); if (i >= 0) { at = pos = goal = i; place(); mark(); onPos(pos); } } };
+  }
+  // 牌面跟着滑块翻：a、b 是相邻两格的样子，f 是走到两格之间的哪里（0~1）。走到一半时牌正好侧对着你，这时换内容
+  function turn(els, f, two) {
+    const d = !two || calm() ? 0 : f < .5 ? -f * 180 : (1 - f) * 180;
+    els.forEach(e => { if (e._deg !== d) { e._deg = d; e.style.transform = d ? 'perspective(600px) rotateY(' + d.toFixed(1) + 'deg)' : ''; } });
   }
   let homeN = 0; // 首页选的人数，0 是不限。玩完一局回到首页还在，重新打开网页归零
 
@@ -272,11 +279,8 @@
     let tab = Math.min(LS.get('nmc_tab', 0), cats.length - 1);
     const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
     const cards = {};
-    const maxN = Math.max(...allIds.map(id => entryGame(id).max)), bar = countBar([0].concat(Array.from({ length: maxN - 1 }, (_, i) => i + 2)), homeN, setN);
-    function setN(n) {
-      const dir = n >= homeN ? 1 : -1; homeN = n;
-      allIds.forEach(id => cards[id](n, dir));
-    }
+    const maxN = Math.max(...allIds.map(id => entryGame(id).max)), STOPS = [0].concat(Array.from({ length: maxN - 1 }, (_, i) => i + 2));
+    const bar = countBar(STOPS, homeN, pos => allIds.forEach(id => cards[id](pos)), n => { homeN = n; });
     const tabBtns = cats.map((c, i) => h('button', { class: 'htab' + (i === tab ? ' on' : ''), text: c[0], onclick: () => setTab(i) }));
     const grids = cats.map((c, i) => h('div', { class: 'tarots n' + c[1].length, style: i === tab ? '' : 'display:none' }, c[1].map(id => tarot(id, !!PARTY[id], allIds.indexOf(id)))));
     function setTab(i) { tab = i; LS.set('nmc_tab', i); tabBtns.forEach((b, k) => b.classList.toggle('on', k === i)); grids.forEach((g, k) => { g.style.display = k === i ? '' : 'none'; if (k === i) { g.classList.remove('tabin'); void g.offsetWidth; g.classList.add('tabin'); } }); }
@@ -297,24 +301,22 @@
     function tarot(id, party, k) {
       const fr = h('div', { class: 'tfr' }), el = h('div', { class: 'gcard tarot', 'data-id': id, onclick: () => detail(id, party, k) }, fr);
       const tint = M => el.style.setProperty('--tc', (NMC.ARTBG && NMC.ARTBG[M.icon]) || '#3a4a7a');
-      let shown = null;
-      function face(M) {
-        tint(M);
-        fr.replaceChildren(h('div', { class: 'troman', text: ROMAN[k] }),
+      // 每一格人数对应的牌面先算好、画好，滑动时只换现成的，不现画
+      const made = {}, faces = STOPS.map(n => {
+        const M = modeMeta(id, n), key = M.name + M.range + M.note;
+        return made[key + M.ok] || (made[key + M.ok] = { M, key, nodes: [h('div', { class: 'troman', text: ROMAN[k] }),
           h('div', { class: 'tart' }, NMC.art(M.icon, 46)),
           h('div', { class: 'tname' }, h('h3', { text: M.name })),
-          h('div', { class: 'ttags' }, h('span', { text: M.range }), party ? h('span', { class: 'q', text: '安静' }) : h('span', { text: M.note })));
-      }
-      function setCount(n, dir) {
-        const M = modeMeta(id, n), key = M.name + M.range + M.note, was = shown;
-        el.classList.toggle('off', !M.ok);
-        if (key === was) return;
-        shown = key;
-        // 只有真的换了玩法、而且这张牌正在屏幕上，才翻面；其余直接换字
-        if (dir && modeOf(id) && M.ok && el.offsetParent) flip(fr, dir, () => face(M)); else { fr._draw = () => face(M); face(M); }
+          h('div', { class: 'ttags' }, h('span', { text: M.range }), party ? h('span', { class: 'q', text: '安静' }) : h('span', { text: M.note }))] });
+      });
+      let shown = null;
+      function setCount(pos) {
+        const i = Math.floor(pos), f = pos - i, a = faces[i], b = faces[i + 1] || a, F = f < .5 ? a : b;
+        if (F !== shown) { shown = F; tint(F.M); el.classList.toggle('off', !F.M.ok); fr.replaceChildren(...F.nodes); }
+        turn([fr], f, a.key !== b.key && a.M.ok && b.M.ok); // 只有玩法真的不同才翻面
       }
       cards[id] = setCount;
-      setCount(homeN, 0);
+      setCount(STOPS.indexOf(homeN));
       return el;
     }
     function detail(id, party, k) {
@@ -327,17 +329,18 @@
       const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
       const art = h('div', { class: 'gdart' }), title = h('h2'), tags = h('div', { class: 'row tags', style: 'justify-content:center' }), desc = h('div', { class: 'gddesc' });
       const din = h('div', { class: 'gdin' });
+      let faced = '';
       function face() {
-        const M = modeMeta(id, n);
+        const M = modeMeta(id, n), key = M.name + M.range; if (key === faced) return; faced = key;
         din.style.setProperty('--tc', (NMC.ARTBG && NMC.ARTBG[M.icon]) || '#3a4a7a');
         art.replaceChildren(NMC.art(M.icon, 84)); title.textContent = M.name + '（' + M.range + '）';
         tags.replaceChildren(...M.tags.map(t => h('span', { class: 'tag', text: t }))); desc.textContent = M.desc;
       }
-      const pickN = modeOf(id) ? countBar(Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i), n || modeOf(id).from, v => {
-        const from = modeOf(id, n), to = modeOf(id, v), dir = v >= (n || from.from) ? 1 : -1;
-        n = v; setN(v); bar.set(v);
-        if (from.to !== to.to) [art, title, tags, desc].forEach(e => flip(e, dir, face)); else face();
-      }) : null;
+      const LIST = Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i);
+      const pickN = modeOf(id) ? countBar(LIST, n || modeOf(id).from, pos => {
+        const i = Math.floor(pos), a = LIST[i], b = LIST[i + 1] || a;
+        turn([art, title, tags, desc], pos - i, modeOf(id, a).to !== modeOf(id, b).to);
+      }, v => { n = v; bar.set(v); face(); }) : null;
       const go = (fn, gid, name) => () => { if (name && !needName()) return; dr.remove(); fn(gid, n || undefined); };
       const dr = h('div', { class: 'gdrawer', onclick: e => { if (e.target === dr) close(); } }, din);
       din.append(...[
