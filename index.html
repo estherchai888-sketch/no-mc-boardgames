@@ -210,9 +210,17 @@
   @keyframes dealin { from { opacity:0; transform:translateX(30px) rotate(6deg) scale(.9,1.06); } to { opacity:1; transform:none; } }
   .htabs { display:flex; gap:5px; padding:2px 0 6px; } .htab { flex:1; padding:6px 0; font-size:13px; border-radius:20px; background:#141a36; border-color:rgba(217,180,90,.35); color:#cfc5a5; white-space:nowrap; }
   .htab.on { background:linear-gradient(180deg,#e2c06a,#b48a2c); color:#2a0d16; font-weight:900; border-color:#f3dc95; }
+  /* 滑动选人数 */
+  .cbar { display:flex; align-items:center; gap:8px; width:100%; padding:0 0 4px; font-size:12px; color:#cfc5a5; } .cbar > b { flex:none; }
+  .ctrack { position:relative; flex:1; min-width:0; display:flex; height:32px; border-radius:16px; background:#0d1230; box-shadow:inset 0 0 0 1px rgba(217,180,90,.4), inset 0 2px 6px rgba(0,0,0,.5); touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  .ctrack > span { position:relative; flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; white-space:nowrap; font-size:13px; transition:color .15s; pointer-events:none; } .ctrack > span.on { color:#2a0d16; font-weight:900; }
+  .ctrack > i { position:absolute; top:2px; bottom:2px; left:0; width:calc(100% / var(--n)); transform:translateX(calc(var(--p) * 100%)); transition:transform .28s cubic-bezier(.25,1.4,.5,1); pointer-events:none; }
+  .ctrack > i::before { content:''; position:absolute; inset:0 -2px; border-radius:14px; background:linear-gradient(180deg,#f0d283,#b48a2c); box-shadow:0 1px 6px rgba(0,0,0,.6), 0 0 10px rgba(255,220,140,.35); }
+  .ctrack.drag { cursor:grabbing; } .ctrack.drag > i { transition:none; } .ctrack:focus-visible { outline:2px solid #f3dc95; outline-offset:2px; }
+  .tarot { transition:transform .15s, opacity .25s, filter .25s; } .tarot.off { opacity:.35; filter:grayscale(.8); }
   .tarot { position:relative; border-radius:12px; padding:4px; cursor:pointer; min-height:0;
     background:linear-gradient(160deg, color-mix(in srgb, var(--tc) 70%, #000), color-mix(in srgb, var(--tc) 35%, #07091a));
-    box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,236,180,.35); transition:transform .15s; }
+    box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,236,180,.35); }
   .tarot:active { transform:scale(.96); }
   .tfr { position:relative; height:100%; border:1.5px solid #d9b45a; border-radius:9px; outline:1px solid rgba(217,180,90,.45); outline-offset:-5px; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:6px 4px 5px; overflow:hidden;
     background:radial-gradient(circle at 50% 42%, rgba(255,240,200,.18), transparent 60%), repeating-linear-gradient(45deg, rgba(255,255,255,.03) 0 2px, transparent 2px 7px); }
@@ -264,9 +272,9 @@
   /* 手机横屏的首页：标题和昵称栏并成一行，6张牌排一排；详情改成左图右按钮 */
   @media (orientation:landscape) and (max-height:520px) and (min-width:560px) {
     #app:has(.homex) { max-width:980px; }
-    .homex { max-width:none; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); column-gap:14px; }
+    .homex { max-width:none; display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto auto auto minmax(0,1fr); column-gap:14px; }
     .homex > .hbar { padding:6px 0 4px; } .homex > .hhead { gap:10px; padding:6px 0 4px; } .homex .hsub { display:none; }
-    .homex > .htabs, .homex > .hresume, .homex > .gmid { grid-column:1 / -1; } .homex > .gmid { grid-row:4; } .homex > .htabs { padding-bottom:4px; } .homex .htab { padding:3px 0; }
+    .homex > .htabs, .homex > .cbar, .homex > .hresume, .homex > .gmid { grid-column:1 / -1; } .homex > .gmid { grid-row:5; } .homex .ctrack { height:26px; } .homex > .htabs { padding-bottom:4px; } .homex .htab { padding:3px 0; }
     .homex .tarots { grid-template-columns:repeat(6,minmax(0,1fr)); grid-template-rows:minmax(0,1fr); padding:2px 0 8px; }
     .homex .tart { padding:4px 0; }
     .gdin { width:min(92vw,680px); display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); grid-template-rows:auto auto auto minmax(0,1fr); column-gap:18px; row-gap:4px; padding-top:12px; justify-items:center; }
@@ -496,7 +504,7 @@
 <script src="js/bots_land.js?v=20261224bf"></script>
 <script src="js/guide.js?v=20261224xg"></script>
 <script src="js/howto.js?v=20261224xg"></script>
-<script src="js/app.js?v=20261224xg"></script>
+<script src="js/app.js?v=20261226n"></script>
 <script src="js/fulltext.js?v=20261221f"></script>
 <script src="js/letterui.js?v=20261224a"></script>
 <script src="js/lockdownui.js?v=20261220v"></script>
