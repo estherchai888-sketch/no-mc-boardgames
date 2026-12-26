@@ -196,6 +196,9 @@
   .ctrack em.lo::before, .ctrack em.hi::after { opacity:.2; }
   .ctrack.drag { cursor:grabbing; } .ctrack.drag em { transform:scale(1.12); } .ctrack:focus-visible em { outline:2px solid #fff; outline-offset:2px; }
   .cbar.hint em { animation:cnudge 1.5s ease-in-out 1s 2; } @keyframes cnudge { 0%, 60%, 100% { transform:none; } 25% { transform:translateX(16px); } 45% { transform:translateX(-3px); } }
+  .homex { isolation:isolate; } .hback, .hback div { position:fixed; inset:0; pointer-events:none; } .hback { z-index:-1; }
+  .hback div { background:linear-gradient(180deg, var(--hc) 0%, color-mix(in srgb, var(--hc) 72%, #070a1c) 45%, color-mix(in srgb, var(--hc) 38%, #070a1c) 100%); will-change:opacity; }
+  .homex .cbar, .homex .hsub { color:#f4ecd6; } .homex .chead b { color:#ffe9ad; } .homex .htab:not(.on) { background:rgba(8,12,34,.62); color:#efe6c8; }
   .tarot.off { opacity:.35; filter:grayscale(.8); }
   @media (max-height:540px) { .homex .chead { display:none; } }
   @media (orientation:landscape) and (max-height:520px) { .chead { display:none; } .homex .cbar { padding-bottom:2px; } }
@@ -205,13 +208,13 @@
   function countBar(stops, cur, onPos, onPick, note) {
     const last = stops.length - 1, lim = x => Math.min(last, Math.max(0, x));
     let at = Math.max(0, stops.indexOf(cur)), pos = at, goal = at, raf = 0, t0 = 0, drag = false, box = null, trail = [];
-    const nums = stops.map(n => h('span', { text: n ? String(n) : '不限' })), lab = h('em'), knob = h('i', null, lab), fill = h('div', { class: 'cfill' }), tip = h('span');
+    const nums = stops.map(n => h('span', { text: String(n) })), lab = h('em'), knob = h('i', null, lab), fill = h('div', { class: 'cfill' }), tip = h('span');
     const track = h('div', { class: 'ctrack', role: 'slider', tabindex: '0', 'aria-label': '几个人玩', style: '--n:' + stops.length }, fill, nums, knob);
     const place = () => { knob.style.transform = 'translateX(' + pos * 100 + '%)'; fill.style.transform = 'scaleX(' + (pos + .5) / stops.length + ')'; };
     function mark() {
       nums.forEach((e, i) => { e.className = i === at ? 'on' : ''; });
-      lab.textContent = stops[at] ? stops[at] + '人' : '不限'; lab.className = at === 0 ? 'lo' : at === last ? 'hi' : ''; tip.textContent = (note && note(stops[at])) || '左右滑动'; // 选中的字写在滑块上，跟着滑块一起走
-      track.setAttribute('aria-valuemin', 0); track.setAttribute('aria-valuemax', last); track.setAttribute('aria-valuenow', at); track.setAttribute('aria-valuetext', stops[at] ? stops[at] + '人' : '不限人数');
+      lab.textContent = stops[at] + '人'; lab.className = at === 0 ? 'lo' : at === last ? 'hi' : ''; tip.textContent = (note && note(stops[at])) || '左右滑动'; // 选中的字写在滑块上，跟着滑块一起走
+      track.setAttribute('aria-valuemin', 0); track.setAttribute('aria-valuemax', last); track.setAttribute('aria-valuenow', at); track.setAttribute('aria-valuetext', stops[at] + '人');
     }
     function step(t) {
       raf = 0;
@@ -219,7 +222,7 @@
       pos += (goal - pos) * (calm() ? 1 : 1 - Math.exp(-dt / (drag ? 16 : 65))); // 拖动时紧跟手指，松手后缓缓停下
       if (Math.abs(goal - pos) < .003) pos = goal;
       const i = Math.round(pos), ch = i !== at; at = i;
-      place(); if (ch) { mark(); onPick(stops[i]); }
+      place(); if (ch) { onPick(stops[i]); mark(); }
       onPos(pos);
       if (pos !== goal && track.isConnected) raf = requestAnimationFrame(step); else t0 = 0;
     }
@@ -244,7 +247,16 @@
     const d = !two || calm() ? 0 : f < .5 ? -f * 180 : (1 - f) * 180;
     els.forEach(e => { if (e._deg !== d) { e._deg = d; e.style.transform = d ? 'perspective(600px) rotateY(' + d.toFixed(1) + 'deg)' : ''; } });
   }
-  let homeN = 0; // 首页选的人数，0 是不限。玩完一局回到首页还在，重新打开网页归零
+  const FIRST_N = 3; // 第一次来默认几个人；滑过以后记住上次选的（localStorage 的 nmc_homen）
+  let homeN = LS.get('nmc_homen', 0);
+  // 首页背景色随人数升温：2 人是安静的深夜蓝，人越多越暖、越亮，到 12 人是热闹的篝火橙。
+  // 按色相环一格一格走（蓝 → 紫 → 酒红 → 橙），都压在暗调上，和牌面的星夜蓝、金边、小剧场的红幕布同一套。从 2 人开始往后排
+  const TINTS = ['#014271', '#1c3b88', '#3b3589', '#503084', '#622b7a', '#71276c', '#7d255a', '#862447', '#8c2730', '#8e2f12', '#844002'];
+  // 两层颜色叠着，滑到两格之间就调上面那层的透明度：颜色跟着手指连续变，手机也不用每帧重画整页
+  function tintBack(stops) {
+    const lay = [h('div'), h('div')], on = [-1, -1], paint = (k, i) => { if (on[k] !== i) { on[k] = i; lay[k].style.setProperty('--hc', TINTS[Math.min(TINTS.length, stops[i] - 1) - 1]); } };
+    return { el: h('div', { class: 'hback' }, lay), to: pos => { const i = Math.floor(pos); paint(0, i); paint(1, Math.min(stops.length - 1, i + 1)); lay[1].style.opacity = (pos - i).toFixed(3); } };
+  }
 
   function guideNodes(id0) {
     const M = guideMeta(id0), G = M.G;
@@ -327,12 +339,14 @@
     let tab = Math.min(LS.get('nmc_tab', 0), cats.length - 1);
     const allIds = [...new Set([].concat(...cats.map(c => c[1])))];
     const cards = {};
-    const maxN = Math.max(...allIds.map(id => entryGame(id).max)), STOPS = [0].concat(Array.from({ length: maxN - 1 }, (_, i) => i + 2));
-    const bar = countBar(STOPS, homeN, pos => allIds.forEach(id => cards[id](pos)), n => { homeN = n; }, n => { // 这一类没有合适的，就指一条路
+    const maxN = Math.max(...allIds.map(id => entryGame(id).max)), STOPS = Array.from({ length: maxN - 1 }, (_, i) => i + 2), back = tintBack(STOPS);
+    let fresh = !STOPS.includes(homeN); if (fresh) homeN = FIRST_N; // fresh：还没自己选过人数
+    const bar = countBar(STOPS, homeN, pos => { back.to(pos); allIds.forEach(id => cards[id](pos)); }, n => { homeN = n; fresh = false; LS.set('nmc_homen', n); }, n => { // 这一类没有合适的，就指一条路
       const can = c => c[1].some(id => modeMeta(id, n).ok), other = cats.find(can);
-      return !n ? '' : can(cats[tab]) ? '亮着的牌 ' + n + ' 人都能玩' : other ? n + ' 人看看「' + other[0] + '」' : '';
+      return fresh ? '左右滑动选人数' : can(cats[tab]) ? '亮着的牌 ' + n + ' 人都能玩' : other ? n + ' 人看看「' + other[0] + '」' : '';
     });
-    if (!homeN) bar.el.classList.add('hint'); // 还没选过人数：滑块自己轻轻晃两下，告诉人可以滑
+    back.to(STOPS.indexOf(homeN));
+    if (fresh) bar.el.classList.add('hint'); // 还没选过人数：滑块自己轻轻晃两下，告诉人可以滑
     const tabBtns = cats.map((c, i) => h('button', { class: 'htab' + (i === tab ? ' on' : ''), text: c[0], onclick: () => setTab(i) }));
     const grids = cats.map((c, i) => h('div', { class: 'tarots n' + c[1].length, style: i === tab ? '' : 'display:none' }, c[1].map(id => tarot(id, !!PARTY[id], allIds.indexOf(id)))));
     function setTab(i) { tab = i; LS.set('nmc_tab', i); bar.mark(); tabBtns.forEach((b, k) => b.classList.toggle('on', k === i)); grids.forEach((g, k) => { g.style.display = k === i ? '' : 'none'; if (k === i) { g.classList.remove('tabin'); void g.offsetWidth; g.classList.add('tabin'); } }); }
@@ -343,7 +357,7 @@
     } });
     const join = () => { if (!needName()) return; const c = codeIn.value.trim().toUpperCase(); if (c.length !== 4) return toast('房间码是4位'); clientJoin(c); };
     fitShow({
-      top: [h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '主持人星光在等你开局')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, h('button', { class: 'qbtn', text: '❓ 指南', onclick: () => NMC.howto.list(cats) }), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
+      top: [back.el, h('div', { class: 'hhead' }, h('div', null, h('div', { class: 'htl', text: '星夜桌游馆' }), h('div', { class: 'dim hsub' }, h('span', { class: 'en', text: 'STARLIT TABLE · ' }), '主持人星光在等你开局')), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, h('button', { class: 'qbtn', text: '❓ 指南', onclick: () => NMC.howto.list(cats) }), h('button', { class: 'qbtn', text: '🏆 战绩', onclick: historyPage }))),
         h('div', { class: 'hbar' }, avaBtn, nameIn, codeIn, h('button', { class: 'pri', text: '加入', onclick: join })),
         h('div', { class: 'htabs' }, tabBtns), bar.el,
         saved && Date.now() - saved.savedAt < 3 * 3600e3 ? h('div', { class: 'hresume' }, h('span', { text: '房间 ' + saved.code + ' 可以恢复' }), h('button', { class: 'qbtn', text: '恢复', onclick: () => hostResume(saved) }), h('button', { class: 'qbtn', text: '丢弃', onclick: () => { LS.set('nmc_hostroom', null); home(); } })) : null],
@@ -376,8 +390,8 @@
       document.querySelectorAll('.tarot.picked').forEach(e => e.classList.remove('picked'));
       const card = [...document.querySelectorAll('.tarot[data-id="' + id + '"]')].find(x => x.offsetParent); if (card) card.classList.add('picked');
       const q = NMC.games['q_' + id], g = q || NMC.games[id];
-      // 人数：首页选过就用它（超出这款游戏的范围时取最近的）；没选过先显示默认玩法
-      let n = homeN ? Math.min(g.max, Math.max(g.min, homeN)) : 0;
+      // 人数用首页选的，超出这款游戏的范围时取最近的
+      let n = Math.min(g.max, Math.max(g.min, homeN));
       const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
       const art = h('div', { class: 'gdart', title: '看开场小剧场', onclick: () => NMC.intro && NMC.intro.play(modeMeta(id, n).id) }), title = h('h2'), tags = h('div', { class: 'row tags', style: 'justify-content:center' }), desc = h('div', { class: 'gddesc' });
       const din = h('div', { class: 'gdin' });
