@@ -297,6 +297,10 @@
   const avatar = (s, num) => h('span', { class: 'ava', style: 'background:' + SEATC[s % 6], text: String(num || s + 1) });
 
   // ---------- 全局状态 ----------
+  // 开局先演小剧场（js/intro.js）；同一款游戏接着再来一局就快放
+  let staged = null;
+  function showtime(gameId, n) { const m = modeOf(gameId, n), id = m ? m.id : gameId; if (NMC.intro) NMC.intro.play(id, { fast: staged === id }); staged = id; }
+  const lead = first => (first && NMC.intro ? NMC.intro.END * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
   // ---------- 发现新版本就换上 ----------
@@ -389,13 +393,13 @@
       // 人数用首页选的，超出这款游戏的范围时取最近的
       let n = Math.min(g.max, Math.max(g.min, homeN));
       const close = () => { dr.classList.remove('open'); if (card) { card.classList.remove('picked'); card.classList.add('unpick'); setTimeout(() => card.classList.remove('unpick'), 500); } setTimeout(() => dr.remove(), 250); };
-      const art = h('div', { class: 'gdart' }), title = h('h2'), tags = h('div', { class: 'row tags', style: 'justify-content:center' }), desc = h('div', { class: 'gddesc' });
+      const art = h('div', { class: 'gdart', title: '看开场小剧场', onclick: () => NMC.intro && NMC.intro.play(modeMeta(id, n).id) }), title = h('h2'), tags = h('div', { class: 'row tags', style: 'justify-content:center' }), desc = h('div', { class: 'gddesc' });
       const din = h('div', { class: 'gdin' });
       let faced = '';
       function face() {
         const M = modeMeta(id, n), key = M.name + M.range; if (key === faced) return; faced = key;
         din.style.setProperty('--tc', (NMC.ARTBG && NMC.ARTBG[M.icon]) || '#3a4a7a');
-        art.replaceChildren(NMC.art(M.icon, 84)); title.textContent = M.name + '（' + M.range + '）';
+        art.replaceChildren(NMC.art(M.icon, 84), h('i', { class: 'gdplay', text: '▶ 看开场' })); title.textContent = M.name + '（' + M.range + '）';
         tags.replaceChildren(...M.tags.map(t => h('span', { class: 'tag', text: t }))); desc.textContent = M.desc;
       }
       const LIST = Array.from({ length: g.max - g.min + 1 }, (_, i) => g.min + i);
@@ -679,7 +683,7 @@
     S.mode = 'local'; keepAwake();
     NMC.howto.live();
     clearInterval(localLoop); localLoop = setInterval(localTick, 300);
-    localRender();
+    localRender(); showtime(gameId, names.length);
   }
   function localEnterPhaseIfNew() {
     const st = L.st;
@@ -687,7 +691,7 @@
       L.phaseId = st.phaseId; L.seatIdx = 0; L.stage = 'handoff';
       L.lap = st.phase.lapSeats ? st.phase.lapSeats.slice() : [...Array(st.n).keys()];
       L.hold = L.lap.length > 1 ? PASS_MIN_SEC : 0; // 只有多人轮流保密时才强制等时
-      L.deadline = st.phase.kind === 'public' && st.phase.seconds ? Date.now() + st.phase.seconds * 1000 : Infinity;
+      L.deadline = st.phase.kind === 'public' && st.phase.seconds ? Date.now() + st.phase.seconds * 1000 + lead(st.phaseId === 1) : Infinity;
     }
   }
   function localTick() {
@@ -872,16 +876,16 @@
   }
   function hostTick() {
     if (!H || !H.st || H.st.over) return;
-    if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 : Infinity; H.ver++; }
+    if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 + lead(H.phaseId === 1) : Infinity; H.ver++; }
     if (Date.now() >= H.deadline || NMC.shouldEnd(H.g, H.st)) { H.g.endPhase(H.st); H.ver++; }
     hostJob();
-    if (H.solo || H.seats.some(x => x.bot)) runBots();
+    if ((H.solo || H.seats.some(x => x.bot)) && !(NMC.intro && NMC.intro.on)) runBots(); // 演出时机器人先等着
     if (H.ver !== H.sentVer) hostRefresh();
   }
   function hostRefresh(lobbyChanged) {
     if (!H) return;
     if (!H.st) { hostLobby(); return; }
-    if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 : Infinity; }
+    if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 + lead(H.phaseId === 1) : Infinity; }
     hostBroadcast(lobbyChanged);
   }
   // 聊天记录整局保留：本机直接给全部；发给别的手机只发对方还没收到的（重连时重发全部）
@@ -943,7 +947,7 @@
     H.st = H.g.setup(names, { usedWords: LS.get('nmc_used', []), goal: H.opts && H.opts.goal });
     H.matchId = rid(10); H.phaseId = -1; H.ver++;
     H.chat = []; H.chatSeq = 0; H.minds = []; H.bw = null;
-    NMC.howto.live(); keepAwake(); hostRefresh();
+    NMC.howto.live(); keepAwake(); hostRefresh(); showtime(H.g.id, names.length);
   }
   function hostClose() {
     H.seats.forEach(x => { if (x.conn) try { x.conn.send({ t: 'full', msg: '房主已解散房间' }); } catch (e) { /* 忽略 */ } });
@@ -1077,7 +1081,10 @@
       NMC.howto.game(g.id);
       return;
     }
-    if (d.t === 'view') { C.last = d; renderPack(d, false); NMC.howto.live(); return; }
+    if (d.t === 'view') {
+      const fresh = d.matchId !== C.match && d.phase.phaseId === 1 && !d.over; C.match = d.matchId; // 中途进来、掉线回来不演
+      C.last = d; renderPack(d, false); NMC.howto.live(); if (fresh) showtime(d.gameId, d.names.length); return;
+    }
     if (d.t === 'ink') { // 画家的新笔画：接到手里这份画上（顺序有保证；换了阶段的旧笔画不要）
       const lx = C.last && C.last.view && C.last.view.lx;
       if (lx && lx.ink && lx.pid === d.pid && NMC.Ink.apply(lx.ink, d.op)) NMC.drawui.onInk(lx.ink);
