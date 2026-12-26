@@ -199,12 +199,12 @@
       dock = h('div', { class: 'ldock' + (myTurn ? ' myturn' : '') + (grid ? ' slim' : '') }, privLine, h('div', { class: 'lhand' }, cards), h('div', { class: 'lprompt' }, rt(prompt)), grid, action);
     }
 
-    const bar = h('div', { class: 'lbar' },
+    const bar = h('div', { class: 'lbar' }, U.exitBtn(),
       h('b', { text: '第' + lx.round + '局' }), h('span', { class: 'dim', text: '目标 💌' + lx.goal }),
       h('span', { class: 'timer', id: 'timer' }),
       h('button', { class: 'qbtn', text: '📊', title: '算牌条与战报', onclick: () => drawer(lx, p.log) }),
       NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
-      h('button', { class: 'qbtn', text: '📖 规则', onclick: manual }));
+      h('button', { class: 'qbtn', text: '📖', title: '规则', onclick: manual }));
 
     show(h('div', { class: 'lx' }, bar, top, table, meRow, dock));
     document.body.classList.add('fullgame');

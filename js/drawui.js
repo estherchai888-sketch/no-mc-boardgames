@@ -18,7 +18,7 @@
   .dx .wp.cur { border-color:#ffd166; background:rgba(255,209,102,.16); } .dx .wp.ok { background:rgba(76,195,138,.28); } .dx .wp.off { opacity:.45; } .dx .wp i { font-style:normal; font-weight:800; color:#ffd166; } .dx .wp .dot { width:10px; height:10px; border-radius:50%; }
   .dx .ask { flex:none; text-align:center; padding:4px 52px 6px; font-size:15px; line-height:1.35; } .dx .ask .w { font-size:24px; font-weight:900; color:#ffd166; letter-spacing:2px; } .dx .ask .dim { font-size:12px; }
   .dx .slots { display:inline-flex; gap:5px; vertical-align:middle; margin:0 6px; } .dx .slots span { min-width:26px; height:30px; line-height:28px; border-bottom:3px solid #ffd166; font-size:20px; font-weight:900; text-align:center; }
-  .dx .stage { flex:1 1 0; min-height:90px; display:flex; align-items:center; justify-content:center; padding:0 10px; overflow:hidden; position:relative; }
+  .dx .pstage { flex:1 1 0; min-height:90px; display:flex; align-items:center; justify-content:center; padding:0 10px; overflow:hidden; position:relative; }
   .dx .paper { position:relative; background:#fffdf6; border-radius:10px; box-shadow:0 4px 16px rgba(0,0,0,.5), inset 0 0 0 1px rgba(0,0,0,.12); overflow:hidden; } .dx .paper canvas { display:block; width:100%; height:100%; }
   .dx .paper.pen canvas { touch-action:none; cursor:crosshair; }
   .dx .mi::before { content:''; position:absolute; inset:0; pointer-events:none; border:3px solid #d9534f; border-radius:10px;
@@ -126,7 +126,7 @@
   // 正方形画纸：在剩余空间里取最大的正方形
   const ro = window.ResizeObserver ? new ResizeObserver(es => es.forEach(e => fitStage(e.target))) : null;
   function fitStage(st) { const p = st.firstElementChild; if (!p) return; const d = Math.floor(Math.min(st.clientWidth - 20, st.clientHeight - 4)); if (d > 0) p.style.width = p.style.height = d + 'px'; }
-  function stage(el) { const s = h('div', { class: 'stage' }, el); if (ro) ro.observe(s); requestAnimationFrame(() => fitStage(s)); return s; }
+  function stage(el) { const s = h('div', { class: 'pstage' }, el); if (ro) ro.observe(s); requestAnimationFrame(() => fitStage(s)); return s; }
 
   // ---------- 公共外壳：key 不变就只更新，不重建 ----------
   const cur = { key: null, root: null, upd: null, pad: null, p: null };
@@ -146,7 +146,7 @@
       cur.key = key; cur.pad = null; cur.p = p;
       const who = h('div', { class: 'who' }), sub = h('span', { class: 'sub' });
       const b = build();
-      cur.root = h('div', { class: 'dx' }, h('div', { class: 'sbar' }, h('b', { text: NAME[p.gameId] }), sub, h('span', { class: 'timer', id: 'timer' }), NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
+      cur.root = h('div', { class: 'dx' }, h('div', { class: 'sbar' }, U.exitBtn(), h('b', { text: NAME[p.gameId] }), sub, h('span', { class: 'timer', id: 'timer' }), NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
         h('button', { class: 'qbtn', text: '📜', onclick: () => logOverlay(cur.p.log) }), h('button', { class: 'qbtn', text: '📖', onclick: () => U.rulesOverlay(p.gameId) })), who, b.nodes);
       cur.upd = b.update; cur.sub = sub; cur.who = who;
       show(cur.root); document.body.classList.add('fullgame');

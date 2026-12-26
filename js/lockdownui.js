@@ -145,7 +145,7 @@
     }
 
     // 顶部
-    const bar = h('div', { class: 'ldbar' },
+    const bar = h('div', { class: 'ldbar' }, U.exitBtn(),
       h('b', { text: lx.round ? '第' + lx.round + '/' + lx.rounds + '轮' : '准备' }),
       h('span', { class: 'ph', text: p.phase.label.replace(/^第\d+轮 · /, '') }),
       h('span', { class: 'timer', id: 'timer' }),

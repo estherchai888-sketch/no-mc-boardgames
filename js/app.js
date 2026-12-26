@@ -304,6 +304,31 @@
   const lead = first => (first && NMC.intro ? NMC.intro.END * 1000 : 0); // 第一个限时阶段把演出时间补上，不占大家的思考时间
   const S = { mode: null, game: null, ui: { phaseId: -1, sel: [], privOpen: false, privTimer: null } };
 
+  // ---------- 中途退出 ----------
+  // 每个对局画面的顶栏最左边都放一个 exitBtn()；加新界面时别漏（test/exit.js 会查）
+  function exitBtn(cls = 'qbtn') { return h('button', { class: (cls + ' exitb').trim(), text: '退出', title: '中途退出这局', onclick: askExit }); }
+  function askExit() {
+    if (!S.mode) return;
+    document.querySelectorAll('.overlay').forEach(e => e.remove());
+    const solo = S.mode === 'host' && H.solo, away = S.mode === 'client';
+    const text = away ? '你的座位会交给机器人继续玩，其他人不受影响。这局结束前，用房间码 ' + C.code + ' 还能回来接着玩。'
+      : S.mode === 'host' && !solo ? '你是房主，牌局在你这台手机上运行。你退出后房间会解散，其他人也不能继续玩。' : '这局会直接结束，不记战绩。';
+    const go = () => (S.mode === 'client' ? clientLeave() : S.mode === 'host' ? hostClose() : S.mode === 'local' ? localQuit() : null);
+    const ov = h('div', { class: 'overlay exitov', onclick: e => { if (e.target === ov) ov.remove(); } }, h('div', { class: 'ovin' },
+      h('h2', { text: '要退出这局吗？' }), h('div', { class: 'card', text }),
+      h('div', { class: 'row' }, h('button', { class: 'pri', text: '继续玩', onclick: () => ov.remove() }), h('button', { class: 'exitgo', text: S.mode === 'host' && !solo ? '退出并解散房间' : '确定退出', onclick: go }))));
+    document.body.appendChild(ov);
+  }
+  // 离开对局：把挂在页面最外层的弹窗、浮层和正在念的话都收掉
+  function clearGame() {
+    document.querySelectorAll('.overlay, .ldzoomov, .solopill, .fpill, .lfx, .ldfx, .hto').forEach(e => e.remove());
+    document.documentElement.classList.remove('mxon', 'mxrot'); // 星城大亨转过的画面转回来
+    chatHide(); S.fpvRer = null; S.deadline = Infinity;
+    if (NMC.sound) NMC.sound.stop();
+  }
+  // 最后一条消息要留一点时间发出去，马上断开的话对方收不到
+  function closePeer(peer) { if (peer) setTimeout(() => { try { peer.destroy(); } catch (e) { /* 忽略 */ } }, 500); }
+
   // ---------- 发现新版本就换上 ----------
   // GitHub Pages 会让手机把网页存 10 分钟，更新后可能是“旧网页配新代码”。每次打开都问一下服务器现在的网页，
   // 和正在用的不一样（样式或脚本版本号变了）就刷新一次；正在房间、对局或填字时不打断，等回到首页再刷
@@ -572,7 +597,7 @@
 
     const hasSeat = p.mySeat !== null && p.mySeat !== undefined;
     fitShow({
-      top: [h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, h('b', { text: p.phase.label }), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, timerEl,
+      top: [h('div', { class: 'bar' + (/夜/.test(p.phase.label) ? ' night' : pub ? ' day' : '') }, exitBtn(), h('b', { style: 'flex:1;margin:0 8px', text: p.phase.label }), h('span', { class: 'row', style: 'flex-wrap:nowrap;gap:6px' }, timerEl,
           p.log.length ? h('button', { class: 'qbtn', text: '📜', title: '公开记录', onclick: () => logOverlay(p.log) }) : null,
           NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
           p.gameId ? h('button', { class: 'qbtn', text: '规则', onclick: () => rulesOverlay(p.gameId) }) : null)),
@@ -689,6 +714,7 @@
       L.deadline = st.phase.kind === 'public' && st.phase.seconds ? Date.now() + st.phase.seconds * 1000 + lead(st.phaseId === 1) : Infinity;
     }
   }
+  function localQuit() { clearInterval(localLoop); clearGame(); S.mode = null; home(); }
   function localTick() {
     if (S.mode !== 'local' || !L || L.st.over) return;
     if (L.st.phase.kind === 'public' && Date.now() >= L.deadline) { L.g.endPhase(L.st); localRender(); return; }
@@ -698,6 +724,7 @@
     }
   }
   function localRender() {
+    if (S.mode !== 'local') return; // 已经退出：还没走完的定时刷新不能把牌局又画出来
     const st = L.st, g = L.g;
     if (NMC.sound) NMC.sound.hook({ gameId: g.id, matchId: L.matchId, names: L.names, view: {}, log: st.log, over: st.over, phase: { label: st.phase.label, phaseId: st.phaseId } });
     if (st.over) {
@@ -705,12 +732,12 @@
       recordMatch(g.id, L.names, st.result, L.matchId);
       return resultScreen(g.id, L.names, st.result, [
         h('button', { class: 'pri', text: '再来一局', onclick: () => localBegin(g.id, L.names) }),
-        h('button', { text: '返回首页', onclick: () => { S.mode = null; home(); } })]);
+        h('button', { text: '返回首页', onclick: localQuit })]);
     }
     if (L.stage === 'after') {
       // 刚才的操作直接推进了流程（如出牌、叫价）：先让本人看完结果，再交出手机
       const s0 = L.afterSeat, v0 = g.view(st, s0);
-      return fitShow({ top: [h('div', { class: 'bar' }, h('b', { text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
+      return fitShow({ top: [h('div', { class: 'bar' }, exitBtn(), h('b', { style: 'flex:1;margin:0 8px', text: (s0 + 1) + '号 ' + L.names[s0] + ' · 操作完成' })),
         st.log.length ? h('div', { class: 'news new' }, rt(st.log[st.log.length - 1])) : null],
         mid: [h('div', { class: 'card' }, h('div', { class: 'priv' }, v0.cards && v0.cards.length ? h('div', { class: 'hand' }, v0.cards.map(c => cardEl(c, {}))) : null, (v0.info || []).map(x => h('div', null, rt(x)))))],
         dock: [h('button', { class: 'pri', style: 'width:100%;margin:8px 0', text: '看完了，下一步', onclick: () => { L.stage = 'handoff'; localRender(); } })] });
@@ -735,7 +762,7 @@
     if (L.stage === 'handoff' && g.openInfo) { L.stage = 'turn'; L.turnStart = Date.now(); } // 明棋（五子棋、黑白棋）：同一台手机对下，不用交接
     if (L.stage === 'handoff') {
       const hk = st.phaseId + '-' + L.seatIdx; if (NMC.sound && L.handed !== hk) { L.handed = hk; NMC.sound.drop(/^请把手机交给/); NMC.sound.talk(NMC.HOWTO.handLine(s), 'add'); }
-      return fitShow({ mid: [h('div', { style: 'text-align:center;padding-top:40px' },
+      return fitShow({ top: [h('div', { class: 'bar' }, exitBtn())], mid: [h('div', { style: 'text-align:center;padding-top:40px' },
         h('div', { class: 'dim', text: ph.label }),
         h('div', { class: 'big', style: 'margin:20px 0', text: (s + 1) + '号' }),
         h('div', { style: 'font-size:20px', text: '请把手机交给 ' + L.names[s] }),
@@ -778,20 +805,22 @@
     hostOpenPeer();
   }
   function hostOpenPeer() {
-    show(h('h1', { text: '正在创建房间…' }), h('div', { class: 'dim', text: '需要联网。' }));
+    show(h('h1', { text: '正在创建房间…' }), h('div', { class: 'dim', text: '需要联网。' }), h('button', { text: '取消', onclick: () => hostClose(!!H.st) }));
     if (typeof Peer === 'undefined') { toast('联机组件加载失败，请检查网络'); return home(); }
     const peer = new Peer(PEER_PREFIX + H.code.toLowerCase(), { debug: 0 });
     H.peer = peer;
-    peer.on('open', () => { keepAwake(); hostSave(); H.st ? hostBroadcast(true) : hostLobby(); });
+    const mine = () => !!H && H.peer === peer; // 房间已经关掉：迟到的联机事件不理
+    peer.on('open', () => { if (!mine()) return; keepAwake(); hostSave(); H.st ? hostBroadcast(true) : hostLobby(); });
     peer.on('error', e => {
+      if (!mine()) return;
       if (e.type === 'unavailable-id' && !H.st) { peer.destroy(); H.code = rid(4); hostOpenPeer(); return; }
       if (e.type === 'peer-unavailable') return;
       toast('联机出错：' + e.type);
     });
     peer.on('disconnected', () => { setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (x) { /* 忽略 */ } }, 2000); });
     peer.on('connection', conn => {
-      conn.on('data', d => hostOnData(conn, d));
-      conn.on('close', () => { H.seats.forEach(x => { if (x.conn === conn) x.conn = null; }); H.ver++; hostRefresh(); });
+      conn.on('data', d => { if (mine()) hostOnData(conn, d); });
+      conn.on('close', () => { if (!mine()) return; H.seats.forEach(x => { if (x.conn === conn) x.conn = null; }); H.ver++; hostRefresh(); });
     });
     clearInterval(H.loop); H.loop = setInterval(hostTick, 300);
   }
@@ -811,7 +840,7 @@
       if (s < 0) {
         if (H.st || H.seats.length >= H.g.max) { conn.send({ t: 'full', msg: H.st ? '对局已开始，无法加入' : '房间已满' }); return; }
         H.seats.push({ name, ava, token, conn }); s = H.seats.length - 1;
-      } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
+      } else { if (H.seats[s].conn && H.seats[s].conn !== conn) try { H.seats[s].conn.close(); } catch (e) { /* 旧连接 */ } H.seats[s].conn = conn; if (H.seats[s].bot && H.seats[s].bot.away) { H.seats[s].bot = null; if (H.minds) H.minds[s] = null; tellAll(s, '回来了，从机器人手里接回座位'); } if (!H.st) { H.seats[s].name = name; H.seats[s].ava = ava; } }
       if (H.chatSent) H.chatSent[s] = 0; // 重新连上：把整局聊天记录重发一遍
       H.ver++; hostSave(); hostRefresh(true);
       return;
@@ -842,9 +871,30 @@
     if (d.t === 'leave') {
       const s = H.seats.findIndex(x => x.conn === conn);
       if (s > 0 && !H.st) { H.seats.splice(s, 1); H.ver++; hostRefresh(true); }
+      else if (s > 0) seatAway(s, '退出了');
     }
   }
+  // 有人中途走了：座位交给机器人，牌局不会卡住。座位还记着他的 token，他再进房间就接回去
+  const AWAY_MS = 60000; // 断线（关网页、没网）多久算走了
+  function tellAll(s, what) {
+    const msg = (s + 1) + '号 ' + H.seats[s].name + ' ' + what; toast(msg);
+    H.seats.forEach((x, i) => { if (i !== s && x.conn && x.conn.open) try { x.conn.send({ t: 'err', msg }); } catch (e) { /* 忽略 */ } });
+  }
+  function seatAway(s, why) {
+    const x = H.seats[s];
+    x.conn = null; x.goneAt = 0; x.bot = { p: NMC.rng.pick(NMC.bots.KEYS), away: true };
+    if (H.minds) H.minds[s] = null;
+    tellAll(s, why + '，机器人接着玩'); H.ver++; hostRefresh();
+  }
+  function hostAway() {
+    if (H.solo) return;
+    H.seats.forEach((x, s) => {
+      if (s === 0 || x.bot || (x.conn && x.conn.open)) { x.goneAt = 0; return; }
+      if (!x.goneAt) x.goneAt = Date.now(); else if (Date.now() - x.goneAt > AWAY_MS) seatAway(s, '断线太久');
+    });
+  }
   function hostDoAct(s, ids) {
+    if (!H || !H.st) return;
     const err = NMC.doAct(H.g, H.st, s, Array.isArray(ids) ? ids.map(String) : [String(ids)]);
     if (err) { if (s === 0 || (H.solo && s === H.me)) toast(err); else { const c = H.seats[s].conn; if (c) c.send({ t: 'err', msg: err }); } }
     H.ver++;
@@ -872,7 +922,7 @@
     if (!H || !H.st || H.st.over) return;
     if (H.phaseId !== H.st.phaseId) { H.phaseId = H.st.phaseId; H.deadline = H.st.phase.seconds ? Date.now() + H.st.phase.seconds * 1000 + lead(H.phaseId === 1) : Infinity; H.ver++; }
     if (Date.now() >= H.deadline || NMC.shouldEnd(H.g, H.st)) { H.g.endPhase(H.st); H.ver++; }
-    hostJob();
+    hostJob(); hostAway();
     if ((H.solo || H.seats.some(x => x.bot)) && !(NMC.intro && NMC.intro.on)) runBots(); // 演出时机器人先等着
     if (H.ver !== H.sentVer) hostRefresh();
   }
@@ -947,12 +997,12 @@
     H.chat = []; H.chatSeq = 0; H.minds = []; H.bw = null;
     NMC.howto.live(); keepAwake(); hostRefresh(); showtime(H.g.id, names.length);
   }
-  function hostClose() {
+  function hostClose(keep) { // keep === true：只是取消恢复，存着的房间留着
     H.seats.forEach(x => { if (x.conn) try { x.conn.send({ t: 'full', msg: '房主已解散房间' }); } catch (e) { /* 忽略 */ } });
-    clearInterval(H.loop); try { if (H.peer) H.peer.destroy(); } catch (e) { /* 忽略 */ }
-    document.querySelectorAll('.solopill').forEach(e => e.remove());
-    chatHide();
-    LS.set('nmc_hostroom', null); H = null; S.mode = null; home();
+    clearInterval(H.loop); closePeer(H.peer);
+    clearGame();
+    if (keep !== true) LS.set('nmc_hostroom', null);
+    H = null; S.mode = null; home();
   }
 
   // ---------- 单人测试：一台手机开房，其他座位由机器人自动出手 ----------
@@ -1046,17 +1096,19 @@
     if (C && C.peer) try { C.peer.destroy(); } catch (e) { /* 忽略 */ }
     C = { code, peer: new Peer({ debug: 0 }), conn: null, last: null, alive: true };
     LS.set('nmc_lastroom', { code, t: Date.now() });
+    if (location.search) history.replaceState(null, '', location.pathname); // 网址里还留着房间码的话，退出回到首页又会自动加入
     S.mode = 'client';
     show(h('h1', { text: '正在加入 ' + code + '…' }), h('button', { text: '取消', onclick: clientLeave }));
-    C.peer.on('open', () => clientConnect());
-    C.peer.on('error', e => { if (e.type === 'peer-unavailable') { show(h('h1', { text: '找不到房间 ' + code }), h('div', { class: 'dim', text: '请确认房间码，或让房主保持网页打开。' }), h('div', { class: 'row' }, h('button', { class: 'pri', text: '重试', onclick: () => clientJoin(code) }), h('button', { text: '返回', onclick: clientLeave }))); } else toast('联机出错：' + e.type); });
+    const me = C; // 退出后迟到的联机事件不理
+    C.peer.on('open', () => { if (C === me) clientConnect(); });
+    C.peer.on('error', e => { if (C !== me) return; if (e.type === 'peer-unavailable') { show(h('h1', { text: '找不到房间 ' + code }), h('div', { class: 'dim', text: '请确认房间码，或让房主保持网页打开。' }), h('div', { class: 'row' }, h('button', { class: 'pri', text: '重试', onclick: () => clientJoin(code) }), h('button', { text: '返回', onclick: clientLeave }))); } else toast('联机出错：' + e.type); });
   }
   function clientConnect() {
     if (!C || !C.alive) return;
     const conn = C.peer.connect(PEER_PREFIX + C.code.toLowerCase(), { reliable: true });
     C.conn = conn;
     conn.on('open', () => { conn.send({ t: 'hello', token: myToken, name: myName(), ava: myAva() }); keepAwake(); });
-    conn.on('data', d => clientOnData(d));
+    conn.on('data', d => { if (C && C.conn === conn) clientOnData(d); });
     conn.on('close', () => {
       if (!C || !C.alive || C.conn !== conn) return;
       toast('与房主断开，正在重连…');
@@ -1065,7 +1117,8 @@
   }
   function clientOnData(d) {
     if (!d || typeof d !== 'object') return;
-    if (d.t === 'full') { C.alive = false; show(h('h1', { text: d.msg }), h('button', { text: '返回首页', onclick: clientLeave })); return; }
+    if (!C || !C.alive) return;
+    if (d.t === 'full') { C.alive = false; LS.set('nmc_lastroom', null); clearGame(); show(h('h1', { text: d.msg }), h('button', { text: '返回首页', onclick: clientLeave })); return; }
     if (d.t === 'err') { toast(d.msg); return; }
     if (d.t === 'lobby') {
       const g = NMC.games[d.gameId]; S.curN = d.want || d.names.length;
@@ -1073,7 +1126,7 @@
         h('div', { class: 'card' }, h('div', { class: d.names.length > 4 ? 'seats' : '' }, d.names.map((n, i) => h('div', { class: 'seat' }, h('span', { text: ((d.avatars && d.avatars[i]) || '') + ' ' + (i + 1) + '号 ' + n + (i === d.you ? '（你）' : '') })))), d.goal ? h('div', { class: 'dim', text: '好感印记目标：' + d.goal + ' 枚' }) : null),
         h('div', { class: 'card dim', text: '还没玩过？点下面的“规则”看图文说明，房主开始后会自动进入对局。' })], dock: [
         h('div', { class: 'row', style: 'margin:8px 0' }, h('button', { class: 'pri', text: '看规则', onclick: () => rulesOverlay(g.id) }),
-        h('button', { text: '离开房间', onclick: () => { try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } clientLeave(); } }))] });
+        h('button', { text: '离开房间', onclick: clientLeave }))] });
       NMC.howto.game(g.id);
       return;
     }
@@ -1086,7 +1139,7 @@
       if (lx && lx.ink && lx.pid === d.pid && NMC.Ink.apply(lx.ink, d.op)) NMC.drawui.onInk(lx.ink);
     }
   }
-  function clientLeave() { chatHide(); LS.set('nmc_lastroom', null); if (C) { C.alive = false; try { C.peer.destroy(); } catch (e) { /* 忽略 */ } } C = null; S.mode = null; home(); }
+  function clientLeave() { clearGame(); LS.set('nmc_lastroom', null); if (C) { if (C.alive && C.conn && C.conn.open) try { C.conn.send({ t: 'leave' }); } catch (e) { /* 忽略 */ } C.alive = false; closePeer(C.peer); } C = null; S.mode = null; home(); }
 
   // ---------- 聊天框（自由阶段/讨论时跟真人、机器人公聊或私聊，可以翻看整局记录） ----------
   function chatHide() { document.querySelectorAll('.chatbtn,.chatpanel,.chatbub').forEach(e => e.remove()); if (S.chat) S.chat.open = false; }
@@ -1274,7 +1327,7 @@
 
   // 房主和加入者共用：根据数据包渲染
   function renderPack(d, isHost) {
-    const send = isHost ? (ids => hostDoAct(H.solo ? H.me : 0, ids)) : (ids => C.conn && C.conn.send({ t: 'act', ids }));
+    const send = isHost ? (ids => hostDoAct(H.solo ? H.me : 0, ids)) : (ids => C && C.conn && C.conn.send({ t: 'act', ids }));
     chatSync(d, isHost ? ((text, to, act) => chatPost(H.solo ? H.me : 0, text, to, NMC.bots.cleanAct(act))) : ((text, to, act) => C.conn && C.conn.send({ t: 'chat', text, to, act })));
     if (d.over) {
       if (NMC.sound) NMC.sound.hook(d); // 最后几步和谁赢了，也要念出来
@@ -1283,13 +1336,13 @@
         ? [h('button', { class: 'pri', text: d.gameId === 'letter' ? '再赛一场（印记清零）' : '再来一局', onclick: hostStartGame }), h('button', { text: H.solo ? '退出测试' : '解散房间', onclick: hostClose })]
         : [h('div', { class: 'dim', text: '等待房主开始下一局…' }), h('button', { text: '离开', onclick: clientLeave })]);
     }
-    const rer = () => renderPack(isHost ? packFor(H.solo ? H.me : 0) : C.last, isHost);
+    const at = isHost ? H : C, rer = () => { if (at === (isHost ? H : C)) renderPack(isHost ? packFor(H.solo ? H.me : 0) : C.last, isHost); }; // 已经退出就不再画
     gameScreen({
       gameId: d.gameId, view: d.view, board: d.board, log: d.log, logTotal: d.logTotal, phase: d.phase, mySeat: d.you, names: d.names, avatars: d.avatars, online: d.online, isHost,
       deadline: d.remain === null || d.phase.hideTimer ? Infinity : Date.now() + d.remain,
       onAct: send, rerender: rer,
       matchId: d.matchId,
-      onInk: isHost ? (op => hostInk(H.solo ? H.me : 0, op)) : (op => { if (C.conn && C.conn.open) C.conn.send({ t: 'ink', op }); }),
+      onInk: isHost ? (op => hostInk(H.solo ? H.me : 0, op)) : (op => { if (C && C.conn && C.conn.open) C.conn.send({ t: 'ink', op }); }),
       onEarly: d.phase.canEarly ? () => send(['__early']) : null,
     });
   }
@@ -1316,7 +1369,7 @@
     rp.style.left = ((e.clientX || r.left + r.width / 2) - r.left) + 'px'; rp.style.top = ((e.clientY || r.top + r.height / 2) - r.top) + 'px';
     g.appendChild(rp); document.body.appendChild(g); setTimeout(() => g.remove(), 560);
   }, true);
-  NMC.ui = { h, rt, show, toast, cardEl, pileEl, cardPop, cardInfo, logOverlay, plain, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
+  NMC.ui = { exitBtn, h, rt, show, toast, cardEl, pileEl, cardPop, cardInfo, logOverlay, plain, S, LS, AVAS, rulesOverlay, tickTimer, longPress };
   window.addEventListener('beforeunload', e => { if (S.mode === 'host' || S.mode === 'local') { e.preventDefault(); e.returnValue = ''; } });
   home();
 })();

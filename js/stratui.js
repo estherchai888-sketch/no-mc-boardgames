@@ -175,7 +175,7 @@
     document.body.appendChild(ov);
   }
   function bar(p, title, sub) {
-    return h('div', { class: 'sbar' }, h('b', { text: title }), sub ? h('span', { class: 'sub' }, rt(sub)) : null,       NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
+    return h('div', { class: 'sbar' }, U.exitBtn(), h('b', { text: title }), sub ? h('span', { class: 'sub' }, rt(sub)) : null,       NMC.sound ? NMC.sound.toggleBtn('qbtn') : null,
       h('button', { class: 'qbtn', text: '📜', onclick: () => logOverlay(p.log) }),
       h('button', { class: 'qbtn', text: '📖 规则', onclick: () => U.rulesOverlay(p.gameId) }));
   }
