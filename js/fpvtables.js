@@ -226,11 +226,13 @@
         const F = v.fp, me = p.mySeat, n = F.alive.length, ui = ctx.ui, cards = [], labels = [], gests = [], pub = p.phase.kind === 'public';
         const night = /^(n1|n2|night|deal)$/.test(F.k), opts = v.options || [], rx = SEATID[id], seatOf = q => { const m = rx.exec(q.id); return m && +m[1] < n && +m[1] !== undefined ? +m[1] : null; };
         const selT = opts.filter(q => ctx.sel.includes(q.id) || (v.locked && (v.selected || []).includes(q.id))).map(seatOf).find(x => x !== null);
-        // 我的身份牌平时扣在手里，点一下翻开看，几秒后自动扣回
-        const peek = ui.fpeek && ui.fpeek.k === me && Date.now() < ui.fpeek.t, flip = () => { if (peek) ui.fpeek = null; else { ui.fpeek = { k: me, t: Date.now() + 8000 }; setTimeout(p.rerender, 8100); } p.rerender(); };
+        // 我的身份牌拿在手里，牌面朝我、牌背朝别人；旁边有人时点一下，整叠扣到桌上，再点拿起来
+        const down = !!ui.fcover, flip = () => { ui.fcover = !down; p.rerender(); };
         const mc = v.cards || [], f0 = T.front(me, 2.5), dead = mc.filter(c => c.dead), liveC = mc.filter(c => !c.dead), prey = F.mine || [], out = !F.alive[me];
-        const fan = (out ? [] : liveC).map((c, i) => ({ key: 'me' + i + c.k + (c.name || ''), c, info: c.info, hide: !peek, role: 1 })).concat(prey.map(c => ({ key: 'pr' + c, c: { k: 'num', big: String(c), name: '捕食卡' } })));
-        fan.forEach((x, i) => cards.push(Object.assign(x, { zone: 'fan', seat: me, mine: true, i, n: fan.length, s: fan.length <= 3 ? 1.12 : fan.length > 7 ? .88 : 1, tap: x.role ? flip : null, info: x.hide ? { k: 'unknown', name: '身份牌', d: '点一下翻开看。' } : x.info })));
+        const roles = (out ? [] : liveC).map((c, i) => ({ key: 'me' + i + c.k + (c.name || ''), c, info: c.info, tap: flip }));
+        const fan = (down ? [] : roles).concat(prey.map(c => ({ key: 'pr' + c, c: { k: 'num', big: String(c), name: '捕食卡' } })));
+        fan.forEach((x, i) => cards.push(Object.assign(x, { zone: 'fan', seat: me, mine: true, i, n: fan.length, s: fan.length <= 3 ? 1.12 : fan.length > 7 ? .88 : 1, tap: x.tap || null })));
+        if (down && roles.length) { const y = prey.length ? -1.3 : 0; cards.push(...row(roles.map(x => Object.assign(x, { up: false, hl: true, info: null })), f0.x + y, f0.z, .86, { s: .8 })); labels.push({ key: 'cover', cls: 'tap go', t: '点一下拿起来', p: [f0.x + y, .1, f0.z + .75], tap: flip }); }
         cards.push(...row(dead.concat(out ? liveC : []).map((c, i) => ({ key: 'med' + i, c: c.dead ? c : null, up: !!c.dead })), f0.x, f0.z, .7, { s: .62 }));
         // 桌子中间的公共牌
         const mid = []; (v.table || []).forEach(t => { if (t.player === undefined) (t.parts || [t]).forEach(q => { if (q.cards && q.cards.length) mid.push(q); }); });
@@ -255,14 +257,15 @@
           return { nFan: s === me ? (out ? 0 : fan.length) : F.alive[s] ? cards.filter(c => c.zone === 'fan' && c.seat === s).length : 0, cur: F.cur === s, out: !F.alive[s], tap: q && s !== me ? () => choose(q) : null, aim: s === me && selT !== undefined && selT !== me ? { seat: selT } : null,
             tag: !F.alive[s] ? '{r:出局}' : (F.pos ? F.pos[s] + '号 {y:' + F.hp[s] + '血}' + (F.prot.includes(s) ? '🛡' : '') + (F.hib.includes(s) ? '💤' : '') : '') + (acted[s] ? '{g:✓}' : '') }; });
         cards.forEach(c => { if (c.zone === 'fan' && c.seat !== me && seats[c.seat].tap) { c.tap = seats[c.seat].tap; c.hl = selT === c.seat || n <= 6; } });
-        // 操作台：没有公开的提示要点开身份牌才显示（和平面界面一样防偷看）
-        const secret = !v.compact && !pub, D = { prompt: secret && !peek ? '点你手里的牌翻开看身份和提示' : v.hint, opts: [], cols: 2 }, info = (v.info || []).filter(x => !(F.pos && /^(捕食卡|你的技能)：/.test(x)));
-        if (secret ? peek : (v.compact || peek)) D.priv = info.slice(-4).join('　');
+        // 操作台：牌扣着的时候，私密提示也一起收起来
+        const shut = down && !pub, D = { prompt: shut ? '牌扣在桌上，点一下拿起来看身份和提示' : v.hint, opts: [], cols: 2 }, info = (v.info || []).filter(x => !(F.pos && /^(捕食卡|你的技能)：/.test(x)));
+        if (!down) D.priv = info.slice(-4).join('　');
         const vis = opts.filter(q => !(q.card && q.card.back)), nSeat = vis.filter(q => seatOf(q) !== null).length;
         D.opts = vis.map(q => { const t = seatOf(q), lab = plain(q.label), nm = t !== null && (lab.replace(/^\d+号[（(]?|[）)]$/g, '') === ctx.name(t) || lab === ctx.name(t)); return { t: nm ? ctx.ava(t) + ' ' + (t === me ? '自己' : ctx.name(t)) : lab, dis: v.locked || !v.canAct || !!q.disabled, sel: ctx.sel.includes(q.id) || (v.locked && (v.selected || []).includes(q.id)), on: () => { choose(q); if (t !== null && t !== me && !q.now) T.lookAtSeat(t, true); } }; });
-        midOpt.length && (D.prompt += '　（点桌上发光的牌）');
-        const longest = Math.max(0, ...D.opts.map(q => [...q.t].length)); D.cols = vis.length <= 1 ? 1 : longest <= 6 ? (vis.length > 8 ? 4 : 3) : longest <= 13 ? 2 : 1; if (nSeat > 6 && longest <= 9) D.cols = 3;
-        if (v.locked && !pub && !F.pos) D.prompt = '已确认，等其他人…';
+        if (shut && !F.pos && v.canAct && !v.locked) D.opts = [{ t: '🖐 拿起牌再选', on: flip }]; // 选项里会写着身份，牌扣着时也收起来
+        midOpt.length && !shut && (D.prompt += '　（点桌上发光的牌）');
+        const longest = Math.max(0, ...D.opts.map(q => [...q.t].length)); D.cols = vis.length <= 1 ? 1 : longest <= 6 ? (vis.length > 8 ? 4 : 3) : longest <= 13 ? 2 : 1; if (nSeat > 6 && longest <= 9) D.cols = 3; if (shut && !F.pos) D.cols = 1;
+        if (v.locked && !pub && !F.pos && !shut) D.prompt = '已确认，等其他人…';
         ctx.stdGo(D, opts);
         return { seats, cards, labels, gests, night: night || (F.k === 'hunter' && false), dock: D, sub: ctx.label };
       },

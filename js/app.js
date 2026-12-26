@@ -491,11 +491,14 @@
     const mineKey = (p.gameId || '') + '-' + p.mySeat;
     if (ui.flipPhase !== mineKey + '|' + p.phase.phaseId) { ui.flip = {}; ui.flipPhase = mineKey + '|' + p.phase.phaseId; }
     const mineCards = v.cards && v.cards.length && p.mySeat !== null && p.mySeat !== undefined && !p.hideInfo ? v.cards : null;
+    // 手牌默认牌面朝自己，点一下整叠扣过去；“只发身份”的游戏手机要放在大家中间，平时扣着，点开5秒后盖回
+    const held = /^(wolf|dual|onenight|forest|coup)$/.test(p.gameId);
     const mineAnim = mineCards ? cardAnims('mine' + mineKey, mineCards) : [];
     const mine = mineCards ? h('div', { class: 'card minec' },
-      h('div', { class: 'mlab' }, h('b', { text: '你的牌' }), mineCards.some(c => !c.open) ? h('div', { class: 'dim', text: '点牌翻开，5秒后盖回' }) : null),
+      h('div', { class: 'mlab' }, h('b', { text: '你的牌' }), mineCards.some(c => !c.open && !c.dead) ? h('div', { class: 'dim', text: held ? '旁边有人？点牌扣住' : '点牌翻开，5秒后盖回' }) : null),
       h('div', { class: 'hand' + (mineCards.length > 6 ? ' many' : '') }, mineCards.map((c, i) => {
-        const el = cardEl(c, { down: !c.open && !c.dead && !ui.flip[i], anim: mineAnim[i], onTap: c.open || c.dead ? null : () => {
+        const el = cardEl(c, { down: !c.open && !c.dead && (held ? !!ui.fcover : !ui.flip[i]), anim: mineAnim[i], onTap: c.open || c.dead ? null : () => {
+          if (held) { ui.fcover = !ui.fcover; el.parentElement.querySelectorAll('.pcard.tap').forEach(e => e.classList.toggle('down', ui.fcover)); return; }
           ui.flip[i] = !ui.flip[i]; el.classList.toggle('down', !ui.flip[i]);
           clearTimeout(ui['ft' + i]);
           if (ui.flip[i]) ui['ft' + i] = setTimeout(() => { ui.flip[i] = false; el.classList.add('down'); }, 5000);
